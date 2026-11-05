@@ -1,0 +1,166 @@
+# VANTAGE - PROJECT STATUS
+
+> Paste this whole file at the start of every new Claude chat. Keep it under ~250 lines.
+> Last updated by: <shaan | utkrist> (Claude) on <YYYY-MM-DD HH:MM IST>
+
+## How Claude should use this file
+1. Treat this file as the current truth about the project. Plan details live in the Master Plan PDF (WP IDs match).
+2. Do not assume file contents. Ask for exact paths and line ranges; I will run the read via the filesystem MCP.
+3. Edit only your owner's section (Bot = Shaan, Web = Utkrist). Shared sections: append, never rewrite.
+4. At the end of a session, output a ready-to-paste patch for this file (changed sections only).
+5. Never write secrets, tokens or keys here. Names of env vars only.
+
+## 0. Snapshot (shared - update every session)
+- Phase: 0 - Verify and bootstrap | Next milestone: M1 "Alpha" (target week 6)
+- Overall health: AMBER - nothing built yet; accounts and Week-0 checks pending
+- Bot mode: PAPER (live is locked until the Phase 9 gates pass; live code lives only in /gateway)
+- URLs: bot API: (none yet) | web: (none yet) | worker: (none yet)
+- Last market-day tick OK: n/a | Missed ticks, last 5 trading days: n/a
+- Free-tier meters (estimates): Render hrs 0/750 | Neon CU-h 0/100 | Neon storage 0/0.5 GB | LLM calls/day 0
+
+## 1. Work packages (owner edits only own rows)
+State: todo | doing | review | done | blocked
+
+| WP | Title | Owner | State | Notes / PR |
+|----|-------|-------|-------|------------|
+| WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | todo | do Upstox token first |
+| WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | todo | |
+| WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | /web scaffolded with React + TS + Vite + TanStack Query |
+| WP-03 | Contract v0 (OpenAPI) + mock server | both | todo | |
+| WP-10 | DB schema v1 + migrations | shaan | todo | |
+| WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
+| WP-12 | Tick framework, locks, calendar | shaan | todo | |
+| WP-13 | Telegram skeleton (send, webhook, allowlist) | shaan | todo | |
+| WP-14 | Design system + app shell | utkrist | todo | |
+| WP-15 | Overview + Health screens (mock data) | utkrist | todo | |
+| WP-20 | Data adapter (Upstox Analytics Token), rate limits, expiry warning | shaan | todo | |
+| WP-21 | Bars, indicators, NIFTY50 universe | shaan | todo | |
+| WP-22 | Paper broker, fees, slippage, accounting | shaan | todo | |
+| WP-23 | Strategy engine v1 + decision journal | shaan | todo | |
+| WP-24 | Historical backfill + backtest data archive | shaan | todo | start early |
+| WP-25 | Positions, Orders, PnL screens | utkrist | todo | |
+| WP-26 | Charts + instrument detail | utkrist | todo | |
+| WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | |
+| WP-31 | Trade alerts, digests, commands | shaan | todo | |
+| WP-32 | Risk console screen | utkrist | todo | |
+| WP-33 | Strategy controls (schema-driven) | utkrist | todo | |
+| WP-40 | LLM gateway | shaan | todo | |
+| WP-41 | News ingestion, dedupe, entity link, archive | shaan | todo | archive from day one |
+| WP-42 | News scoring + event classification | shaan | todo | |
+| WP-43 | Signal fusion v2 + news-shock breaker | shaan | todo | |
+| WP-44 | Social sources (best effort) | shaan | todo | optional |
+| WP-45 | News feed, signal explorer, decision journal screens | utkrist | todo | |
+| WP-50 | Earnings calendar + announcement detection | shaan | todo | |
+| WP-51 | Report fetch + extraction | shaan | todo | |
+| WP-52 | Earnings signal + blackout rules | shaan | todo | |
+| WP-53 | Earnings screens | utkrist | todo | |
+| WP-60 | Control coverage audit (every config key editable) | both | todo | |
+| WP-61 | Free-tier quota meters | both | todo | |
+| WP-62 | Failure drills + runbook | shaan | todo | |
+| WP-63 | Security review | both | todo | |
+| WP-64 | UI polish, accessibility, performance | utkrist | todo | |
+| WP-70 | Burn-in monitoring + weekly review | both | todo | |
+| WP-80 | Backtest harness (same code path) | shaan | todo | |
+| WP-81 | Backtest data prep (2y NIFTY50, costs, adjustments) | shaan | todo | |
+| WP-82 | Backtest runs + walk-forward + sensitivity | shaan | todo | |
+| WP-83 | Backtest Lab screen + report | utkrist | todo | |
+| WP-84 | Go/no-go review document | both | todo | |
+| WP-90 | Static IP solution (decide O-7, register with Upstox) | shaan | todo | |
+| WP-91 | Daily Upstox order-token flow (request + phone approval + webhook) | shaan | todo | |
+| WP-92 | Execution gateway + UpstoxBroker | shaan | todo | |
+| WP-93 | Live safety layer (caps, kill switch, reconciliation) | shaan | todo | |
+| WP-94 | Sandbox + shadow-mode testing | shaan | todo | |
+| WP-95 | Live control screens | utkrist | todo | |
+| WP-96 | Go-live review (gates in plan 15.5) | both | todo | |
+| WP-97 | Staged live pilot | both | todo | |
+
+## 2. BOT - owner: Shaan (updated by Shaan's Claude)
+### Current focus
+- (none yet)
+### Done recently (last 5)
+- (none yet)
+### Next 3 actions
+1. Create the Upstox developer app and generate the read-only Analytics Token (valid 1 year).
+2. WP-00 accounts and secrets.
+3. WP-01 verification spike.
+### Known issues / tech debt
+- (none yet)
+### Key files to read first
+- (repo not created yet)
+
+## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
+### Current focus
+- WP-02: Web skeleton, design tokens, and build verification
+### Done recently (last 5)
+- Scaffolded /web with Vite + React + TypeScript + ESLint
+- Configured TanStack Query and verified build & lint
+- Established core design tokens (tokens.css) following Section 9.3 trading terminal specs
+- Added vercel.json and .env.example
+### Next 3 actions
+1. Connect /web to Vercel and verify preview deployment URL.
+2. Review contract v0 (OpenAPI) with Shaan for mock integration (WP-03).
+3. Sketch 3 key screens on paper for design direction alignment (O-5).
+### Known issues / tech debt
+- (none yet)
+### Key files to read first
+- web/src/styles/tokens.css
+- web/src/App.tsx
+- web/package.json
+
+## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
+Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-03 - [contract none] project started - both - n/a
+
+## 5. DECISIONS (ADR index)
+| ID | Date | Decision | Why |
+|----|------|----------|-----|
+| D-001 | 2026-11-03 | Project name: Vantage | chosen by Shaan |
+| D-002 | 2026-11-03 | Stateless tick worker on Render free + Cloudflare cron scheduler | no free always-on server without a card |
+| D-003 | 2026-11-03 | No Redis; Postgres + in-memory cache | Upstash free cap (500k commands/month) too low for the minute loop |
+| D-004 | 2026-11-03 | Reddit dropped as a source | new free API access reportedly closed (Oct 2026) |
+| D-005 | 2026-11-03 | Paper first; real money on Upstox only after the written gates (plan 15.5) | safety; backtest and burn-in first |
+| D-006 | 2026-11-03 | Universe = NIFTY 50 | matches the planned 2-year backtest |
+| D-007 | 2026-11-03 | Contract-first (OpenAPI), config-as-data control plane, monorepo | lets Shaan and Utkrist work in parallel |
+| D-008 | 2026-11-03 | Broker is Upstox (not Angel One). Data via read-only Analytics Token | Shaan's broker; token is free, 1-year, no daily login |
+| D-009 | 2026-11-03 | Live trading on Upstox is an intended Phase 9 through an isolated execution gateway | stated goal; static IP and daily order token need a separate component |
+
+## 6. OPEN DECISIONS / QUESTIONS
+| ID | Question | Recommendation | Owner | Due |
+|----|----------|----------------|-------|-----|
+| O-1 | Trading style: long-only intraday + swing (max 5 days); paper-only intraday shorts with forced square-off? | yes | shaan | week 1 |
+| O-2 | Decision timeframe: evaluate on 5-minute bar closes, tick every minute | yes | shaan | week 1 |
+| O-3 | Virtual capital for paper trading | INR 10,00,000 (editable) | shaan | week 1 |
+| O-4 | Repo visibility (public = unmetered Actions; private = 2,000 min/month) | private | both | week 0 |
+| O-5 | Frontend visual direction and type pairing | Utkrist proposes 2 options | utkrist | week 1 |
+| O-6 | Historical intraday depth available free for the backtest | decided in WP-01 | shaan | week 0 |
+| O-7 | Static IP source for live orders (free-tier VM with card, home static IP, paid proxy, small VPS) | decide after week-0 checks | shaan | before WP-90 |
+| O-8 | Live starting capital, caps and stop conditions | write down before WP-96 | shaan | before WP-96 |
+
+## 7. BLOCKERS
+- (none)
+
+## 8. ENVIRONMENT AND CONFIG FACTS (no secrets)
+- Env var names used: (fill as created) e.g. DATABASE_URL, TICK_HMAC_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, GEMINI_API_KEY, GROQ_API_KEY, UPSTOX_ANALYTICS_TOKEN, UPSTOX_TOKEN_EXPIRY
+- Neon branches: main (prod), dev
+- Market hours (IST): 09:15-15:30 Mon-Fri; tick window 08:55-16:00 IST; cron expressions are in UTC
+
+## 9. REPO MAP (keep current)
+Planned layout (update when real):
+- /bot      Python 3.12 FastAPI service (Shaan)
+- /web      React + TypeScript frontend (Utkrist)
+- /contract openapi.yaml, mock config (both; changes need both approvals)
+- /infra    render.yaml, Cloudflare Worker (wrangler.toml), CI helpers
+- /gateway  live execution gateway (Phase 9, separate deployable)
+- /docs     STATUS.md, ADRs, runbooks, spike report
+- /scripts  one-off tools (backfill, exports)
+
+## 10. SESSION LOG (last 10, newest first)
+- 2026-11-03 - planning - master plan v1.0 written; STATUS.md created - claude (shaan)
+
+## 11. CONVENTIONS (reminder for Claude)
+- Small PRs; one WP per branch named wp-NN-short-name.
+- Every risk limit has a test proving it can trigger. Execution accepts only a signed RiskApproval.
+- Every tunable value is a config registry entry (schema, default, min, max, unit, description).
+- Dates in IST for humans, UTC in storage and cron.
+- No secrets in git, logs or this file.
+- Live order code exists only in /gateway and /bot/live, behind LIVE_BUILD_ENABLED (default false) and a Telegram-confirmed arm step.
