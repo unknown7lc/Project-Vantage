@@ -14,7 +14,7 @@
 - Phase: 0 - Verify and bootstrap | Next milestone: M1 "Alpha" (target week 6)
 - Overall health: AMBER - nothing built yet; accounts and Week-0 checks pending
 - Bot mode: PAPER (live is locked until the Phase 9 gates pass; live code lives only in /gateway)
-- URLs: bot API: (none yet) | web: (none yet) | worker: (none yet)
+- URLs: bot API: (none yet) | web: https://project-vantage-mu.vercel.app | worker: (none yet)
 - Last market-day tick OK: n/a | Missed ticks, last 5 trading days: n/a
 - Free-tier meters (estimates): Render hrs 0/750 | Neon CU-h 0/100 | Neon storage 0/0.5 GB | LLM calls/day 0
 
@@ -25,7 +25,7 @@ State: todo | doing | review | done | blocked
 |----|-------|-------|-------|------------|
 | WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | todo | do Upstox token first |
 | WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | todo | |
-| WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | /web scaffolded with React + TS + Vite + TanStack Query |
+| WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | web live on Vercel: https://project-vantage-mu.vercel.app; bot deploy pending |
 | WP-03 | Contract v0 (OpenAPI) + mock server | both | todo | |
 | WP-10 | DB schema v1 + migrations | shaan | todo | |
 | WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
@@ -90,16 +90,17 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-02: Web skeleton, design tokens, and build verification
+- WP-03: Contract v0 (OpenAPI) and mock server setup
 ### Done recently (last 5)
+- Deployed /web to Vercel (https://project-vantage-mu.vercel.app)
 - Scaffolded /web with Vite + React + TypeScript + ESLint
 - Configured TanStack Query and verified build & lint
 - Established core design tokens (tokens.css) following Section 9.3 trading terminal specs
 - Added vercel.json and .env.example
 ### Next 3 actions
-1. Connect /web to Vercel and verify preview deployment URL.
-2. Review contract v0 (OpenAPI) with Shaan for mock integration (WP-03).
-3. Sketch 3 key screens on paper for design direction alignment (O-5).
+1. Draft /contract/openapi.yaml covering health, config, portfolio, and positions (WP-03).
+2. Set up mock API fixtures in web/src/mocks/ for local UI development.
+3. Formulate the two O-5 design direction proposals (color tokens & typography).
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
