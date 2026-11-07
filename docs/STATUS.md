@@ -39,11 +39,11 @@ State: todo | doing | review | done | blocked
 | WP-23 | Strategy engine v1 + decision journal | shaan | todo | |
 | WP-24 | Historical backfill + backtest data archive | shaan | todo | start early |
 | WP-25 | Positions, Orders, PnL screens | utkrist | todo | |
-| WP-26 | Charts + instrument detail | utkrist | doing | TradingView lightweight-charts, 1m/5m/15m/1D, volume histogram, trade markers, indicator suite |
+| WP-26 | Charts + instrument detail | utkrist | done | TradingView lightweight-charts, 1m/5m/15m/1D, volume histogram, trade markers, indicator suite merged |
 | WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | |
 | WP-31 | Trade alerts, digests, commands | shaan | todo | |
 | WP-32 | Risk console screen | utkrist | todo | |
-| WP-33 | Strategy controls (schema-driven) | utkrist | todo | |
+| WP-33 | Strategy controls (schema-driven) | utkrist | doing | SchemaField controls, category filtering, audit trail view, sensitive 2FA warnings |
 | WP-40 | LLM gateway | shaan | todo | |
 | WP-41 | News ingestion, dedupe, entity link, archive | shaan | todo | archive from day one |
 | WP-42 | News scoring + event classification | shaan | todo | |
@@ -90,17 +90,17 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-26: Candlestick charts, trade markers, and technical indicators
+- WP-33: Schema-driven strategy controls and audit history console
 ### Done recently (last 5)
-- Integrated TradingView lightweight-charts (v5.2) with Candlestick & Volume histogram
-- Implemented trade markers overlay (BUY entry, Stop Loss, Target price lines)
-- Built interactive instrument & timeframe selector for NIFTY 50 universe
-- Built M3 Indicator Suite & Feature Bar (EMA, RSI, ADX, ATR, VWAP)
-- Completed and merged WP-14 Design System & App Shell
+- Completed WP-26: TradingView lightweight-charts with trade overlays merged to main
+- Built SchemaField dynamic control component (number ranges, toggles, units, bounds)
+- Built StrategiesView with category filtering (Risk, Strategy, Universe, Execution)
+- Built M1 Immutable Config Audit Log view with Telegram 2FA verification status
+- Added live toast notifications for sensitive configuration updates
 ### Next 3 actions
 1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
 2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`).
-3. Build schema-driven strategy controls engine (WP-33).
+3. Build AI-scored news feed & signal explorer (WP-45).
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first

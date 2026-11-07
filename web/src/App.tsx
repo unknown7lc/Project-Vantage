@@ -8,6 +8,7 @@ import { PositionsView } from './views/PositionsView';
 import { RiskView } from './views/RiskView';
 import { JournalView } from './views/JournalView';
 import { ChartsView } from './views/ChartsView';
+import { StrategiesView } from './views/StrategiesView';
 import { StateView } from './components/common/StateView';
 import './App.css';
 
@@ -38,6 +39,11 @@ export function VantageShell() {
     queryKey: ['positions'],
     queryFn: api.getPositions,
     refetchInterval: 5000,
+  });
+
+  const { data: configList } = useQuery({
+    queryKey: ['configList'],
+    queryFn: api.getConfig,
   });
 
   const handleKillSwitch = () => {
@@ -84,11 +90,13 @@ export function VantageShell() {
 
         {activeTab === 'charts' && <ChartsView />}
 
+        {activeTab === 'strategies' && <StrategiesView configList={configList} />}
+
         {activeTab === 'risk' && <RiskView />}
 
         {activeTab === 'journal' && <JournalView />}
 
-        {(activeTab === 'strategies' || activeTab === 'news' || activeTab === 'earnings') && (
+        {(activeTab === 'news' || activeTab === 'earnings') && (
           <div className="panel">
             <div className="panel-header">
               <span className="panel-title">{activeTab.toUpperCase()} MODULE</span>
