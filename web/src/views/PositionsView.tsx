@@ -10,6 +10,9 @@ interface PositionsViewProps {
   orders?: Order[];
   tradeHistory?: ClosedPosition[];
   portfolio?: PortfolioSummary;
+  onUpdatePositions?: (positions: Position[]) => void;
+  onUpdateOrders?: (orders: Order[]) => void;
+  onUpdateTradeHistory?: (trades: ClosedPosition[]) => void;
   onFlattenAll?: () => void;
 }
 
@@ -27,16 +30,16 @@ const NIFTY_UNIVERSE = [
 ];
 
 export function PositionsView({
-  positions: initialPositions = [],
-  orders: initialOrders = [],
-  tradeHistory: initialTradeHistory = [],
+  positions = [],
+  orders = [],
+  tradeHistory = [],
   portfolio,
+  onUpdatePositions,
+  onUpdateOrders,
+  onUpdateTradeHistory,
   onFlattenAll,
 }: PositionsViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>('positions');
-  const [positions, setPositions] = useState<Position[]>(initialPositions);
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
-  const [tradeHistory, setTradeHistory] = useState<ClosedPosition[]>(initialTradeHistory);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
@@ -95,8 +98,9 @@ export function PositionsView({
         r_multiple: p.unrealized_pnl_paise >= 0 ? 1.0 : -1.0,
       }));
 
-      setTradeHistory((prev) => [...newlyClosed, ...prev]);
-      setPositions([]);
+      const updatedHistory = [...newlyClosed, ...tradeHistory];
+      onUpdatePositions?.([]);
+      onUpdateTradeHistory?.(updatedHistory);
       onFlattenAll?.();
       setToast(`FLATTEN COMPLETE: Closed all ${positions.length} active positions at market price.`);
       setTimeout(() => setToast(null), 5000);
@@ -123,17 +127,20 @@ export function PositionsView({
       r_multiple: p.unrealized_pnl_paise >= 0 ? 1.2 : -0.8,
     };
 
-    setTradeHistory((prev) => [closed, ...prev]);
-    setPositions((prev) => prev.filter((item) => item.id !== p.id));
+    const updatedHistory = [closed, ...tradeHistory];
+    const updatedPositions = positions.filter((item) => item.id !== p.id);
+    onUpdatePositions?.(updatedPositions);
+    onUpdateTradeHistory?.(updatedHistory);
     setSquareOffTarget(null);
     setToast(`Position ${p.symbol} squared off at ₹${p.current_price}. Booked PnL: ₹${(p.unrealized_pnl_paise / 100).toFixed(2)}.`);
     setTimeout(() => setToast(null), 5000);
   };
 
   const handleCancelOrder = (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'CANCELLED' as const } : o))
+    const updatedOrders = orders.map((o) =>
+      o.id === orderId ? { ...o, status: 'CANCELLED' as const } : o
     );
+    onUpdateOrders?.(updatedOrders);
     setToast(`Order ${orderId} cancelled.`);
     setTimeout(() => setToast(null), 5000);
   };
@@ -176,8 +183,10 @@ export function PositionsView({
         slippage_bps: 1.0,
       };
 
-      setPositions((prev) => [newPos, ...prev]);
-      setOrders((prev) => [filledOrder, ...prev]);
+      const updatedPos = [newPos, ...positions];
+      const updatedOrders = [filledOrder, ...orders];
+      onUpdatePositions?.(updatedPos);
+      onUpdateOrders?.(updatedOrders);
       setShowOrderModal(false);
       setToast(`Paper Order Filled: ${orderSide} ${orderQty} ${orderSymbol} @ ₹${ltp}`);
     } else {
@@ -195,7 +204,8 @@ export function PositionsView({
         placed_at: now,
       };
 
-      setOrders((prev) => [newOrder, ...prev]);
+      const updatedOrders = [newOrder, ...orders];
+      onUpdateOrders?.(updatedOrders);
       setShowOrderModal(false);
       setActiveTab('working_orders');
       setToast(`Paper Limit Order Placed: ${orderSide} ${orderQty} ${orderSymbol} @ ₹${orderPrice}`);
