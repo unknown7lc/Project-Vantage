@@ -31,7 +31,19 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(`vantage_${key}`);
     if (raw) {
-      const parsed = JSON.parse(raw);
+      let parsed = JSON.parse(raw);
+
+      // Clean up identical duplicate headlines from repeated simulation clicks
+      if (key === 'news' && Array.isArray(parsed)) {
+        const seenHeadlines = new Set<string>();
+        parsed = parsed.filter((item: Record<string, unknown>) => {
+          const h = (item?.headline as string) || '';
+          if (seenHeadlines.has(h)) return false;
+          seenHeadlines.add(h);
+          return true;
+        });
+      }
+
       // Auto-merge newly added seed items from fallback if they are missing
       if (Array.isArray(parsed) && Array.isArray(fallback) && fallback.length > 0) {
         const first = fallback[0];

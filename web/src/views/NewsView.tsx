@@ -12,6 +12,98 @@ const EVENT_OPTIONS: ('ALL' | NewsEventType)[] = ['ALL', 'EARNINGS', 'CONTRACT_W
 const SENTIMENT_OPTIONS: ('ALL' | SentimentLabel)[] = ['ALL', 'BULLISH', 'BEARISH', 'NEUTRAL'];
 const MATERIALITY_OPTIONS: ('ALL' | MaterialityLevel)[] = ['ALL', 'HIGH', 'MEDIUM', 'LOW'];
 
+interface IngestTemplate {
+  category: NewsEventType;
+  sentiment: SentimentLabel;
+  score: number;
+  materiality: MaterialityLevel;
+  source: 'NSE' | 'Reuters' | 'Bloomberg';
+  getHeadline: (sym: string) => string;
+}
+
+const INGEST_TEMPLATES: IngestTemplate[] = [
+  {
+    category: 'CONTRACT_WIN',
+    sentiment: 'BULLISH',
+    score: 0.79,
+    materiality: 'HIGH',
+    source: 'Bloomberg',
+    getHeadline: (sym) => `${sym} secures ₹3,200 Cr turnkey commercial execution mandate from consortium of international infrastructure funds`,
+  },
+  {
+    category: 'EARNINGS',
+    sentiment: 'BULLISH',
+    score: 0.86,
+    materiality: 'HIGH',
+    source: 'NSE',
+    getHeadline: (sym) => `${sym} Q3 operating profit beats street consensus by 14.8%; consolidated EBITDA margin expands 160 bps`,
+  },
+  {
+    category: 'REGULATORY',
+    sentiment: 'BEARISH',
+    score: -0.74,
+    materiality: 'HIGH',
+    source: 'Reuters',
+    getHeadline: (sym) => `SEBI issues preliminary inquiry into ${sym} algorithmic order routing latency; compliance review underway`,
+  },
+  {
+    category: 'MACRO',
+    sentiment: 'BEARISH',
+    score: -0.52,
+    materiality: 'MEDIUM',
+    source: 'Reuters',
+    getHeadline: (sym) => `Import tariff escalation and currency volatility pose near-term operating cost hurdles for ${sym} supply chain`,
+  },
+  {
+    category: 'CONTRACT_WIN',
+    sentiment: 'BULLISH',
+    score: 0.65,
+    materiality: 'MEDIUM',
+    source: 'NSE',
+    getHeadline: (sym) => `${sym} signs multi-year software and cloud infrastructure modernization pact with domestic retail major`,
+  },
+  {
+    category: 'EARNINGS',
+    sentiment: 'BEARISH',
+    score: -0.62,
+    materiality: 'HIGH',
+    source: 'Bloomberg',
+    getHeadline: (sym) => `${sym} reports 8% contraction in sequential revenue realization as client discretionary project spending slows`,
+  },
+  {
+    category: 'MACRO',
+    sentiment: 'NEUTRAL',
+    score: 0.04,
+    materiality: 'LOW',
+    source: 'Bloomberg',
+    getHeadline: (sym) => `Domestic institutional funds increase portfolio weight in ${sym} following semi-annual NIFTY index rebalancing review`,
+  },
+  {
+    category: 'REGULATORY',
+    sentiment: 'BULLISH',
+    score: 0.71,
+    materiality: 'HIGH',
+    source: 'NSE',
+    getHeadline: (sym) => `Ministry of Commerce approves duty drawback and export incentive enhancement benefiting ${sym} domestic production units`,
+  },
+  {
+    category: 'EARNINGS',
+    sentiment: 'NEUTRAL',
+    score: 0.12,
+    materiality: 'LOW',
+    source: 'Reuters',
+    getHeadline: (sym) => `${sym} management maintains full-year revenue growth outlook in post-earnings investor interaction`,
+  },
+  {
+    category: 'REGULATORY',
+    sentiment: 'BEARISH',
+    score: -0.81,
+    materiality: 'HIGH',
+    source: 'Reuters',
+    getHeadline: (sym) => `Customs appellate tribunal upholds ₹420 Cr retrospective excise demand against ${sym}; interim stay requested`,
+  },
+];
+
 export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
   const [items, setItems] = useState<NewsItem[]>(news);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('ALL');
@@ -65,7 +157,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
   // Convert avgSentiment (-1.0 to +1.0) into percentage for gauge marker (0% to 100%)
   const gaugePercent = Math.min(Math.max(((avgSentiment + 1) / 2) * 100, 2), 98);
 
-  // Simulate breaking news ingestion across broader NIFTY 50 universe
+  // Simulate breaking news ingestion across broader NIFTY 50 universe with varied headlines
   const handleSimulateBreakingNews = () => {
     const symbols = [
       'RELIANCE', 'INFY', 'TCS', 'HDFCBANK', 'ICICIBANK',
@@ -73,21 +165,25 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
       'ITC', 'HINDUNILVR', 'TATASTEEL', 'KOTAKBANK', 'BAJFINANCE',
     ];
     const randomSymbol = symbols[Math.floor(Math.random() * symbols.length)];
+    const tpl = INGEST_TEMPLATES[Math.floor(Math.random() * INGEST_TEMPLATES.length)];
+
     const mockIngest: NewsItem = {
       id: `news_${Date.now().toString().slice(-4)}`,
-      headline: `${randomSymbol} secures regulatory green light for accelerated production expansion; Q3 guidance revised upward by 180 bps`,
-      source: 'Bloomberg',
+      headline: tpl.getHeadline(randomSymbol),
+      source: tpl.source,
       timestamp: new Date().toISOString(),
       ticker: randomSymbol,
-      sentiment_score: 0.82,
-      sentiment_label: 'BULLISH',
-      materiality: 'HIGH',
-      event_type: 'REGULATORY',
+      sentiment_score: tpl.score,
+      sentiment_label: tpl.sentiment,
+      materiality: tpl.materiality,
+      event_type: tpl.category,
     };
 
     const updated = [mockIngest, ...items];
     updateList(updated);
-    setToast(`LIVE STREAM INGESTED: ${randomSymbol} headline scored +0.82 BULLISH (Materiality: HIGH).`);
+    setToast(
+      `LIVE STREAM INGESTED: [${tpl.source}] ${randomSymbol} scored ${tpl.score >= 0 ? `+${tpl.score}` : tpl.score} ${tpl.sentiment} (${tpl.materiality} materiality).`
+    );
     setTimeout(() => setToast(null), 5000);
   };
 
