@@ -8,7 +8,6 @@ interface NewsViewProps {
   onUpdateNews?: (news: NewsItem[]) => void;
 }
 
-const SYMBOL_OPTIONS = ['ALL', 'RELIANCE', 'INFY', 'TCS', 'HDFCBANK', 'TATASTEEL'];
 const EVENT_OPTIONS: ('ALL' | NewsEventType)[] = ['ALL', 'EARNINGS', 'CONTRACT_WIN', 'REGULATORY', 'MACRO'];
 const SENTIMENT_OPTIONS: ('ALL' | SentimentLabel)[] = ['ALL', 'BULLISH', 'BEARISH', 'NEUTRAL'];
 const MATERIALITY_OPTIONS: ('ALL' | MaterialityLevel)[] = ['ALL', 'HIGH', 'MEDIUM', 'LOW'];
@@ -28,6 +27,10 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
     onUpdateNews?.(newItems);
   };
 
+  // Compute dynamic ticker symbols list from available feed items
+  const uniqueTickers = Array.from(new Set(items.map((n) => n.ticker.toUpperCase()))).sort();
+  const symbolOptions = ['ALL', ...uniqueTickers];
+
   // Compute market polarity stats
   const totalCount = items.length;
   const bullishCount = items.filter((n) => n.sentiment_label === 'BULLISH').length;
@@ -42,9 +45,13 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
   // Convert avgSentiment (-1.0 to +1.0) into percentage for gauge marker (0% to 100%)
   const gaugePercent = Math.min(Math.max(((avgSentiment + 1) / 2) * 100, 2), 98);
 
-  // Simulate breaking news ingestion
+  // Simulate breaking news ingestion across broader NIFTY 50 universe
   const handleSimulateBreakingNews = () => {
-    const symbols = ['RELIANCE', 'INFY', 'TCS', 'HDFCBANK', 'TATAMOTORS'];
+    const symbols = [
+      'RELIANCE', 'INFY', 'TCS', 'HDFCBANK', 'ICICIBANK',
+      'TATAMOTORS', 'SBIN', 'LT', 'BHARTIARTL', 'MARUTI',
+      'ITC', 'HINDUNILVR', 'TATASTEEL', 'KOTAKBANK', 'BAJFINANCE',
+    ];
     const randomSymbol = symbols[Math.floor(Math.random() * symbols.length)];
     const mockIngest: NewsItem = {
       id: `news_${Date.now().toString().slice(-4)}`,
@@ -258,7 +265,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
         <div className="v-news-filter-row">
           <div className="v-news-filter-group">
             <span className="v-news-filter-label">Symbol:</span>
-            {SYMBOL_OPTIONS.map((sym) => (
+            {symbolOptions.map((sym) => (
               <button
                 key={sym}
                 type="button"
