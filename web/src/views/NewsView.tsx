@@ -19,6 +19,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
   const [selectedSentiment, setSelectedSentiment] = useState<'ALL' | SentimentLabel>('ALL');
   const [selectedMateriality, setSelectedMateriality] = useState<'ALL' | MaterialityLevel>('ALL');
   const [search, setSearch] = useState<string>('');
+  const [visibleCount, setVisibleCount] = useState<number>(25);
   const [toast, setToast] = useState<string | null>(null);
 
   // Sync when prop updates
@@ -27,9 +28,28 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
     onUpdateNews?.(newItems);
   };
 
-  // Compute dynamic ticker symbols list from available feed items
-  const uniqueTickers = Array.from(new Set(items.map((n) => n.ticker.toUpperCase()))).sort();
-  const symbolOptions = ['ALL', ...uniqueTickers];
+  // Compute dynamic ticker symbols list & frequency
+  const tickerCounts = items.reduce<Record<string, number>>((acc, n) => {
+    const sym = n.ticker.toUpperCase();
+    acc[sym] = (acc[sym] || 0) + 1;
+    return acc;
+  }, {});
+
+  const uniqueTickers = Object.keys(tickerCounts).sort();
+
+  // Top 7 most frequent tickers for high-speed one-click access
+  const topTickers = Object.entries(tickerCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 7)
+    .map(([sym]) => sym)
+    .sort();
+
+  // If a user selects a ticker from dropdown that isn't in topTickers, include it in the chip bar
+  const quickChips = [
+    'ALL',
+    ...topTickers,
+    ...(selectedSymbol !== 'ALL' && !topTickers.includes(selectedSymbol) ? [selectedSymbol] : []),
+  ];
 
   // Compute market polarity stats
   const totalCount = items.length;
@@ -265,7 +285,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
         <div className="v-news-filter-row">
           <div className="v-news-filter-group">
             <span className="v-news-filter-label">Symbol:</span>
-            {symbolOptions.map((sym) => (
+            {quickChips.map((sym) => (
               <button
                 key={sym}
                 type="button"
@@ -275,6 +295,21 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
                 {sym}
               </button>
             ))}
+
+            {/* Scalable dropdown for full universe access */}
+            <select
+              value={selectedSymbol}
+              onChange={(e) => setSelectedSymbol(e.target.value)}
+              className={`v-news-select ${selectedSymbol !== 'ALL' && !topTickers.includes(selectedSymbol) ? 'is-active' : ''}`}
+              title="Filter by any ticker in the NIFTY universe"
+            >
+              <option value="ALL">All Tickers ({uniqueTickers.length})</option>
+              {uniqueTickers.map((t) => (
+                <option key={t} value={t}>
+                  {t} ({tickerCounts[t] || 0})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="v-news-filter-group">
@@ -370,7 +405,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
         <div className="panel-body" style={{ padding: 'var(--space-3)' }}>
           {filteredNews.length > 0 ? (
             <div className="v-news-stream">
-              {filteredNews.map((item) => {
+              {filteredNews.slice(0, visibleCount).map((item) => {
                 const isBullish = item.sentiment_label === 'BULLISH';
                 const isBearish = item.sentiment_label === 'BEARISH';
                 const sentimentClass = isBullish ? 'is-bullish' : isBearish ? 'is-bearish' : 'is-neutral';
@@ -446,6 +481,29 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
                   </article>
                 );
               })}
+
+              {filteredNews.length > visibleCount && (
+                <button
+                  type="button"
+                  className="v-btn-load-more"
+                  onClick={() => setVisibleCount((prev) => prev + 25)}
+                  style={{
+                    backgroundColor: 'var(--bg-surface-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--accent)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '11px',
+                    padding: '8px 12px',
+                    borderRadius: '2px',
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                    marginTop: '8px',
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  LOAD MORE DISPATCHES ({filteredNews.length - visibleCount} REMAINING)
+                </button>
+              )}
             </div>
           ) : (
             <div style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>

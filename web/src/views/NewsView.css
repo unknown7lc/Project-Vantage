@@ -225,6 +225,31 @@
   font-weight: 700;
 }
 
+.v-news-select {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.v-news-select:focus,
+.v-news-select:hover {
+  border-color: var(--border-focus);
+}
+
+.v-news-select.is-active {
+  background-color: var(--accent-subtle);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .v-news-search-input {
   background-color: var(--bg-app);
   border: 1px solid var(--border-subtle);
