@@ -18,3 +18,4 @@ export function StateView({ type, title, message, action }: StateViewProps) {
     </div>
   );
 }
+

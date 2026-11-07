@@ -22,3 +22,4 @@ export function PnlDisplay({ paise, pct, showPct = true, className = '' }: PnlDi
     </span>
   );
 }
+

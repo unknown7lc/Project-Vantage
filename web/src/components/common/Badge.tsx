@@ -25,3 +25,4 @@ export function Badge({ variant, children, className = '' }: BadgeProps) {
     </span>
   );
 }
+

@@ -77,3 +77,4 @@ export function AppHeader({ health, systemStatus, onKillSwitch }: AppHeaderProps
     </header>
   );
 }
+

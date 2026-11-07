@@ -59,3 +59,4 @@ export function NavigationBar({ activeTab, onTabChange, openPositionsCount = 0 }
     </nav>
   );
 }
+

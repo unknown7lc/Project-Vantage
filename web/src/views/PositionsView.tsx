@@ -153,3 +153,4 @@ export function PositionsView({ positions = [], onFlattenAll }: PositionsViewPro
     </div>
   );
 }
+
