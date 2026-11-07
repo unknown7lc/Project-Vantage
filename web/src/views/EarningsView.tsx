@@ -637,3 +637,4 @@ export function EarningsView({ earnings = mockEarnings, onUpdateEarnings }: Earn
     </div>
   );
 }
+

@@ -10,6 +10,7 @@ export type BadgeVariant =
   | 'rejected'
   | 'warning'
   | 'neutral'
+  | 'session'
   | 'strategy';
 
 interface BadgeProps {

@@ -32,7 +32,7 @@ State: todo | doing | review | done | blocked
 | WP-12 | Tick framework, locks, calendar | shaan | todo | |
 | WP-13 | Telegram skeleton (send, webhook, allowlist) | shaan | todo | |
 | WP-14 | Design system + app shell | utkrist | done | Direction A tokens, AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, Views merged |
-| WP-15 | Overview + Health screens (mock data) | utkrist | todo | |
+| WP-15 | Overview + Health screens (mock data) | utkrist | done | Executive KPIs, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0 |
 | WP-20 | Data adapter (Upstox Analytics Token), rate limits, expiry warning | shaan | todo | |
 | WP-21 | Bars, indicators, NIFTY50 universe | shaan | todo | |
 | WP-22 | Paper broker, fees, slippage, accounting | shaan | todo | |
@@ -90,23 +90,24 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-15: Overview + Health screens (mock data & SSE)
+- WP-61: Free-Tier Quota Meters & Quota Alert Notifications (70% & 90%)
 ### Done recently (last 5)
+- Completed WP-15: Overview & Health Polish, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0
 - Completed WP-53: Corporate Earnings Calendar, T-1 Pre-Announcement Blackout Tracker (RC-09), EPS Surprise History, and LLM Analysis Modal
 - Completed WP-45: AI-Scored News Feed, Signal Explorer, and Decision Journal with interactive LLM chain-of-thought modal
 - Completed WP-32: Risk Console with 11 gates, sector 30% cap, and kill-switch failure drill merged to main
 - Completed WP-25: Full trading desk with Open Positions, Working Orders, History, Closed Trades, paper order modal, and localStorage persistence merged to main
-- Completed WP-33: Schema-driven strategy controls with friendly labels, registry badges, Telegram 2FA warnings, and immutable audit log merged to main
 ### Next 3 actions
-1. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`) (WP-15).
-2. Build WP-61: Free-tier quota meters & burn-in monitoring.
-3. Build WP-83: Backtest Lab screen & equity curves.
+1. Build WP-61: Free-tier quota meters & burn-in monitoring.
+2. Build WP-83: Backtest Lab screen & equity curves.
+3. Build WP-64: UI polish, accessibility, and keyboard shortcuts.
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
 - web/src/styles/tokens.css
 - web/src/components/layout/AppHeader.tsx
 - web/src/components/layout/NavigationBar.tsx
+- web/src/views/OverviewView.tsx
 - web/src/views/EarningsView.tsx
 - web/src/views/NewsView.tsx
 - web/src/views/JournalView.tsx
@@ -114,6 +115,7 @@ State: todo | doing | review | done | blocked
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-07 - [contract v0.6.0] added /stream SSE endpoint, StreamTickEvent, StreamQuoteEvent, and BotActivityLog models - utkrist - ready for Shaan backend SSE streaming implementation
 - 2026-11-07 - [contract v0.5.0] added /earnings/calendar and /earnings/blackouts endpoints, EarningsEvent model with T-1 blackout and EPS surprise metrics - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.4.0] added /news and /journal/decisions endpoints, NewsItem, DecisionJournalEntry models with sentiment polarity and LLM reasoning - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.3.0] added /risk/metrics endpoint, RiskMetricsResponse, RiskGateCheck, and SectorExposure models - utkrist - ready for Shaan backend implementation

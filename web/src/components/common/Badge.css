@@ -61,6 +61,12 @@
   border: 1px solid var(--border-subtle);
 }
 
+.v-badge--session {
+  background-color: var(--accent-subtle);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+}
+
 .v-badge--strategy {
   background-color: var(--bg-surface-elevated);
   color: var(--text-secondary);

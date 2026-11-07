@@ -3,6 +3,12 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.6.0] - 2026-11-07
+### Added
+- Real-time Server-Sent Events stream endpoint: `GET /api/v1/stream`
+- Streaming event models: `StreamTickEvent`, `StreamQuoteEvent`, `StreamPortfolioEvent`, `StreamHealthEvent`, `BotActivityLog`
+- Live tick latency tracking, market session phase countdowns, and real-time portfolio telemetry
+
 ## [v0.5.0] - 2026-11-07
 ### Added
 - Earnings calendar endpoint: `GET /api/v1/earnings/calendar`
