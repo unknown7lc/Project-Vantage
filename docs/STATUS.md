@@ -31,7 +31,7 @@ State: todo | doing | review | done | blocked
 | WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
 | WP-12 | Tick framework, locks, calendar | shaan | todo | |
 | WP-13 | Telegram skeleton (send, webhook, allowlist) | shaan | todo | |
-| WP-14 | Design system + app shell | utkrist | doing | Direction A tokens, AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, Views |
+| WP-14 | Design system + app shell | utkrist | done | Direction A tokens, AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, Views merged |
 | WP-15 | Overview + Health screens (mock data) | utkrist | todo | |
 | WP-20 | Data adapter (Upstox Analytics Token), rate limits, expiry warning | shaan | todo | |
 | WP-21 | Bars, indicators, NIFTY50 universe | shaan | todo | |
@@ -90,12 +90,12 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-14: Design system component library and app shell
+- WP-15: Overview and Health screens polish & real endpoint integration readiness
 ### Done recently (last 5)
+- Completed WP-14: Design system component library and app shell merged to main
 - Adopted Direction A (Warm Amber Terminal) for O-5
 - Built core UI primitives: AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, StateView
 - Built structured views: OverviewView, PositionsView, RiskView, JournalView
-- Drafted /contract/openapi.yaml and CHANGELOG.md (v0.1.0)
 - Deployed to Cloudflare Pages (https://project-vantage.pages.dev)
 ### Next 3 actions
 1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
