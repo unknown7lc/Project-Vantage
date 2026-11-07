@@ -38,7 +38,7 @@ State: todo | doing | review | done | blocked
 | WP-22 | Paper broker, fees, slippage, accounting | shaan | todo | |
 | WP-23 | Strategy engine v1 + decision journal | shaan | todo | |
 | WP-24 | Historical backfill + backtest data archive | shaan | todo | start early |
-| WP-25 | Positions, Orders, PnL screens | utkrist | todo | |
+| WP-25 | Positions, Orders, PnL screens | utkrist | done | 4 sub-tabs (Positions, Working Orders, History, Closed Trades), square-off, flatten all, paper order modal & persistence merged |
 | WP-26 | Charts + instrument detail | utkrist | done | TradingView lightweight-charts, 1m/5m/15m/1D, volume histogram, trade markers, indicator suite merged |
 | WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | |
 | WP-31 | Trade alerts, digests, commands | shaan | todo | |
@@ -90,28 +90,29 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Selecting next work package (WP-25 Positions/Orders/PnL or WP-32 Risk Console or WP-45 News/Signals)
+- Selecting next work package (WP-32 Risk Console or WP-45 AI News/Signals or WP-15 Overview/Health polish)
 ### Done recently (last 5)
+- Completed WP-25: Full trading desk with Open Positions, Working Orders, History, Closed Trades, paper order modal, and localStorage persistence merged to main
 - Completed WP-33: Schema-driven strategy controls with friendly labels, registry badges, Telegram 2FA warnings, and immutable audit log merged to main
 - Completed WP-26: TradingView lightweight-charts with trade overlays merged to main
 - Built SchemaField dynamic control component (number ranges, toggles, units, bounds)
 - Built StrategiesView with category filtering (Risk, Strategy, Universe, Execution)
-- Built M1 Immutable Config Audit Log view with Telegram 2FA verification status
 ### Next 3 actions
-1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
-2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`).
-3. Build AI-scored news feed & signal explorer (WP-45).
+1. Build WP-32: Risk Console & Kill-Switch Circuit Breaker dashboard.
+2. Build WP-45: AI-Scored News Feed & Signal Explorer view.
+3. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`) (WP-15).
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
 - web/src/styles/tokens.css
 - web/src/components/layout/AppHeader.tsx
 - web/src/components/layout/NavigationBar.tsx
-- web/src/components/common/DenseTable.tsx
+- web/src/views/PositionsView.tsx
 - web/src/App.tsx
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-07 - [contract v0.2.0] added /orders, /trades/history, square-off, order cancellation, and Order/ClosedPosition models - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.1.0] initial OpenAPI 3.1 draft for health, system, config, portfolio, positions - utkrist - ready for Shaan review and backend implementation
 - 2026-11-03 - [contract none] project started - both - n/a
 
