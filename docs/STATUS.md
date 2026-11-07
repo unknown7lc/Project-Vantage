@@ -43,7 +43,7 @@ State: todo | doing | review | done | blocked
 | WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | |
 | WP-31 | Trade alerts, digests, commands | shaan | todo | |
 | WP-32 | Risk console screen | utkrist | todo | |
-| WP-33 | Strategy controls (schema-driven) | utkrist | doing | SchemaField controls, category filtering, audit trail view, sensitive 2FA warnings |
+| WP-33 | Strategy controls (schema-driven) | utkrist | done | SchemaField controls, human-friendly labels, key badges, category filtering, audit trail view, sensitive 2FA warnings merged |
 | WP-40 | LLM gateway | shaan | todo | |
 | WP-41 | News ingestion, dedupe, entity link, archive | shaan | todo | archive from day one |
 | WP-42 | News scoring + event classification | shaan | todo | |
@@ -90,13 +90,13 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-33: Schema-driven strategy controls and audit history console
+- Selecting next work package (WP-25 Positions/Orders/PnL or WP-32 Risk Console or WP-45 News/Signals)
 ### Done recently (last 5)
+- Completed WP-33: Schema-driven strategy controls with friendly labels, registry badges, Telegram 2FA warnings, and immutable audit log merged to main
 - Completed WP-26: TradingView lightweight-charts with trade overlays merged to main
 - Built SchemaField dynamic control component (number ranges, toggles, units, bounds)
 - Built StrategiesView with category filtering (Risk, Strategy, Universe, Execution)
 - Built M1 Immutable Config Audit Log view with Telegram 2FA verification status
-- Added live toast notifications for sensitive configuration updates
 ### Next 3 actions
 1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
 2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`).
