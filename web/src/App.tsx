@@ -1,4 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { api } from './api/client';
+import { paiseToInr, formatPnl } from './utils/format';
 import './App.css';
 
 const queryClient = new QueryClient();
@@ -6,60 +8,153 @@ const queryClient = new QueryClient();
 export function VantageShell() {
   const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 
+  const { data: health } = useQuery({
+    queryKey: ['health'],
+    queryFn: api.getHealth,
+    refetchInterval: 5000,
+  });
+
+  const { data: portfolio } = useQuery({
+    queryKey: ['portfolio'],
+    queryFn: api.getPortfolioSummary,
+    refetchInterval: 5000,
+  });
+
+  const { data: positions } = useQuery({
+    queryKey: ['positions'],
+    queryFn: api.getPositions,
+    refetchInterval: 5000,
+  });
+
+  const dayPnl = portfolio
+    ? formatPnl(portfolio.day_pnl_paise, portfolio.day_pnl_pct)
+    : null;
+
   return (
     <div className="app-container">
-      {/* Dense Trading Terminal Header */}
+      {/* Dense Institutional Header */}
       <header className="top-header">
         <div className="brand-section">
           <span className="brand-title">Project Vantage</span>
-          <span className="badge-mode">PAPER MODE</span>
+          <span className="badge-mode">{health?.mode || 'PAPER'} MODE</span>
         </div>
         <div className="header-status-strip">
           <div>
             <span className="status-indicator"></span>
-            <span>SYSTEM READY</span>
+            <span>SYSTEM {health?.status?.toUpperCase() || 'READY'}</span>
           </div>
-          <div className="timestamp">SESSION: PRE-OPEN</div>
+          <div className="timestamp">SESSION: {health?.session?.toUpperCase() || 'OPEN'}</div>
           <div className="tnum">IST: {new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="main-content">
+        {/* Metric Overview Strip */}
+        <div className="metrics-grid">
+          <div className="metric-card">
+            <div className="metric-label">Total Equity</div>
+            <div className="metric-value tnum">
+              {portfolio ? paiseToInr(portfolio.total_equity_paise) : '—'}
+            </div>
+            <div className="metric-sub">
+              Starting: {portfolio ? paiseToInr(portfolio.initial_capital_paise) : '—'}
+            </div>
+          </div>
+
+          <div className="metric-card">
+            <div className="metric-label">Day PnL</div>
+            <div className={`metric-value tnum ${dayPnl?.className || ''}`}>
+              {dayPnl ? `${dayPnl.arrow} ${dayPnl.text}` : '—'}
+            </div>
+            <div className="metric-sub">Realised + Unrealised</div>
+          </div>
+
+          <div className="metric-card">
+            <div className="metric-label">Available Margin</div>
+            <div className="metric-value tnum">
+              {portfolio ? paiseToInr(portfolio.available_margin_paise) : '—'}
+            </div>
+            <div className="metric-sub">Cash Buffer</div>
+          </div>
+
+          <div className="metric-card">
+            <div className="metric-label">Open Positions</div>
+            <div className="metric-value tnum">
+              {portfolio ? portfolio.open_positions_count : '—'}
+            </div>
+            <div className="metric-sub">Max allowed: 8</div>
+          </div>
+        </div>
+
+        {/* Live Positions Table */}
         <div className="panel">
           <div className="panel-header">
-            <span className="panel-title">WP-02 Web Console Verification</span>
-            <span className="tnum">v0.1.0-alpha</span>
+            <span className="panel-title">Active Paper Positions (NIFTY 50)</span>
+            <span className="tnum">{positions?.length || 0} Open</span>
+          </div>
+          <div className="panel-body" style={{ padding: 0 }}>
+            <table className="dense-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th className="text-right">Qty</th>
+                  <th className="text-right">Entry (₹)</th>
+                  <th className="text-right">LTP (₹)</th>
+                  <th className="text-right">Unrealised PnL</th>
+                  <th className="text-right">Stop Loss</th>
+                  <th className="text-right">Target</th>
+                  <th>Strategy</th>
+                </tr>
+              </thead>
+              <tbody>
+                {positions && positions.length > 0 ? (
+                  positions.map((pos) => {
+                    const pnl = formatPnl(pos.unrealized_pnl_paise, pos.unrealized_pnl_pct);
+                    return (
+                      <tr key={pos.id}>
+                        <td><strong>{pos.symbol}</strong></td>
+                        <td>
+                          <span className={`badge-side ${pos.side.toLowerCase()}`}>
+                            {pos.side}
+                          </span>
+                        </td>
+                        <td className="text-right tnum">{pos.quantity}</td>
+                        <td className="text-right tnum">{pos.entry_price}</td>
+                        <td className="text-right tnum">{pos.current_price}</td>
+                        <td className={`text-right tnum ${pnl.className}`}>
+                          {pnl.arrow} {pnl.text}
+                        </td>
+                        <td className="text-right tnum">{pos.stop_loss}</td>
+                        <td className="text-right tnum">{pos.target}</td>
+                        <td><span className="badge-mode">{pos.strategy}</span></td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={9} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
+                      No active positions. Monitoring NIFTY 50 universe...
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Contract & Environment Status Panel */}
+        <div className="panel">
+          <div className="panel-header">
+            <span className="panel-title">Contract v0 &amp; Environment Handshake</span>
+            <span className="tnum">OpenAPI 3.1.0</span>
           </div>
           <div className="panel-body">
-            <div className="metrics-grid">
-              <div className="metric-card">
-                <div className="metric-label">Target Universe</div>
-                <div className="metric-value">NIFTY 50</div>
-                <div className="metric-sub">50 Constituents</div>
-              </div>
-              <div className="metric-card">
-                <div className="metric-label">Execution Mode</div>
-                <div className="metric-value">Simulated</div>
-                <div className="metric-sub">Paper Broker (Zero Risk)</div>
-              </div>
-              <div className="metric-card">
-                <div className="metric-label">Virtual Capital</div>
-                <div className="metric-value tnum">₹10,00,000</div>
-                <div className="metric-sub">Editable in Config</div>
-              </div>
-              <div className="metric-card">
-                <div className="metric-label">Tick Cadence</div>
-                <div className="metric-value tnum">1 min</div>
-                <div className="metric-sub">5-min bar evaluations</div>
-              </div>
-            </div>
-
-            <div className="panel-title" style={{ marginBottom: '8px' }}>Environment Configuration</div>
             <div className="env-config-box">
-              <div><strong>API Base Endpoint:</strong> <span className="tnum">{apiBase}</span></div>
-              <div><strong>Design System:</strong> Plain CSS tokens (Hairline borders, Tabular numerals, Calm Dark UI)</div>
-              <div><strong>Owner:</strong> Utkrist (Frontend, Dashboards &amp; Control Surface)</div>
+              <div><strong>Contract File:</strong> <span className="tnum">/contract/openapi.yaml</span></div>
+              <div><strong>Active Endpoint:</strong> <span className="tnum">{apiBase}</span> (Fallback to Mock Fixtures)</div>
+              <div><strong>Conventions:</strong> Integer paise currency, decimal string prices, accessible sign+arrow PnL</div>
             </div>
           </div>
         </div>
@@ -67,8 +162,8 @@ export function VantageShell() {
 
       {/* Terminal Footer */}
       <footer className="app-footer">
-        <div>Project Vantage · Clean-sheet NSE paper trading bot</div>
-        <div className="tnum">Build: WP-02 Skeleton · React + TS + Vite</div>
+        <div>Project Vantage · Contract v0 Handshake</div>
+        <div className="tnum">WP-03 · React 19 + TypeScript + TanStack Query</div>
       </footer>
     </div>
   );

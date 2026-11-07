@@ -26,7 +26,7 @@ State: todo | doing | review | done | blocked
 | WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | todo | do Upstox token first |
 | WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | todo | |
 | WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | web live on Vercel: https://project-vantage-mu.vercel.app; bot deploy pending |
-| WP-03 | Contract v0 (OpenAPI) + mock server | both | todo | |
+| WP-03 | Contract v0 (OpenAPI) + mock server | both | review | /contract/openapi.yaml drafted, mock fixtures and UI client integrated |
 | WP-10 | DB schema v1 + migrations | shaan | todo | |
 | WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
 | WP-12 | Tick framework, locks, calendar | shaan | todo | |
@@ -90,26 +90,28 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-03: Contract v0 (OpenAPI) and mock server setup
+- WP-03: Contract v0 review and mock client verification
 ### Done recently (last 5)
-- Deployed /web to Vercel (https://project-vantage-mu.vercel.app)
-- Scaffolded /web with Vite + React + TypeScript + ESLint
-- Configured TanStack Query and verified build & lint
-- Established core design tokens (tokens.css) following Section 9.3 trading terminal specs
-- Added vercel.json and .env.example
+- Drafted /contract/openapi.yaml and CHANGELOG.md (v0.1.0)
+- Generated TypeScript definitions in web/src/types/api.ts
+- Created mock fixtures in web/src/mocks/fixtures.ts and typed API client in web/src/api/client.ts
+- Enhanced App.tsx with live overview metrics and accessible positions table
+- Deployed initial skeleton to Vercel (https://project-vantage-mu.vercel.app)
 ### Next 3 actions
-1. Draft /contract/openapi.yaml covering health, config, portfolio, and positions (WP-03).
-2. Set up mock API fixtures in web/src/mocks/ for local UI development.
-3. Formulate the two O-5 design direction proposals (color tokens & typography).
+1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
+2. Formulate the two O-5 design direction proposals (color tokens & typography).
+3. Begin WP-14 Design System & App Shell component extraction.
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
-- web/src/styles/tokens.css
+- contract/openapi.yaml
+- web/src/types/api.ts
+- web/src/mocks/fixtures.ts
 - web/src/App.tsx
-- web/package.json
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-07 - [contract v0.1.0] initial OpenAPI 3.1 draft for health, system, config, portfolio, positions - utkrist - ready for Shaan review and backend implementation
 - 2026-11-03 - [contract none] project started - both - n/a
 
 ## 5. DECISIONS (ADR index)

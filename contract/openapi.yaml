@@ -1,0 +1,327 @@
+openapi: 3.1.0
+info:
+  title: Project Vantage API
+  description: API contract for Vantage trading bot and web control plane.
+  version: 0.1.0
+servers:
+  - url: /api/v1
+    description: Base API path
+
+paths:
+  /health:
+    get:
+      summary: Health check and session status
+      operationId: getHealth
+      responses:
+        '200':
+          description: System health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /system/status:
+    get:
+      summary: Current tick status and system runtime metrics
+      operationId: getSystemStatus
+      responses:
+        '200':
+          description: Runtime status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStatusResponse'
+
+  /config/schema:
+    get:
+      summary: JSON Schema for all tunable configuration registry entries
+      operationId: getConfigSchema
+      responses:
+        '200':
+          description: Config registry schema
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /config:
+    get:
+      summary: Current configuration key-value registry
+      operationId: getConfig
+      responses:
+        '200':
+          description: List of configuration entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConfigEntry'
+
+  /portfolio/summary:
+    get:
+      summary: Current portfolio valuation and account summary
+      operationId: getPortfolioSummary
+      responses:
+        '200':
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioSummary'
+
+  /positions:
+    get:
+      summary: List of open positions
+      operationId: getPositions
+      responses:
+        '200':
+          description: Active positions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Position'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - mode
+        - session
+        - server_time
+        - db_connected
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, halted]
+          example: ok
+        mode:
+          type: string
+          enum: [PAPER, LIVE]
+          example: PAPER
+        session:
+          type: string
+          enum: [pre_open, open, closing, closed]
+          example: open
+        server_time:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        db_connected:
+          type: boolean
+          example: true
+        last_tick_time:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-06T10:14:00+05:30"
+
+    SystemStatusResponse:
+      type: object
+      required:
+        - tick_count_today
+        - missed_ticks_today
+        - last_tick_latency_ms
+        - free_tier_meters
+      properties:
+        tick_count_today:
+          type: integer
+          example: 60
+        missed_ticks_today:
+          type: integer
+          example: 0
+        last_tick_latency_ms:
+          type: integer
+          example: 1820
+        free_tier_meters:
+          type: object
+          properties:
+            render_hours_used:
+              type: number
+              example: 45.5
+            render_hours_limit:
+              type: number
+              example: 750
+            neon_cu_hours_used:
+              type: number
+              example: 12.3
+            neon_cu_hours_limit:
+              type: number
+              example: 100
+            llm_calls_today:
+              type: integer
+              example: 18
+            llm_calls_limit:
+              type: integer
+              example: 60
+
+    ConfigEntry:
+      type: object
+      required:
+        - key
+        - group
+        - type
+        - default
+        - level
+        - description
+        - value
+        - version
+      properties:
+        key:
+          type: string
+          example: "risk.per_trade_risk_pct"
+        group:
+          type: string
+          example: "risk"
+        type:
+          type: string
+          enum: [number, string, boolean, select]
+          example: "number"
+        unit:
+          type: string
+          nullable: true
+          example: "percent_of_equity"
+        default:
+          type: [number, string, boolean]
+          example: 0.5
+        min:
+          type: number
+          nullable: true
+          example: 0.05
+        max:
+          type: number
+          nullable: true
+          example: 1.0
+        level:
+          type: string
+          enum: [normal, sensitive]
+          example: "sensitive"
+        description:
+          type: string
+          example: "Maximum loss if the stop is hit, as a share of equity."
+        value:
+          type: [number, string, boolean]
+          example: 0.5
+        version:
+          type: integer
+          example: 1
+
+    PortfolioSummary:
+      type: object
+      required:
+        - initial_capital_paise
+        - total_equity_paise
+        - available_margin_paise
+        - day_pnl_paise
+        - day_pnl_pct
+        - currency
+        - open_positions_count
+      properties:
+        initial_capital_paise:
+          type: integer
+          description: Virtual capital in integer paise (1 INR = 100 paise)
+          example: 100000000
+        total_equity_paise:
+          type: integer
+          description: Total account equity in paise
+          example: 101450000
+        available_margin_paise:
+          type: integer
+          description: Available cash margin in paise
+          example: 88500000
+        day_pnl_paise:
+          type: integer
+          description: Net PnL today in paise (positive or negative)
+          example: 1450000
+        day_pnl_pct:
+          type: number
+          description: Day PnL percentage
+          example: 1.45
+        currency:
+          type: string
+          example: "INR"
+        open_positions_count:
+          type: integer
+          example: 2
+
+    Position:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - quantity
+        - entry_price
+        - current_price
+        - unrealized_pnl_paise
+        - unrealized_pnl_pct
+        - stop_loss
+        - target
+        - strategy
+        - opened_at
+      properties:
+        id:
+          type: string
+          example: "pos_rel_01"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        quantity:
+          type: integer
+          example: 42
+        entry_price:
+          type: string
+          description: Decimal string to prevent floating point drift
+          example: "2918.40"
+        current_price:
+          type: string
+          example: "2945.10"
+        unrealized_pnl_paise:
+          type: integer
+          example: 112140
+        unrealized_pnl_pct:
+          type: number
+          example: 0.91
+        stop_loss:
+          type: string
+          example: "2884.10"
+        target:
+          type: string
+          example: "2986.00"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        opened_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:20:00+05:30"
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+        - request_id
+      properties:
+        code:
+          type: string
+          example: "INVALID_ARGUMENT"
+        message:
+          type: string
+          example: "Value is out of allowed range."
+        details:
+          type: object
+          additionalProperties: true
+        request_id:
+          type: string
+          example: "req_01h9x..."
+

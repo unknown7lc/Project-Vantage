@@ -60,7 +60,7 @@
 .main-content {
   flex: 1;
   padding: var(--space-6) var(--space-4);
-  max-width: 1200px;
+  max-width: 1240px;
   margin: 0 auto;
   width: 100%;
 }
@@ -82,11 +82,11 @@
 }
 
 .panel-title {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .panel-body {
@@ -95,7 +95,7 @@
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
@@ -111,6 +111,7 @@
   font-size: 11px;
   color: var(--text-secondary);
   text-transform: uppercase;
+  letter-spacing: 0.04em;
   margin-bottom: var(--space-1);
 }
 
@@ -120,14 +121,74 @@
   color: var(--text-primary);
 }
 
-.metric-value.gain {
-  color: var(--gain);
-}
-
 .metric-sub {
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+/* PnL and Numerical Colors */
+.gain {
+  color: var(--gain);
+}
+
+.loss {
+  color: var(--loss);
+}
+
+.neutral {
+  color: var(--neutral);
+}
+
+.text-right {
+  text-align: right;
+}
+
+/* Dense Data Table */
+.dense-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dense-table th,
+.dense-table td {
+  padding: 8px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dense-table th {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dense-table tr:hover td {
+  background-color: var(--bg-surface-elevated);
+}
+
+.badge-side {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  letter-spacing: 0.05em;
+}
+
+.badge-side.buy {
+  background-color: var(--gain-subtle);
+  color: var(--gain);
+  border: 1px solid rgba(45, 164, 78, 0.3);
+}
+
+.badge-side.sell {
+  background-color: var(--loss-subtle);
+  color: var(--loss);
+  border: 1px solid rgba(207, 34, 46, 0.3);
 }
 
 .env-config-box {
