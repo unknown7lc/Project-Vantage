@@ -154,3 +154,4 @@ export function getMarketSessionInfo(): MarketSessionInfo {
     stepIndex: 3,
   };
 }
+
