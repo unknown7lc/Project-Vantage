@@ -1,5 +1,5 @@
 /**
- * TypeScript API definitions generated from /contract/openapi.yaml (v0.4.0)
+ * TypeScript API definitions generated from /contract/openapi.yaml (v0.5.0)
  */
 
 export type Mode = 'PAPER' | 'LIVE';
@@ -177,6 +177,25 @@ export interface DecisionJournalEntry {
   risk_gate_result: RiskGateResult;
   confidence_score: number;
   llm_reasoning: string;
+}
+
+export type EarningsStatus = 'UPCOMING' | 'ANNOUNCED' | 'BLACKOUT_ACTIVE';
+
+export interface EarningsEvent {
+  id: string;
+  symbol: string;
+  company_name: string;
+  announcement_date: string;
+  fiscal_quarter: string;
+  status: EarningsStatus;
+  blackout_active: boolean;
+  blackout_start?: string | null;
+  blackout_end?: string | null;
+  consensus_eps?: number | null;
+  actual_eps?: number | null;
+  surprise_pct?: number | null;
+  post_earnings_move_pct?: number | null;
+  llm_summary?: string | null;
 }
 
 export interface ApiError {

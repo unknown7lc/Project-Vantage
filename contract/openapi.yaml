@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.4.0
+  version: 0.5.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -200,6 +200,34 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/DecisionJournalEntry'
+
+  /earnings/calendar:
+    get:
+      summary: NIFTY 50 corporate quarterly earnings calendar and surprise history
+      operationId: getEarningsCalendar
+      responses:
+        '200':
+          description: List of quarterly earnings events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsEvent'
+
+  /earnings/blackouts:
+    get:
+      summary: Active Gate RC-09 earnings blackout windows blocking new entries
+      operationId: getEarningsBlackouts
+      responses:
+        '200':
+          description: Active blackout events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsEvent'
 
 components:
   schemas:
@@ -738,6 +766,71 @@ components:
         llm_reasoning:
           type: string
           example: "1. Technical Trigger: 5m candle closed at ₹2918.40 above 20-bar high on 1.92x ADV surge.\n2. Sentiment Fusion: Reuters refinery margin upgrade (+0.78 sentiment, HIGH materiality) adds +0.18 fusion boost.\n3. Risk Gate Verification: Passed all 11 M8 safety gates (RC-01 to RC-11). Issued HMAC-signed RiskApproval #ra_9921."
+
+    EarningsEvent:
+      type: object
+      required:
+        - id
+        - symbol
+        - company_name
+        - announcement_date
+        - fiscal_quarter
+        - status
+        - blackout_active
+      properties:
+        id:
+          type: string
+          example: "earn_rel_q2"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        company_name:
+          type: string
+          example: "Reliance Industries Ltd"
+        announcement_date:
+          type: string
+          format: date
+          example: "2026-11-08"
+        fiscal_quarter:
+          type: string
+          example: "Q2 FY27"
+        status:
+          type: string
+          enum: [UPCOMING, ANNOUNCED, BLACKOUT_ACTIVE]
+          example: "BLACKOUT_ACTIVE"
+        blackout_active:
+          type: boolean
+          example: true
+        blackout_start:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-07T00:00:00+05:30"
+        blackout_end:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-08T23:59:59+05:30"
+        consensus_eps:
+          type: number
+          nullable: true
+          example: 34.50
+        actual_eps:
+          type: number
+          nullable: true
+          example: 38.20
+        surprise_pct:
+          type: number
+          nullable: true
+          example: 10.72
+        post_earnings_move_pct:
+          type: number
+          nullable: true
+          example: 2.85
+        llm_summary:
+          type: string
+          nullable: true
+          example: "Consolidated EBITDA rose 16.5% YoY led by upstream O2C margin expansion and 18% retail footfall surge. Capex outlook maintained."
 
     ErrorResponse:
       type: object
