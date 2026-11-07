@@ -161,6 +161,18 @@ paths:
                 items:
                   $ref: '#/components/schemas/ClosedPosition'
 
+  /risk/metrics:
+    get:
+      summary: Real-time risk metrics, leverage, drawdown circuit breakers, and gate statuses
+      operationId: getRiskMetrics
+      responses:
+        '200':
+          description: Risk metrics and safety gates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMetricsResponse'
+
 components:
   schemas:
     HealthResponse:
@@ -506,6 +518,108 @@ components:
         r_multiple:
           type: number
           example: 2.1
+
+    RiskGateCheck:
+      type: object
+      required:
+        - id
+        - name
+        - limit
+        - current
+        - status
+        - description
+      properties:
+        id:
+          type: string
+          example: "RC-01"
+        name:
+          type: string
+          example: "Per-Trade Risk Cap"
+        limit:
+          type: string
+          example: "0.50% of equity"
+        current:
+          type: string
+          example: "0.14%"
+        status:
+          type: string
+          enum: [PASS, WARNING, BREACHED]
+          example: "PASS"
+        description:
+          type: string
+          example: "Stop distance × quantity max equity risk"
+
+    SectorExposure:
+      type: object
+      required:
+        - sector
+        - exposure_pct
+        - limit_pct
+        - value_paise
+      properties:
+        sector:
+          type: string
+          example: "Energy / Oil & Gas"
+        exposure_pct:
+          type: number
+          example: 12.2
+        limit_pct:
+          type: number
+          example: 30.0
+        value_paise:
+          type: integer
+          example: 12371200
+
+    RiskMetricsResponse:
+      type: object
+      required:
+        - gross_leverage
+        - max_leverage_cap
+        - daily_drawdown_pct
+        - daily_loss_limit_pct
+        - peak_drawdown_pct
+        - max_drawdown_limit_pct
+        - portfolio_beta
+        - var_95_1d_pct
+        - halt_triggered
+        - sector_exposures
+        - gates
+      properties:
+        gross_leverage:
+          type: number
+          example: 0.26
+        max_leverage_cap:
+          type: number
+          example: 1.0
+        daily_drawdown_pct:
+          type: number
+          example: 0.0
+        daily_loss_limit_pct:
+          type: number
+          example: 2.0
+        peak_drawdown_pct:
+          type: number
+          example: 0.42
+        max_drawdown_limit_pct:
+          type: number
+          example: 8.0
+        portfolio_beta:
+          type: number
+          example: 1.08
+        var_95_1d_pct:
+          type: number
+          example: 1.40
+        halt_triggered:
+          type: boolean
+          example: false
+        sector_exposures:
+          type: array
+          items:
+            $ref: '#/components/schemas/SectorExposure'
+        gates:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskGateCheck'
 
     ErrorResponse:
       type: object

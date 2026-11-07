@@ -116,6 +116,38 @@ export interface ClosedPosition {
   r_multiple: number;
 }
 
+export type RiskGateStatus = 'PASS' | 'WARNING' | 'BREACHED';
+
+export interface RiskGateCheck {
+  id: string;
+  name: string;
+  limit: string;
+  current: string;
+  status: RiskGateStatus;
+  description: string;
+}
+
+export interface SectorExposure {
+  sector: string;
+  exposure_pct: number;
+  limit_pct: number;
+  value_paise: number;
+}
+
+export interface RiskMetricsResponse {
+  gross_leverage: number;
+  max_leverage_cap: number;
+  daily_drawdown_pct: number;
+  daily_loss_limit_pct: number;
+  peak_drawdown_pct: number;
+  max_drawdown_limit_pct: number;
+  portfolio_beta: number;
+  var_95_1d_pct: number;
+  halt_triggered: boolean;
+  sector_exposures: SectorExposure[];
+  gates: RiskGateCheck[];
+}
+
 export interface ApiError {
   code: string;
   message: string;
