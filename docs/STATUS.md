@@ -14,7 +14,7 @@
 - Phase: 0 - Verify and bootstrap | Next milestone: M1 "Alpha" (target week 6)
 - Overall health: AMBER - nothing built yet; accounts and Week-0 checks pending
 - Bot mode: PAPER (live is locked until the Phase 9 gates pass; live code lives only in /gateway)
-- URLs: bot API: (none yet) | web: https://project-vantage-mu.vercel.app | worker: (none yet)
+- URLs: bot API: (none yet) | web: https://project-vantage.pages.dev | worker: (none yet)
 - Last market-day tick OK: n/a | Missed ticks, last 5 trading days: n/a
 - Free-tier meters (estimates): Render hrs 0/750 | Neon CU-h 0/100 | Neon storage 0/0.5 GB | LLM calls/day 0
 
@@ -25,7 +25,7 @@ State: todo | doing | review | done | blocked
 |----|-------|-------|-------|------------|
 | WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | todo | do Upstox token first |
 | WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | todo | |
-| WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | web live on Vercel: https://project-vantage-mu.vercel.app; bot deploy pending |
+| WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | web live on Cloudflare Pages: https://project-vantage.pages.dev; bot deploy pending |
 | WP-03 | Contract v0 (OpenAPI) + mock server | both | review | /contract/openapi.yaml drafted, mock fixtures and UI client integrated |
 | WP-10 | DB schema v1 + migrations | shaan | todo | |
 | WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
