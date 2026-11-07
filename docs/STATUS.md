@@ -25,13 +25,13 @@ State: todo | doing | review | done | blocked
 |----|-------|-------|-------|------------|
 | WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | todo | do Upstox token first |
 | WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | todo | |
-| WP-02 | Repo skeleton, CI, hello-world deploys | both | doing | web live on Vercel: https://project-vantage-mu.vercel.app; bot deploy pending |
+| WP-02 | Repo skeleton, CI, hello-world deploys | both | done | web live on Cloudflare Pages: https://project-vantage.pages.dev; bot deploy pending |
 | WP-03 | Contract v0 (OpenAPI) + mock server | both | review | /contract/openapi.yaml drafted, mock fixtures and UI client integrated |
 | WP-10 | DB schema v1 + migrations | shaan | todo | |
 | WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
 | WP-12 | Tick framework, locks, calendar | shaan | todo | |
 | WP-13 | Telegram skeleton (send, webhook, allowlist) | shaan | todo | |
-| WP-14 | Design system + app shell | utkrist | todo | |
+| WP-14 | Design system + app shell | utkrist | doing | Direction A tokens, AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, Views |
 | WP-15 | Overview + Health screens (mock data) | utkrist | todo | |
 | WP-20 | Data adapter (Upstox Analytics Token), rate limits, expiry warning | shaan | todo | |
 | WP-21 | Bars, indicators, NIFTY50 universe | shaan | todo | |
@@ -90,23 +90,24 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-03: Contract v0 review and mock client verification
+- WP-14: Design system component library and app shell
 ### Done recently (last 5)
+- Adopted Direction A (Warm Amber Terminal) for O-5
+- Built core UI primitives: AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, StateView
+- Built structured views: OverviewView, PositionsView, RiskView, JournalView
 - Drafted /contract/openapi.yaml and CHANGELOG.md (v0.1.0)
-- Generated TypeScript definitions in web/src/types/api.ts
-- Created mock fixtures in web/src/mocks/fixtures.ts and typed API client in web/src/api/client.ts
-- Enhanced App.tsx with live overview metrics and accessible positions table
-- Deployed initial skeleton to Vercel (https://project-vantage-mu.vercel.app)
+- Deployed to Cloudflare Pages (https://project-vantage.pages.dev)
 ### Next 3 actions
 1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
-2. Formulate the two O-5 design direction proposals (color tokens & typography).
-3. Begin WP-14 Design System & App Shell component extraction.
+2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`).
+3. Add candlestick chart component with TradingView lightweight-charts (WP-26).
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
-- contract/openapi.yaml
-- web/src/types/api.ts
-- web/src/mocks/fixtures.ts
+- web/src/styles/tokens.css
+- web/src/components/layout/AppHeader.tsx
+- web/src/components/layout/NavigationBar.tsx
+- web/src/components/common/DenseTable.tsx
 - web/src/App.tsx
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
@@ -126,6 +127,7 @@ Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other si
 | D-007 | 2026-11-03 | Contract-first (OpenAPI), config-as-data control plane, monorepo | lets Shaan and Utkrist work in parallel |
 | D-008 | 2026-11-03 | Broker is Upstox (not Angel One). Data via read-only Analytics Token | Shaan's broker; token is free, 1-year, no daily login |
 | D-009 | 2026-11-03 | Live trading on Upstox is an intended Phase 9 through an isolated execution gateway | stated goal; static IP and daily order token need a separate component |
+| D-010 | 2026-11-07 | Design Direction A (Warm Amber Terminal) adopted | Dense trading terminal with single brass accent #d29922 and tabular numerals |
 
 ## 6. OPEN DECISIONS / QUESTIONS
 | ID | Question | Recommendation | Owner | Due |
@@ -134,7 +136,7 @@ Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other si
 | O-2 | Decision timeframe: evaluate on 5-minute bar closes, tick every minute | yes | shaan | week 1 |
 | O-3 | Virtual capital for paper trading | INR 10,00,000 (editable) | shaan | week 1 |
 | O-4 | Repo visibility (public = unmetered Actions; private = 2,000 min/month) | private | both | week 0 |
-| O-5 | Frontend visual direction and type pairing | Utkrist proposes 2 options | utkrist | week 1 |
+| O-5 | Frontend visual direction and type pairing | Direction A adopted (Warm Amber Terminal) | utkrist | done |
 | O-6 | Historical intraday depth available free for the backtest | decided in WP-01 | shaan | week 0 |
 | O-7 | Static IP source for live orders (free-tier VM with card, home static IP, paid proxy, small VPS) | decide after week-0 checks | shaan | before WP-90 |
 | O-8 | Live starting capital, caps and stop conditions | write down before WP-96 | shaan | before WP-96 |

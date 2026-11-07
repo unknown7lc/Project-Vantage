@@ -1,0 +1,123 @@
+.v-header {
+  height: var(--header-height);
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-4);
+  user-select: none;
+}
+
+.v-header__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.v-header__brand {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  text-transform: uppercase;
+}
+
+.v-header__center {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.v-header__heartbeat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v-header__indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.v-header__indicator.is-ok {
+  background-color: var(--gain);
+  box-shadow: 0 0 6px var(--gain);
+}
+
+.v-header__indicator.is-degraded {
+  background-color: var(--loss);
+  box-shadow: 0 0 6px var(--loss);
+}
+
+.v-header__divider {
+  width: 1px;
+  height: 12px;
+  background-color: var(--border-subtle);
+}
+
+.v-header__session {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.v-header__label {
+  color: var(--text-muted);
+}
+
+.v-header__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.v-header__clock {
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.v-header__clock-tz {
+  font-size: var(--font-size-xs);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.v-header__kill-btn {
+  background-color: transparent;
+  color: var(--loss);
+  border: 1px solid var(--loss-border);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: all 0.15s ease;
+}
+
+.v-header__kill-btn:hover {
+  background-color: var(--loss-subtle);
+  border-color: var(--loss);
+}
+
+.v-header__kill-btn.is-armed {
+  background-color: var(--loss);
+  color: var(--text-primary);
+  border-color: var(--loss);
+  animation: pulse-kill 0.8s infinite;
+}
+
+@keyframes pulse-kill {
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
+  100% { opacity: 1; }
+}

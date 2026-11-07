@@ -1,0 +1,64 @@
+.v-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+}
+
+.v-dense-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-base);
+  text-align: left;
+}
+
+.v-dense-table th {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.v-dense-table td {
+  padding: 7px var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.v-dense-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.v-dense-table tbody tr:hover td {
+  background-color: var(--bg-surface-elevated);
+}
+
+.v-dense-table tr.is-clickable {
+  cursor: pointer;
+}
+
+.v-dense-table td.align-right,
+.v-dense-table th.align-right {
+  text-align: right;
+}
+
+.v-dense-table td.align-center,
+.v-dense-table th.align-center {
+  text-align: center;
+}
+
+.v-dense-table__empty {
+  text-align: center !important;
+  padding: var(--space-6) var(--space-4) !important;
+  color: var(--text-muted);
+  font-style: italic;
+}
