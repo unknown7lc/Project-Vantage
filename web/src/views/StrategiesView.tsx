@@ -7,6 +7,7 @@ import { Badge } from '../components/common/Badge';
 
 interface StrategiesViewProps {
   configList?: ConfigEntry[];
+  onUpdateConfig?: (config: ConfigEntry[]) => void;
 }
 
 const GROUPS = [
@@ -20,24 +21,23 @@ const GROUPS = [
 
 type GroupId = (typeof GROUPS)[number]['id'];
 
-export function StrategiesView({ configList = [] }: StrategiesViewProps) {
-  const [items, setItems] = useState<ConfigEntry[]>(configList);
+export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesViewProps) {
+  const items = configList;
   const [activeGroup, setActiveGroup] = useState<GroupId>('all');
   const [search, setSearch] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
 
   const handleSave = (key: string, newValue: number | string | boolean, reason: string) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.key === key
-          ? {
-              ...item,
-              value: newValue,
-              version: item.version + 1,
-            }
-          : item
-      )
+    const updated = items.map((item) =>
+      item.key === key
+        ? {
+            ...item,
+            value: newValue,
+            version: item.version + 1,
+          }
+        : item
     );
+    onUpdateConfig?.(updated);
 
     const changedItem = items.find((i) => i.key === key);
     const isSensitive = changedItem?.level === 'sensitive';

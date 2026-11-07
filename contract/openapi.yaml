@@ -85,6 +85,82 @@ paths:
                 items:
                   $ref: '#/components/schemas/Position'
 
+  /positions/{position_id}/squareoff:
+    post:
+      summary: Square off an active position
+      operationId: squareOffPosition
+      parameters:
+        - name: position_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Position squared off
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  position_id:
+                    type: string
+                  exit_price:
+                    type: string
+
+  /orders:
+    get:
+      summary: List all working and filled orders
+      operationId: getOrders
+      responses:
+        '200':
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+
+  /orders/{order_id}/cancel:
+    post:
+      summary: Cancel a pending order
+      operationId: cancelOrder
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  order_id:
+                    type: string
+
+  /trades/history:
+    get:
+      summary: Closed trades log and realized PnL
+      operationId: getTradeHistory
+      responses:
+        '200':
+          description: Closed trades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClosedPosition'
+
 components:
   schemas:
     HealthResponse:
@@ -307,6 +383,129 @@ components:
           type: string
           format: date-time
           example: "2026-11-06T10:20:00+05:30"
+
+    Order:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - order_type
+        - quantity
+        - price
+        - status
+        - strategy
+        - placed_at
+      properties:
+        id:
+          type: string
+          example: "ord_01"
+        symbol:
+          type: string
+          example: "TCS"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        order_type:
+          type: string
+          enum: [LIMIT, MARKET, STOP_LOSS]
+          example: "LIMIT"
+        quantity:
+          type: integer
+          example: 25
+        price:
+          type: string
+          example: "4140.00"
+        trigger_price:
+          type: string
+          nullable: true
+          example: "4138.50"
+        status:
+          type: string
+          enum: [PENDING, FILLED, CANCELLED, REJECTED]
+          example: "PENDING"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        placed_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:45:00+05:30"
+        filled_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        filled_price:
+          type: string
+          nullable: true
+          example: null
+        slippage_bps:
+          type: number
+          nullable: true
+          example: null
+
+    ClosedPosition:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - quantity
+        - entry_price
+        - exit_price
+        - realized_pnl_paise
+        - realized_pnl_pct
+        - strategy
+        - opened_at
+        - closed_at
+        - exit_reason
+        - r_multiple
+      properties:
+        id:
+          type: string
+          example: "trade_c01"
+        symbol:
+          type: string
+          example: "HDFCBANK"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        quantity:
+          type: integer
+          example: 50
+        entry_price:
+          type: string
+          example: "1720.50"
+        exit_price:
+          type: string
+          example: "1748.20"
+        realized_pnl_paise:
+          type: integer
+          example: 138500
+        realized_pnl_pct:
+          type: number
+          example: 1.61
+        strategy:
+          type: string
+          example: "mean_reversion"
+        opened_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T09:35:00+05:30"
+        closed_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T11:15:00+05:30"
+        exit_reason:
+          type: string
+          enum: [TARGET_HIT, STOP_LOSS, MANUAL_SQUAREOFF, EOD_SQUAREOFF]
+          example: "TARGET_HIT"
+        r_multiple:
+          type: number
+          example: 2.1
 
     ErrorResponse:
       type: object

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
+import type { Position, Order, ClosedPosition, ConfigEntry } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
 import { OverviewView } from './views/OverviewView';
@@ -16,6 +17,7 @@ const queryClient = new QueryClient();
 
 export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const qc = useQueryClient();
 
   const { data: health } = useQuery({
     queryKey: ['health'],
@@ -41,6 +43,18 @@ export function VantageShell() {
     refetchInterval: 5000,
   });
 
+  const { data: orders } = useQuery({
+    queryKey: ['orders'],
+    queryFn: api.getOrders,
+    refetchInterval: 5000,
+  });
+
+  const { data: tradeHistory } = useQuery({
+    queryKey: ['tradeHistory'],
+    queryFn: api.getTradeHistory,
+    refetchInterval: 10000,
+  });
+
   const { data: configList } = useQuery({
     queryKey: ['configList'],
     queryFn: api.getConfig,
@@ -50,8 +64,56 @@ export function VantageShell() {
     alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
   };
 
+  const handleUpdatePositions = (newPositions: Position[]) => {
+    qc.setQueryData(['positions'], newPositions);
+    api.savePositions(newPositions);
+  };
+
+  const handleUpdateOrders = (newOrders: Order[]) => {
+    qc.setQueryData(['orders'], newOrders);
+    api.saveOrders(newOrders);
+  };
+
+  const handleUpdateTradeHistory = (newHistory: ClosedPosition[]) => {
+    qc.setQueryData(['tradeHistory'], newHistory);
+    api.saveTradeHistory(newHistory);
+  };
+
+  const handleUpdateConfig = (newConfig: ConfigEntry[]) => {
+    qc.setQueryData(['configList'], newConfig);
+    api.saveConfig(newConfig);
+  };
+
   const handleFlattenAll = () => {
-    alert('FLATTEN ALL TRIGGERED: Dispatched square-off orders for all open paper positions.');
+    if (!positions || positions.length === 0) return;
+    const now = new Date().toISOString();
+    const newlyClosed: ClosedPosition[] = positions.map((p) => ({
+      id: `trade_${Date.now()}_${p.symbol.toLowerCase()}`,
+      symbol: p.symbol,
+      side: p.side,
+      quantity: p.quantity,
+      entry_price: p.entry_price,
+      exit_price: p.current_price,
+      realized_pnl_paise: p.unrealized_pnl_paise,
+      realized_pnl_pct: p.unrealized_pnl_pct,
+      strategy: p.strategy,
+      opened_at: p.opened_at,
+      closed_at: now,
+      exit_reason: 'MANUAL_SQUAREOFF',
+      r_multiple: p.unrealized_pnl_paise >= 0 ? 1.0 : -1.0,
+    }));
+
+    const updatedHistory = [...newlyClosed, ...(tradeHistory ?? [])];
+    handleUpdatePositions([]);
+    handleUpdateTradeHistory(updatedHistory);
+  };
+
+  const handleResetDemo = () => {
+    if (window.confirm('Reset demo portfolio, orders, and configuration back to initial default state?')) {
+      api.resetDemoData();
+      qc.invalidateQueries();
+      window.location.reload();
+    }
   };
 
   return (
@@ -84,13 +146,24 @@ export function VantageShell() {
         {activeTab === 'positions' && (
           <PositionsView
             positions={positions}
+            orders={orders}
+            tradeHistory={tradeHistory}
+            portfolio={portfolio}
+            onUpdatePositions={handleUpdatePositions}
+            onUpdateOrders={handleUpdateOrders}
+            onUpdateTradeHistory={handleUpdateTradeHistory}
             onFlattenAll={handleFlattenAll}
           />
         )}
 
         {activeTab === 'charts' && <ChartsView />}
 
-        {activeTab === 'strategies' && <StrategiesView configList={configList} />}
+        {activeTab === 'strategies' && (
+          <StrategiesView
+            configList={configList}
+            onUpdateConfig={handleUpdateConfig}
+          />
+        )}
 
         {activeTab === 'risk' && <RiskView />}
 
@@ -116,7 +189,24 @@ export function VantageShell() {
       {/* Terminal Footer */}
       <footer className="app-footer">
         <div>Project Vantage · Clean-sheet NSE paper trading bot</div>
-        <div className="tnum">WP-14 Design System &amp; App Shell · Cloudflare Pages</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <button
+            type="button"
+            onClick={handleResetDemo}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-muted)',
+              fontSize: '10px',
+              fontFamily: 'var(--font-mono)',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            Reset Demo State
+          </button>
+          <span className="tnum">WP-25 Trading Desk · Cloudflare Pages</span>
+        </div>
       </footer>
     </div>
   );

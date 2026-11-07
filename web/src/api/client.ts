@@ -1,13 +1,33 @@
-import type { HealthResponse, SystemStatusResponse, PortfolioSummary, Position, ConfigEntry } from '../types/api';
-import { mockHealth, mockSystemStatus, mockPortfolioSummary, mockPositions, mockConfig } from '../mocks/fixtures';
+import type { HealthResponse, SystemStatusResponse, PortfolioSummary, Position, ConfigEntry, Order, ClosedPosition } from '../types/api';
+import { mockHealth, mockSystemStatus, mockPortfolioSummary, mockPositions, mockConfig, mockOrders, mockClosedPositions } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
 
+function loadFromStorage<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(`vantage_${key}`);
+    if (raw) return JSON.parse(raw) as T;
+  } catch (e) {
+    console.warn(`[Storage] Failed to read ${key}:`, e);
+  }
+  return fallback;
+}
+
+function saveToStorage<T>(key: string, data: T): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(`vantage_${key}`, JSON.stringify(data));
+  } catch (e) {
+    console.warn(`[Storage] Failed to write ${key}:`, e);
+  }
+}
+
 async function request<T>(endpoint: string, fallbackMock: T): Promise<T> {
   if (IS_MOCK) {
-    // Artificial 150ms delay for realistic UI transition testing
-    await new Promise((r) => setTimeout(r, 150));
+    // Artificial 100ms delay for realistic UI transition testing
+    await new Promise((r) => setTimeout(r, 100));
     return fallbackMock;
   }
 
@@ -30,7 +50,33 @@ export const api = {
   getHealth: () => request<HealthResponse>('/api/v1/health', mockHealth),
   getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', mockSystemStatus),
   getPortfolioSummary: () => request<PortfolioSummary>('/api/v1/portfolio/summary', mockPortfolioSummary),
-  getPositions: () => request<Position[]>('/api/v1/positions', mockPositions),
-  getConfig: () => request<ConfigEntry[]>('/api/v1/config', mockConfig),
+  getPositions: () => request<Position[]>('/api/v1/positions', loadFromStorage('positions', mockPositions)),
+  savePositions: (data: Position[]) => {
+    saveToStorage('positions', data);
+    return Promise.resolve(data);
+  },
+  getOrders: () => request<Order[]>('/api/v1/orders', loadFromStorage('orders', mockOrders)),
+  saveOrders: (data: Order[]) => {
+    saveToStorage('orders', data);
+    return Promise.resolve(data);
+  },
+  getTradeHistory: () => request<ClosedPosition[]>('/api/v1/trades/history', loadFromStorage('trade_history', mockClosedPositions)),
+  saveTradeHistory: (data: ClosedPosition[]) => {
+    saveToStorage('trade_history', data);
+    return Promise.resolve(data);
+  },
+  getConfig: () => request<ConfigEntry[]>('/api/v1/config', loadFromStorage('config', mockConfig)),
+  saveConfig: (data: ConfigEntry[]) => {
+    saveToStorage('config', data);
+    return Promise.resolve(data);
+  },
+  resetDemoData: () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('vantage_positions');
+      localStorage.removeItem('vantage_orders');
+      localStorage.removeItem('vantage_trade_history');
+      localStorage.removeItem('vantage_config');
+    }
+  },
 };
 

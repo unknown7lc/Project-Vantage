@@ -3,6 +3,14 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.2.0] - 2026-11-07
+### Added
+- Orders endpoint: `GET /api/v1/orders`
+- Order cancellation: `POST /api/v1/orders/{order_id}/cancel`
+- Position square-off: `POST /api/v1/positions/{position_id}/squareoff`
+- Closed trade history & realized PnL: `GET /api/v1/trades/history`
+- Models: `Order`, `ClosedPosition`, `OrderStatus`, `OrderType`, `ExitReason`
+
 ## [v0.1.0] - 2026-11-07
 ### Added
 - Initial Contract v0 OpenAPI 3.1 specification.
