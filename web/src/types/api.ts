@@ -80,6 +80,42 @@ export interface Position {
   opened_at: string;
 }
 
+export type OrderStatus = 'PENDING' | 'FILLED' | 'CANCELLED' | 'REJECTED';
+export type OrderType = 'LIMIT' | 'MARKET' | 'STOP_LOSS';
+export type ExitReason = 'TARGET_HIT' | 'STOP_LOSS' | 'MANUAL_SQUAREOFF' | 'EOD_SQUAREOFF';
+
+export interface Order {
+  id: string;
+  symbol: string;
+  side: OrderSide;
+  order_type: OrderType;
+  quantity: number;
+  price: string;
+  trigger_price?: string | null;
+  status: OrderStatus;
+  strategy: string;
+  placed_at: string;
+  filled_at?: string | null;
+  filled_price?: string | null;
+  slippage_bps?: number | null;
+}
+
+export interface ClosedPosition {
+  id: string;
+  symbol: string;
+  side: OrderSide;
+  quantity: number;
+  entry_price: string;
+  exit_price: string;
+  realized_pnl_paise: number;
+  realized_pnl_pct: number;
+  strategy: string;
+  opened_at: string;
+  closed_at: string;
+  exit_reason: ExitReason;
+  r_multiple: number;
+}
+
 export interface ApiError {
   code: string;
   message: string;

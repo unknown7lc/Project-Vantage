@@ -41,6 +41,18 @@ export function VantageShell() {
     refetchInterval: 5000,
   });
 
+  const { data: orders } = useQuery({
+    queryKey: ['orders'],
+    queryFn: api.getOrders,
+    refetchInterval: 5000,
+  });
+
+  const { data: tradeHistory } = useQuery({
+    queryKey: ['tradeHistory'],
+    queryFn: api.getTradeHistory,
+    refetchInterval: 10000,
+  });
+
   const { data: configList } = useQuery({
     queryKey: ['configList'],
     queryFn: api.getConfig,
@@ -84,6 +96,9 @@ export function VantageShell() {
         {activeTab === 'positions' && (
           <PositionsView
             positions={positions}
+            orders={orders}
+            tradeHistory={tradeHistory}
+            portfolio={portfolio}
             onFlattenAll={handleFlattenAll}
           />
         )}
