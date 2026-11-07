@@ -30,7 +30,31 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
   try {
     const raw = localStorage.getItem(`vantage_${key}`);
-    if (raw) return JSON.parse(raw) as T;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Auto-merge newly added seed items from fallback if they are missing
+      if (Array.isArray(parsed) && Array.isArray(fallback) && fallback.length > 0) {
+        const first = fallback[0];
+        const idProp = typeof first === 'object' && first !== null && 'id' in first
+          ? 'id'
+          : typeof first === 'object' && first !== null && 'key' in first
+          ? 'key'
+          : null;
+
+        if (idProp) {
+          const parsedIds = new Set(parsed.map((item: Record<string, unknown>) => item?.[idProp]));
+          const missing = (fallback as Record<string, unknown>[]).filter(
+            (item) => !parsedIds.has(item?.[idProp])
+          );
+          if (missing.length > 0) {
+            const merged = [...parsed, ...missing];
+            saveToStorage(key, merged);
+            return merged as T;
+          }
+        }
+      }
+      return parsed as T;
+    }
   } catch (e) {
     console.warn(`[Storage] Failed to read ${key}:`, e);
   }
