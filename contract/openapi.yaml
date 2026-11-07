@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -228,6 +228,19 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EarningsEvent'
+
+  /stream:
+    get:
+      summary: Server-Sent Events (SSE) telemetry stream emitting real-time ticks, quotes, and PnL updates
+      operationId: getStream
+      responses:
+        '200':
+          description: Continuous text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Event-stream emitting tick, quote, portfolio, and health payloads
 
 components:
   schemas:
@@ -831,6 +844,78 @@ components:
           type: string
           nullable: true
           example: "Consolidated EBITDA rose 16.5% YoY led by upstream O2C margin expansion and 18% retail footfall surge. Capex outlook maintained."
+
+    StreamTickEvent:
+      type: object
+      required:
+        - tick_count_today
+        - last_tick_latency_ms
+        - last_tick_time
+        - missed_ticks_today
+      properties:
+        tick_count_today:
+          type: integer
+          example: 185
+        last_tick_latency_ms:
+          type: integer
+          example: 1840
+        last_tick_time:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        missed_ticks_today:
+          type: integer
+          example: 0
+
+    StreamQuoteEvent:
+      type: object
+      required:
+        - symbol
+        - ltp
+        - change_pct
+        - timestamp
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        ltp:
+          type: string
+          example: "2945.10"
+        change_pct:
+          type: number
+          example: 0.91
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:01+05:30"
+
+    BotActivityLog:
+      type: object
+      required:
+        - id
+        - timestamp
+        - type
+        - message
+        - level
+      properties:
+        id:
+          type: string
+          example: "act_1029"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        type:
+          type: string
+          enum: [TICK, SIGNAL, RISK_CHECK, ORDER, NEWS]
+          example: "TICK"
+        message:
+          type: string
+          example: "Minute bar closed: Evaluated 50 NIFTY universe symbols. All 11 M8 gates passed."
+        level:
+          type: string
+          enum: [INFO, WARNING, ALERT, ERROR]
+          example: "INFO"
 
     ErrorResponse:
       type: object

@@ -10,6 +10,7 @@ import type {
   NewsItem,
   DecisionJournalEntry,
   EarningsEvent,
+  BotActivityLog,
 } from '../types/api';
 
 export const mockHealth: HealthResponse = {
@@ -1077,5 +1078,51 @@ export const mockEarnings: EarningsEvent[] = [
     llm_summary: 'Cigarette business delivered steady 3% volume growth, while agricultural exports faced domestic stockholding friction. Hotels demerger process cleared regulatory threshold.',
   },
 ];
+
+export const mockActivityLogs: BotActivityLog[] = [
+  {
+    id: 'act_101',
+    timestamp: new Date(Date.now() - 15000).toISOString(),
+    type: 'TICK',
+    message: 'Minute tick #184 processed. Evaluated 50 NIFTY universe instruments in 1,840ms. Advisory lock released.',
+    level: 'INFO',
+  },
+  {
+    id: 'act_102',
+    timestamp: new Date(Date.now() - 45000).toISOString(),
+    type: 'RISK_CHECK',
+    message: 'Pre-trade risk audit passed: Verified RC-01 through RC-11. Generated HMAC-SHA256 signature ra_9921_rel.',
+    level: 'INFO',
+  },
+  {
+    id: 'act_103',
+    timestamp: new Date(Date.now() - 120000).toISOString(),
+    type: 'ORDER',
+    message: 'Limit Buy order ord_rel_03 filled: 42 RELIANCE @ ₹2,918.40. Simulated slippage 1.2 bps.',
+    level: 'INFO',
+  },
+  {
+    id: 'act_104',
+    timestamp: new Date(Date.now() - 180000).toISOString(),
+    type: 'SIGNAL',
+    message: 'Signal Fusion v2: INFY oversold pullback (RSI 26.8) fused with +0.84 contract win news headline. Confidence: 0.83.',
+    level: 'INFO',
+  },
+  {
+    id: 'act_105',
+    timestamp: new Date(Date.now() - 240000).toISOString(),
+    type: 'NEWS',
+    message: 'Ingestion engine detected breaking Reuters wire: EU CBAM audit on Indian flat steel. TATASTEEL scored -0.76 BEARISH.',
+    level: 'ALERT',
+  },
+  {
+    id: 'act_106',
+    timestamp: new Date(Date.now() - 300000).toISOString(),
+    type: 'RISK_CHECK',
+    message: 'Gate RC-10 News-Shock Breaker engaged: Blocked discretionary long entries on TATASTEEL for 30 minutes.',
+    level: 'WARNING',
+  },
+];
+
 
 

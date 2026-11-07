@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
+import { useVantageStream } from './api/stream';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
@@ -19,6 +20,7 @@ const queryClient = new QueryClient();
 export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const qc = useQueryClient();
+  const stream = useVantageStream();
 
   const { data: health } = useQuery({
     queryKey: ['health'],
@@ -155,6 +157,31 @@ export function VantageShell() {
     handleUpdateTradeHistory(updatedHistory);
   };
 
+  const handleSquareOffSingle = (posId: string) => {
+    const p = positions?.find((item) => item.id === posId);
+    if (!p) return;
+    const now = new Date().toISOString();
+    const closed: ClosedPosition = {
+      id: `trade_${Date.now()}_${p.symbol.toLowerCase()}`,
+      symbol: p.symbol,
+      side: p.side,
+      quantity: p.quantity,
+      entry_price: p.entry_price,
+      exit_price: p.current_price,
+      realized_pnl_paise: p.unrealized_pnl_paise,
+      realized_pnl_pct: p.unrealized_pnl_pct,
+      strategy: p.strategy,
+      opened_at: p.opened_at,
+      closed_at: now,
+      exit_reason: 'MANUAL_SQUAREOFF',
+      r_multiple: p.unrealized_pnl_paise >= 0 ? 1.0 : -1.0,
+    };
+    const updatedHistory = [closed, ...(tradeHistory ?? [])];
+    const updatedPositions = positions?.filter((item) => item.id !== posId) ?? [];
+    handleUpdatePositions(updatedPositions);
+    handleUpdateTradeHistory(updatedHistory);
+  };
+
   const handleResetDemo = () => {
     if (window.confirm('Reset demo portfolio, orders, and configuration back to initial default state?')) {
       api.resetDemoData();
@@ -169,11 +196,14 @@ export function VantageShell() {
 
   return (
     <div className="app-container">
-      {/* Dense Institutional Header */}
+      {/* Dense Institutional Header with Real-Time SSE Heartbeat */}
       <AppHeader
         health={currentHealth}
         systemStatus={systemStatus}
         onKillSwitch={handleKillSwitch}
+        connectionStatus={stream.connectionStatus}
+        lastPulse={stream.lastPulse}
+        tickLatencyMs={stream.tickLatencyMs}
       />
 
       {/* Tab Navigation Strip */}
@@ -192,6 +222,13 @@ export function VantageShell() {
             systemStatus={systemStatus}
             positions={positions}
             onNavigateToPositions={() => setActiveTab('positions')}
+            connectionStatus={stream.connectionStatus}
+            lastPulse={stream.lastPulse}
+            tickLatencyMs={stream.tickLatencyMs}
+            activities={stream.activities}
+            triggerManualTick={stream.triggerManualTick}
+            onSquareOffPosition={handleSquareOffSingle}
+            onFlattenAll={handleFlattenAll}
           />
         )}
 
@@ -265,7 +302,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-53 Earnings &amp; Blackout Console · Cloudflare Pages</span>
+          <span className="tnum">WP-15 Overview &amp; Real-Time SSE Stream · Cloudflare Pages</span>
         </div>
       </footer>
     </div>

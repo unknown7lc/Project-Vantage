@@ -1,5 +1,5 @@
 /**
- * TypeScript API definitions generated from /contract/openapi.yaml (v0.5.0)
+ * TypeScript API definitions generated from /contract/openapi.yaml (v0.6.0)
  */
 
 export type Mode = 'PAPER' | 'LIVE';
@@ -197,6 +197,33 @@ export interface EarningsEvent {
   post_earnings_move_pct?: number | null;
   llm_summary?: string | null;
 }
+
+export interface StreamTickEvent {
+  tick_count_today: number;
+  last_tick_latency_ms: number;
+  last_tick_time: string;
+  missed_ticks_today: number;
+}
+
+export interface StreamQuoteEvent {
+  symbol: string;
+  ltp: string;
+  change_pct: number;
+  timestamp: string;
+}
+
+export type ActivityType = 'TICK' | 'SIGNAL' | 'RISK_CHECK' | 'ORDER' | 'NEWS';
+export type ActivityLevel = 'INFO' | 'WARNING' | 'ALERT' | 'ERROR';
+
+export interface BotActivityLog {
+  id: string;
+  timestamp: string;
+  type: ActivityType;
+  message: string;
+  level: ActivityLevel;
+}
+
+export type StreamConnectionStatus = 'connected' | 'connecting' | 'disconnected' | 'polling';
 
 export interface ApiError {
   code: string;
