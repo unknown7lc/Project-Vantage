@@ -68,6 +68,7 @@ export const mockConfig: ConfigEntry[] = [
   // 1. RISK PARAMETERS
   {
     key: 'risk.per_trade_risk_pct',
+    label: 'Per-Trade Risk Cap',
     group: 'risk',
     type: 'number',
     unit: 'percent_of_equity',
@@ -81,6 +82,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'risk.max_position_size_pct',
+    label: 'Max Single Position Size',
     group: 'risk',
     type: 'number',
     unit: 'percent_of_equity',
@@ -94,6 +96,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'risk.max_open_positions',
+    label: 'Max Open Positions',
     group: 'risk',
     type: 'number',
     unit: 'count',
@@ -107,6 +110,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'risk.daily_loss_limit_pct',
+    label: 'Daily Loss Circuit Breaker',
     group: 'risk',
     type: 'number',
     unit: 'percent_of_equity',
@@ -120,6 +124,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'risk.max_drawdown_limit_pct',
+    label: 'Max Drawdown Circuit Breaker',
     group: 'risk',
     type: 'number',
     unit: 'percent_of_equity',
@@ -133,6 +138,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'risk.quote_freshness_sec',
+    label: 'Quote Freshness Threshold',
     group: 'risk',
     type: 'number',
     unit: 'seconds',
@@ -148,6 +154,7 @@ export const mockConfig: ConfigEntry[] = [
   // 2. STRATEGY KNOBS
   {
     key: 'strategy.trend_breakout.enabled',
+    label: 'Trend / Breakout Momentum Engine',
     group: 'strategy',
     type: 'boolean',
     unit: null,
@@ -161,6 +168,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'strategy.trend_breakout.lookback_bars',
+    label: 'Breakout Lookback Window',
     group: 'strategy',
     type: 'number',
     unit: 'bars (5m)',
@@ -174,6 +182,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'strategy.trend_breakout.volume_multiplier',
+    label: 'Volume Surge Multiplier',
     group: 'strategy',
     type: 'number',
     unit: 'x 20-day ADV',
@@ -187,6 +196,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'strategy.mean_reversion.enabled',
+    label: 'Mean Reversion Engine',
     group: 'strategy',
     type: 'boolean',
     unit: null,
@@ -200,6 +210,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'strategy.mean_reversion.rsi_oversold',
+    label: 'RSI Oversold Level',
     group: 'strategy',
     type: 'number',
     unit: 'RSI value',
@@ -213,6 +224,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'strategy.mean_reversion.rsi_overbought',
+    label: 'RSI Overbought Level',
     group: 'strategy',
     type: 'number',
     unit: 'RSI value',
@@ -228,6 +240,7 @@ export const mockConfig: ConfigEntry[] = [
   // 3. UNIVERSE & SECTORS
   {
     key: 'universe.sector_cap_pct',
+    label: 'Sector Allocation Cap',
     group: 'universe',
     type: 'number',
     unit: 'percent_of_equity',
@@ -241,6 +254,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'universe.earnings_blackout_days',
+    label: 'Earnings Blackout Window',
     group: 'universe',
     type: 'number',
     unit: 'days before results',
@@ -256,6 +270,7 @@ export const mockConfig: ConfigEntry[] = [
   // 4. EXECUTION
   {
     key: 'execution.order_type',
+    label: 'Order Routing Type',
     group: 'execution',
     type: 'string',
     unit: 'order mode',
@@ -269,6 +284,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'execution.slippage_model_bps',
+    label: 'Simulated Slippage Model',
     group: 'execution',
     type: 'number',
     unit: 'basis points',
@@ -282,6 +298,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'execution.intraday_squareoff_time',
+    label: 'Intraday Auto-Squareoff Time',
     group: 'execution',
     type: 'string',
     unit: 'IST time',

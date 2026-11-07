@@ -51,3 +51,4 @@ export const mockConfigAuditTrail: ConfigAuditRow[] = [
     confirmed_via_telegram: true,
   },
 ];
+

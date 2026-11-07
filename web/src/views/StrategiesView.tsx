@@ -53,9 +53,11 @@ export function StrategiesView({ configList = [] }: StrategiesViewProps) {
 
   const filteredItems = items.filter((item) => {
     const matchesGroup = activeGroup === 'all' || item.group === activeGroup;
+    const q = search.toLowerCase();
     const matchesSearch =
-      item.key.toLowerCase().includes(search.toLowerCase()) ||
-      item.description.toLowerCase().includes(search.toLowerCase());
+      item.key.toLowerCase().includes(q) ||
+      (item.label && item.label.toLowerCase().includes(q)) ||
+      item.description.toLowerCase().includes(q);
     return matchesGroup && matchesSearch;
   });
 
@@ -223,3 +225,4 @@ export function StrategiesView({ configList = [] }: StrategiesViewProps) {
     </div>
   );
 }
+

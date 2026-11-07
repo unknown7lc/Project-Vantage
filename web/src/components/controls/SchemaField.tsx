@@ -35,7 +35,10 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
     <div className={`v-schema-field ${hasChanged ? 'is-modified' : ''}`}>
       <div className="v-schema-field__header">
         <div className="v-schema-field__title-row">
-          <strong className="v-schema-field__key tnum">{entry.key}</strong>
+          <div className="v-schema-field__heading-group">
+            <strong className="v-schema-field__label">{entry.label ?? entry.key}</strong>
+            <code className="v-schema-field__key-badge tnum">{entry.key}</code>
+          </div>
           <div className="v-schema-field__badges">
             <span className="v-schema-field__ver tnum">v{entry.version}</span>
             <Badge variant={entry.level === 'sensitive' ? 'warning' : 'neutral'}>
@@ -147,3 +150,4 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
     </div>
   );
 }
+
