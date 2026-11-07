@@ -42,14 +42,14 @@ State: todo | doing | review | done | blocked
 | WP-26 | Charts + instrument detail | utkrist | done | TradingView lightweight-charts, 1m/5m/15m/1D, volume histogram, trade markers, indicator suite merged |
 | WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | |
 | WP-31 | Trade alerts, digests, commands | shaan | todo | |
-| WP-32 | Risk console screen | utkrist | todo | |
+| WP-32 | Risk console screen | utkrist | done | Risk budget gauges, sector 30% concentration, 11 gates table, kill-switch drill merged |
 | WP-33 | Strategy controls (schema-driven) | utkrist | done | SchemaField controls, human-friendly labels, key badges, category filtering, audit trail view, sensitive 2FA warnings merged |
 | WP-40 | LLM gateway | shaan | todo | |
 | WP-41 | News ingestion, dedupe, entity link, archive | shaan | todo | archive from day one |
 | WP-42 | News scoring + event classification | shaan | todo | |
 | WP-43 | Signal fusion v2 + news-shock breaker | shaan | todo | |
 | WP-44 | Social sources (best effort) | shaan | todo | optional |
-| WP-45 | News feed, signal explorer, decision journal screens | utkrist | todo | |
+| WP-45 | News feed, signal explorer, decision journal screens | utkrist | doing | AI-scored news feed, signal explorer, decision journal modal |
 | WP-50 | Earnings calendar + announcement detection | shaan | todo | |
 | WP-51 | Report fetch + extraction | shaan | todo | |
 | WP-52 | Earnings signal + blackout rules | shaan | todo | |
@@ -90,17 +90,17 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Selecting next work package (WP-32 Risk Console or WP-45 AI News/Signals or WP-15 Overview/Health polish)
+- WP-45: AI-Scored News Feed, Signal Explorer & Decision Journal screens
 ### Done recently (last 5)
+- Completed WP-32: Risk Console with 11 gates, sector 30% cap, and kill-switch failure drill merged to main
 - Completed WP-25: Full trading desk with Open Positions, Working Orders, History, Closed Trades, paper order modal, and localStorage persistence merged to main
 - Completed WP-33: Schema-driven strategy controls with friendly labels, registry badges, Telegram 2FA warnings, and immutable audit log merged to main
 - Completed WP-26: TradingView lightweight-charts with trade overlays merged to main
 - Built SchemaField dynamic control component (number ranges, toggles, units, bounds)
-- Built StrategiesView with category filtering (Risk, Strategy, Universe, Execution)
 ### Next 3 actions
-1. Build WP-32: Risk Console & Kill-Switch Circuit Breaker dashboard.
-2. Build WP-45: AI-Scored News Feed & Signal Explorer view.
-3. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`) (WP-15).
+1. Build WP-45: AI-Scored News Feed & Signal Explorer view.
+2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`) (WP-15).
+3. Build WP-53: Earnings Calendar & Blackout Tracker.
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
@@ -108,10 +108,12 @@ State: todo | doing | review | done | blocked
 - web/src/components/layout/AppHeader.tsx
 - web/src/components/layout/NavigationBar.tsx
 - web/src/views/PositionsView.tsx
+- web/src/views/RiskView.tsx
 - web/src/App.tsx
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-07 - [contract v0.3.0] added /risk/metrics endpoint, RiskMetricsResponse, RiskGateCheck, and SectorExposure models - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.2.0] added /orders, /trades/history, square-off, order cancellation, and Order/ClosedPosition models - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.1.0] initial OpenAPI 3.1 draft for health, system, config, portfolio, positions - utkrist - ready for Shaan review and backend implementation
 - 2026-11-03 - [contract none] project started - both - n/a
