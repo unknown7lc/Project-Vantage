@@ -7,6 +7,8 @@ import type {
   Order,
   ClosedPosition,
   RiskMetricsResponse,
+  NewsItem,
+  DecisionJournalEntry,
 } from '../types/api';
 
 export const mockHealth: HealthResponse = {
@@ -574,3 +576,293 @@ export const mockRiskMetrics: RiskMetricsResponse = {
     },
   ],
 };
+
+export const mockNews: NewsItem[] = [
+  {
+    id: 'news_01',
+    headline: 'Reliance Industries reports 14% jump in Jamnagar gross refining margins ahead of consensus; O2C export realizations expand',
+    source: 'Reuters',
+    timestamp: '2026-11-06T10:14:22+05:30',
+    ticker: 'RELIANCE',
+    sentiment_score: 0.78,
+    sentiment_label: 'BULLISH',
+    materiality: 'HIGH',
+    event_type: 'EARNINGS',
+  },
+  {
+    id: 'news_02',
+    headline: 'Infosys signs multi-year $450M cloud & generative AI transformation mandate with European tier-1 financial institution',
+    source: 'NSE',
+    timestamp: '2026-11-06T10:58:10+05:30',
+    ticker: 'INFY',
+    sentiment_score: 0.84,
+    sentiment_label: 'BULLISH',
+    materiality: 'HIGH',
+    event_type: 'CONTRACT_WIN',
+  },
+  {
+    id: 'news_03',
+    headline: 'TCS bags ₹2,900 Cr core banking modernization extension from North American regional banking consortium',
+    source: 'Bloomberg',
+    timestamp: '2026-11-06T11:18:45+05:30',
+    ticker: 'TCS',
+    sentiment_score: 0.65,
+    sentiment_label: 'BULLISH',
+    materiality: 'MEDIUM',
+    event_type: 'CONTRACT_WIN',
+  },
+  {
+    id: 'news_04',
+    headline: 'SEBI issues consultation paper on tightening intraday index derivatives position monitoring for institutional desks',
+    source: 'NSE',
+    timestamp: '2026-11-06T11:32:00+05:30',
+    ticker: 'HDFCBANK',
+    sentiment_score: -0.42,
+    sentiment_label: 'BEARISH',
+    materiality: 'MEDIUM',
+    event_type: 'REGULATORY',
+  },
+  {
+    id: 'news_05',
+    headline: 'European Union Carbon Border Adjustment Mechanism (CBAM) compliance audit flags higher tariff exposure on Indian flat steel exports',
+    source: 'Reuters',
+    timestamp: '2026-11-06T11:41:15+05:30',
+    ticker: 'TATASTEEL',
+    sentiment_score: -0.76,
+    sentiment_label: 'BEARISH',
+    materiality: 'HIGH',
+    event_type: 'REGULATORY',
+  },
+  {
+    id: 'news_06',
+    headline: 'RBI MPC minutes indicate neutral liquidity stance with overnight weighted call rate anchored near repo rate of 6.25%',
+    source: 'Bloomberg',
+    timestamp: '2026-11-06T12:05:30+05:30',
+    ticker: 'RELIANCE',
+    sentiment_score: 0.08,
+    sentiment_label: 'NEUTRAL',
+    materiality: 'LOW',
+    event_type: 'MACRO',
+  },
+  {
+    id: 'news_07',
+    headline: 'TCS Q3 mid-quarter analyst briefing reiterates 26-28% operating margin band despite seasonal furloughs in BFSI vertical',
+    source: 'NSE',
+    timestamp: '2026-11-06T12:24:10+05:30',
+    ticker: 'TCS',
+    sentiment_score: 0.14,
+    sentiment_label: 'NEUTRAL',
+    materiality: 'MEDIUM',
+    event_type: 'EARNINGS',
+  },
+  {
+    id: 'news_08',
+    headline: 'US department of labor weekly jobless claims print inline with consensus; Indian IT ADR implied open steady',
+    source: 'Reuters',
+    timestamp: '2026-11-06T12:40:00+05:30',
+    ticker: 'INFY',
+    sentiment_score: -0.05,
+    sentiment_label: 'NEUTRAL',
+    materiality: 'LOW',
+    event_type: 'MACRO',
+  },
+  {
+    id: 'news_09',
+    headline: 'ICICI Bank posts 18% YoY growth in domestic retail loan book; net interest margin holds resilient at 4.36%',
+    source: 'NSE',
+    timestamp: '2026-11-06T12:55:10+05:30',
+    ticker: 'ICICIBANK',
+    sentiment_score: 0.72,
+    sentiment_label: 'BULLISH',
+    materiality: 'HIGH',
+    event_type: 'EARNINGS',
+  },
+  {
+    id: 'news_10',
+    headline: 'Tata Motors Commercial Vehicle division bags ₹1,450 Cr electric bus supply and maintenance mandate from state transit bodies',
+    source: 'Bloomberg',
+    timestamp: '2026-11-06T13:10:40+05:30',
+    ticker: 'TATAMOTORS',
+    sentiment_score: 0.68,
+    sentiment_label: 'BULLISH',
+    materiality: 'HIGH',
+    event_type: 'CONTRACT_WIN',
+  },
+  {
+    id: 'news_11',
+    headline: 'Larsen & Toubro Heavy Civil Infrastructure vertical secures mega EPC contract for high-speed rail corridor execution',
+    source: 'NSE',
+    timestamp: '2026-11-06T13:22:15+05:30',
+    ticker: 'LT',
+    sentiment_score: 0.81,
+    sentiment_label: 'BULLISH',
+    materiality: 'HIGH',
+    event_type: 'CONTRACT_WIN',
+  },
+  {
+    id: 'news_12',
+    headline: 'State Bank of India successfully raises ₹10,000 Cr via Basel-III Tier-2 bonds at oversubscribed coupon of 7.28%',
+    source: 'Reuters',
+    timestamp: '2026-11-06T13:35:00+05:30',
+    ticker: 'SBIN',
+    sentiment_score: 0.58,
+    sentiment_label: 'BULLISH',
+    materiality: 'MEDIUM',
+    event_type: 'CONTRACT_WIN',
+  },
+  {
+    id: 'news_13',
+    headline: 'Bharti Airtel accelerates 5G fixed wireless access rollout across 25 tier-2 clusters; monthly blended ARPU rises to ₹211',
+    source: 'Bloomberg',
+    timestamp: '2026-11-06T13:48:30+05:30',
+    ticker: 'BHARTIARTL',
+    sentiment_score: 0.64,
+    sentiment_label: 'BULLISH',
+    materiality: 'MEDIUM',
+    event_type: 'CONTRACT_WIN',
+  },
+  {
+    id: 'news_14',
+    headline: 'ITC agri-business export realization encounters near-term volume friction following extended domestic food grain transit curbs',
+    source: 'NSE',
+    timestamp: '2026-11-06T14:02:10+05:30',
+    ticker: 'ITC',
+    sentiment_score: -0.38,
+    sentiment_label: 'BEARISH',
+    materiality: 'MEDIUM',
+    event_type: 'REGULATORY',
+  },
+  {
+    id: 'news_15',
+    headline: 'Hindustan Unilever notes rural demand trajectory remains gradual despite festive trade inventory pipeline fill',
+    source: 'Reuters',
+    timestamp: '2026-11-06T14:15:20+05:30',
+    ticker: 'HINDUNILVR',
+    sentiment_score: -0.45,
+    sentiment_label: 'BEARISH',
+    materiality: 'MEDIUM',
+    event_type: 'MACRO',
+  },
+  {
+    id: 'news_16',
+    headline: 'Maruti Suzuki reports entry-segment dispatch moderation offset by record 54% share in utility vehicle deliveries',
+    source: 'Bloomberg',
+    timestamp: '2026-11-06T14:28:45+05:30',
+    ticker: 'MARUTI',
+    sentiment_score: 0.06,
+    sentiment_label: 'NEUTRAL',
+    materiality: 'LOW',
+    event_type: 'EARNINGS',
+  },
+];
+
+export const mockDecisionJournal: DecisionJournalEntry[] = [
+  {
+    id: 'dec_01J9X8',
+    timestamp: '2026-11-06T10:20:00+05:30',
+    symbol: 'RELIANCE',
+    strategy: 'trend_breakout',
+    action: 'ENTER_LONG',
+    risk_gate_result: 'PASSED',
+    confidence_score: 0.88,
+    llm_reasoning: `[STEP 1 · TECHNICAL SIGNAL EVALUATION]
+• 5-minute bar closed at ₹2,918.40, breaking above the 20-bar Donchian high (₹2,912.00).
+• Relative volume surge confirmed at 1.92x 20-day average volume (threshold: 1.80x).
+• ATR(14) = ₹17.15; initial hard stop placed at 2.0x ATR (₹2,884.10), R-target at ₹2,986.00 (2.0R).
+
+[STEP 2 · AI NEWS & SENTIMENT FUSION (M5/M6)]
+• Matched Reuters dispatch (news_01) at 10:14:22 IST: "Jamnagar gross refining margins jump 14% ahead of consensus".
+• LLM Scorer output: sentiment_score = +0.78 (BULLISH), materiality = HIGH, event_type = EARNINGS.
+• Signal Fusion v2 boosted raw technical conviction (0.72) by +0.16 → composite confidence = 0.88.
+
+[STEP 3 · M8 AUTONOMOUS RISK GATE AUDIT]
+• RC-01 Per-Trade Risk: Stop distance ₹34.30 × 42 qty = ₹1,440.60 risk (0.14% of ₹10.14L equity <= 0.50% cap) [PASS]
+• RC-04 Sector Cap: Energy exposure post-fill = 12.2% (<= 30.0% limit) [PASS]
+• RC-10 News-Shock Breaker: Positive polarity (+0.78); no negative shock freeze active [PASS]
+• Verdict: Issued HMAC-SHA256 signed RiskApproval #ra_9921_rel. Routed LIMIT BUY 42 RELIANCE @ ₹2,918.40.`,
+  },
+  {
+    id: 'dec_01J9X5',
+    timestamp: '2026-11-06T10:48:00+05:30',
+    symbol: 'TATAMOTORS',
+    strategy: 'trend_breakout',
+    action: 'EXIT_SQUAREOFF',
+    risk_gate_result: 'PASSED',
+    confidence_score: 0.94,
+    llm_reasoning: `[STEP 1 · TARGET & MOMENTUM EXHAUSTION CHECK]
+• Active long position (100 qty @ ₹985.20 entry) reached upper profit target band at ₹1,004.80 (+1.99% / +2.2R).
+• 5-minute RSI(14) printed 76.4 with upper wick rejection at psychological ₹1,005.00 resistance.
+
+[STEP 2 · AI NEWS & SENTIMENT FUSION (M5/M6)]
+• No adverse breaking headlines in the last 30m window; sector sentiment neutral (+0.11).
+• Profit lock rule triggered: full take-profit execution preferred over trailing stop in high-beta auto component.
+
+[STEP 3 · M8 AUTONOMOUS RISK GATE AUDIT]
+• Risk-reducing exit order bypasses exposure caps by design (RC-00 Exit Priority Rule).
+• Verdict: Executed square-off of 100 TATAMOTORS @ ₹1,004.80. Realized net profit: +₹1,960.00 (+2.2R).`,
+  },
+  {
+    id: 'dec_01J9X2',
+    timestamp: '2026-11-06T11:05:00+05:30',
+    symbol: 'INFY',
+    strategy: 'mean_reversion',
+    action: 'ENTER_LONG',
+    risk_gate_result: 'PASSED',
+    confidence_score: 0.83,
+    llm_reasoning: `[STEP 1 · TECHNICAL SIGNAL EVALUATION]
+• Intraday pullback brought RSI(14) to 26.8 (below 28.0 oversold threshold) with price touching lower 2.0σ Bollinger Band at ₹1,840.50.
+• 5m bullish engulfing reversal bar formed on declining sell volume; ADX(14) = 18.4 indicates mean-reverting regime.
+
+[STEP 2 · AI NEWS & SENTIMENT FUSION (M5/M6)]
+• NSE corporate filing (news_02) at 10:58:10 IST: "$450M cloud & generative AI transformation mandate".
+• LLM Scorer output: sentiment_score = +0.84 (BULLISH), materiality = HIGH, event_type = CONTRACT_WIN.
+• Fundamental catalyst confirms dip is liquidity-driven rather than fundamental deterioration. Composite confidence = 0.83.
+
+[STEP 3 · M8 AUTONOMOUS RISK GATE AUDIT]
+• RC-01 Per-Trade Risk: Stop ₹1,815.00 (₹25.50 risk × 75 qty = ₹1,912.50 / 0.19% of equity <= 0.50% cap) [PASS]
+• RC-04 Sector Cap: IT sector exposure post-fill = 13.7% (<= 30.0% limit) [PASS]
+• RC-09 Earnings Blackout: Next quarterly release in 42 days (outside T-1 blackout) [PASS]
+• Verdict: Issued HMAC-SHA256 signed RiskApproval #ra_9925_infy. Routed LIMIT BUY 75 INFY @ ₹1,840.50.`,
+  },
+  {
+    id: 'dec_01J9W9',
+    timestamp: '2026-11-06T11:34:00+05:30',
+    symbol: 'HDFCBANK',
+    strategy: 'mean_reversion',
+    action: 'SKIP_ENTRY',
+    risk_gate_result: 'BLOCKED',
+    confidence_score: 0.41,
+    llm_reasoning: `[STEP 1 · TECHNICAL SIGNAL EVALUATION]
+• Candidate flagged by mean_reversion scanner as RSI(14) touched 27.9 at ₹1,722.00.
+
+[STEP 2 · AI NEWS & SENTIMENT FUSION (M5/M6)]
+• Detected regulatory headline (news_04) at 11:32:00 IST: "SEBI consultation paper on tightening intraday index derivatives monitoring".
+• LLM Scorer output: sentiment_score = -0.42 (BEARISH), materiality = MEDIUM, event_type = REGULATORY.
+• Negative regulatory drift penalized base technical score from 0.64 down to 0.41 (below 0.65 minimum entry threshold).
+
+[STEP 3 · M8 AUTONOMOUS RISK GATE AUDIT]
+• RC-04 Sector Concentration & Signal Threshold Gate: Composite fusion confidence 0.41 < 0.65 minimum required conviction.
+• Verdict: BLOCKED entry. Working limit order held in staging; no RiskApproval signature issued.`,
+  },
+  {
+    id: 'dec_01J9W5',
+    timestamp: '2026-11-06T11:45:00+05:30',
+    symbol: 'TATASTEEL',
+    strategy: 'trend_breakout',
+    action: 'SKIP_ENTRY',
+    risk_gate_result: 'BLOCKED',
+    confidence_score: 0.29,
+    llm_reasoning: `[STEP 1 · TECHNICAL SIGNAL EVALUATION]
+• Nominal 5-minute high breakout flicker detected at ₹154.80 on 1.85x volume.
+
+[STEP 2 · AI NEWS & SENTIMENT FUSION (M5/M6)]
+• Critical alert from Reuters (news_05) at 11:41:15 IST: "EU CBAM compliance audit flags higher tariff exposure on Indian flat steel exports".
+• LLM Scorer output: sentiment_score = -0.76 (BEARISH), materiality = HIGH, event_type = REGULATORY.
+• Severe negative polarity (-0.76) with HIGH materiality (>0.70 threshold) immediately tripped M6 News-Shock Breaker.
+
+[STEP 3 · M8 AUTONOMOUS RISK GATE AUDIT]
+• RC-10 News-Shock Breaker: BREACHED — Adverse high-materiality news event (-0.76 sentiment) freezes new long entries on TATASTEEL for 30 minutes (until 12:11:15 IST).
+• Verdict: BLOCKED by RC-10. Candidate discarded and logged to immutable audit trail.`,
+  },
+];
+

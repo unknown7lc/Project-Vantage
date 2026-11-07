@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
-import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse } from './types/api';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
 import { OverviewView } from './views/OverviewView';
 import { PositionsView } from './views/PositionsView';
 import { RiskView } from './views/RiskView';
 import { JournalView } from './views/JournalView';
+import { NewsView } from './views/NewsView';
 import { ChartsView } from './views/ChartsView';
 import { StrategiesView } from './views/StrategiesView';
 import { StateView } from './components/common/StateView';
@@ -66,6 +67,18 @@ export function VantageShell() {
     refetchInterval: 5000,
   });
 
+  const { data: newsList } = useQuery({
+    queryKey: ['news'],
+    queryFn: api.getNews,
+    refetchInterval: 10000,
+  });
+
+  const { data: decisionsList } = useQuery({
+    queryKey: ['decisionJournal'],
+    queryFn: api.getDecisionJournal,
+    refetchInterval: 10000,
+  });
+
   const handleKillSwitch = () => {
     alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
   };
@@ -93,6 +106,16 @@ export function VantageShell() {
   const handleUpdateRiskMetrics = (newMetrics: RiskMetricsResponse) => {
     qc.setQueryData(['riskMetrics'], newMetrics);
     api.saveRiskMetrics(newMetrics);
+  };
+
+  const handleUpdateNews = (newNews: NewsItem[]) => {
+    qc.setQueryData(['news'], newNews);
+    api.saveNews(newNews);
+  };
+
+  const handleUpdateDecisions = (newDecisions: DecisionJournalEntry[]) => {
+    qc.setQueryData(['decisionJournal'], newDecisions);
+    api.saveDecisionJournal(newDecisions);
   };
 
   const handleFlattenAll = () => {
@@ -187,19 +210,31 @@ export function VantageShell() {
           />
         )}
 
-        {activeTab === 'journal' && <JournalView />}
+        {activeTab === 'journal' && (
+          <JournalView
+            decisions={decisionsList}
+            onUpdateDecisions={handleUpdateDecisions}
+          />
+        )}
 
-        {(activeTab === 'news' || activeTab === 'earnings') && (
+        {activeTab === 'news' && (
+          <NewsView
+            news={newsList}
+            onUpdateNews={handleUpdateNews}
+          />
+        )}
+
+        {activeTab === 'earnings' && (
           <div className="panel">
             <div className="panel-header">
-              <span className="panel-title">{activeTab.toUpperCase()} MODULE</span>
-              <span className="tnum">ROADMAP PHASE 2-5</span>
+              <span className="panel-title">EARNINGS CALENDAR &amp; BLACKOUTS</span>
+              <span className="tnum">ROADMAP WP-53</span>
             </div>
             <div className="panel-body">
               <StateView
                 type="empty"
-                title={`${activeTab.toUpperCase()} ENGINE`}
-                message={`This interface is scheduled for milestone integration. Contract endpoints are specified in /contract/openapi.yaml.`}
+                title="EARNINGS ENGINE"
+                message="This interface is scheduled for milestone integration. Contract endpoints are specified in /contract/openapi.yaml."
               />
             </div>
           </div>
@@ -225,7 +260,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-25 Trading Desk · Cloudflare Pages</span>
+          <span className="tnum">WP-45 News &amp; Decision Journal · Cloudflare Pages</span>
         </div>
       </footer>
     </div>

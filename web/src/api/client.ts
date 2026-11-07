@@ -7,6 +7,8 @@ import type {
   Order,
   ClosedPosition,
   RiskMetricsResponse,
+  NewsItem,
+  DecisionJournalEntry,
 } from '../types/api';
 import {
   mockHealth,
@@ -17,6 +19,8 @@ import {
   mockOrders,
   mockClosedPositions,
   mockRiskMetrics,
+  mockNews,
+  mockDecisionJournal,
 } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
@@ -26,7 +30,43 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
   try {
     const raw = localStorage.getItem(`vantage_${key}`);
-    if (raw) return JSON.parse(raw) as T;
+    if (raw) {
+      let parsed = JSON.parse(raw);
+
+      // Clean up identical duplicate headlines from repeated simulation clicks
+      if (key === 'news' && Array.isArray(parsed)) {
+        const seenHeadlines = new Set<string>();
+        parsed = parsed.filter((item: Record<string, unknown>) => {
+          const h = (item?.headline as string) || '';
+          if (seenHeadlines.has(h)) return false;
+          seenHeadlines.add(h);
+          return true;
+        });
+      }
+
+      // Auto-merge newly added seed items from fallback if they are missing
+      if (Array.isArray(parsed) && Array.isArray(fallback) && fallback.length > 0) {
+        const first = fallback[0];
+        const idProp = typeof first === 'object' && first !== null && 'id' in first
+          ? 'id'
+          : typeof first === 'object' && first !== null && 'key' in first
+          ? 'key'
+          : null;
+
+        if (idProp) {
+          const parsedIds = new Set(parsed.map((item: Record<string, unknown>) => item?.[idProp]));
+          const missing = (fallback as Record<string, unknown>[]).filter(
+            (item) => !parsedIds.has(item?.[idProp])
+          );
+          if (missing.length > 0) {
+            const merged = [...parsed, ...missing];
+            saveToStorage(key, merged);
+            return merged as T;
+          }
+        }
+      }
+      return parsed as T;
+    }
   } catch (e) {
     console.warn(`[Storage] Failed to read ${key}:`, e);
   }
@@ -93,6 +133,16 @@ export const api = {
     saveToStorage('risk_metrics', data);
     return Promise.resolve(data);
   },
+  getNews: () => request<NewsItem[]>('/api/v1/news', loadFromStorage('news', mockNews)),
+  saveNews: (data: NewsItem[]) => {
+    saveToStorage('news', data);
+    return Promise.resolve(data);
+  },
+  getDecisionJournal: () => request<DecisionJournalEntry[]>('/api/v1/journal/decisions', loadFromStorage('decision_journal', mockDecisionJournal)),
+  saveDecisionJournal: (data: DecisionJournalEntry[]) => {
+    saveToStorage('decision_journal', data);
+    return Promise.resolve(data);
+  },
   resetDemoData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
@@ -100,6 +150,8 @@ export const api = {
       localStorage.removeItem('vantage_trade_history');
       localStorage.removeItem('vantage_config');
       localStorage.removeItem('vantage_risk_metrics');
+      localStorage.removeItem('vantage_news');
+      localStorage.removeItem('vantage_decision_journal');
     }
   },
 };
