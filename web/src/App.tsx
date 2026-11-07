@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
-import type { Position, Order, ClosedPosition, ConfigEntry } from './types/api';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
 import { OverviewView } from './views/OverviewView';
@@ -60,6 +60,12 @@ export function VantageShell() {
     queryFn: api.getConfig,
   });
 
+  const { data: riskMetrics } = useQuery({
+    queryKey: ['riskMetrics'],
+    queryFn: api.getRiskMetrics,
+    refetchInterval: 5000,
+  });
+
   const handleKillSwitch = () => {
     alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
   };
@@ -82,6 +88,11 @@ export function VantageShell() {
   const handleUpdateConfig = (newConfig: ConfigEntry[]) => {
     qc.setQueryData(['configList'], newConfig);
     api.saveConfig(newConfig);
+  };
+
+  const handleUpdateRiskMetrics = (newMetrics: RiskMetricsResponse) => {
+    qc.setQueryData(['riskMetrics'], newMetrics);
+    api.saveRiskMetrics(newMetrics);
   };
 
   const handleFlattenAll = () => {
@@ -116,11 +127,15 @@ export function VantageShell() {
     }
   };
 
+  const currentHealth = riskMetrics?.halt_triggered && health
+    ? { ...health, status: 'halted' as const }
+    : health;
+
   return (
     <div className="app-container">
       {/* Dense Institutional Header */}
       <AppHeader
-        health={health}
+        health={currentHealth}
         systemStatus={systemStatus}
         onKillSwitch={handleKillSwitch}
       />
@@ -165,7 +180,12 @@ export function VantageShell() {
           />
         )}
 
-        {activeTab === 'risk' && <RiskView />}
+        {activeTab === 'risk' && (
+          <RiskView
+            riskMetrics={riskMetrics}
+            onUpdateRiskMetrics={handleUpdateRiskMetrics}
+          />
+        )}
 
         {activeTab === 'journal' && <JournalView />}
 

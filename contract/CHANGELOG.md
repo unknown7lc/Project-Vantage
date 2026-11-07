@@ -3,6 +3,12 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.3.0] - 2026-11-07
+### Added
+- Risk metrics endpoint: `GET /api/v1/risk/metrics`
+- Models: `RiskMetricsResponse`, `RiskGateCheck`, `SectorExposure`
+- Circuit breaker drawdown limits, portfolio leverage, beta, and safety gate schemas
+
 ## [v0.2.0] - 2026-11-07
 ### Added
 - Orders endpoint: `GET /api/v1/orders`

@@ -1,0 +1,286 @@
+.v-risk-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Emergency Alert Banner when HALT is triggered */
+.v-risk-halt-banner {
+  background-color: var(--loss);
+  color: #ffffff;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  animation: pulse-halt 2s infinite ease-in-out;
+}
+
+@keyframes pulse-halt {
+  0% { opacity: 1; }
+  50% { opacity: 0.85; }
+  100% { opacity: 1; }
+}
+
+.v-risk-halt-title {
+  font-weight: 700;
+  font-size: var(--font-size-md);
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.v-btn-resume-system {
+  background-color: #ffffff;
+  color: var(--loss);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+}
+
+/* KPI Budget Grid */
+.v-risk-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-3);
+}
+
+@media (max-width: 1200px) {
+  .v-risk-kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .v-risk-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.v-risk-kpi-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.v-risk-kpi-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.v-risk-kpi-val {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.v-risk-kpi-sub {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+/* Mini Bar inside KPI */
+.v-risk-mini-bar-bg {
+  background-color: var(--bg-app);
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.v-risk-mini-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* Two Column Layout: Sectors & Safety Drill */
+.v-risk-split-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: var(--space-3);
+}
+
+@media (max-width: 1024px) {
+  .v-risk-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sector Progress Bars */
+.v-sector-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--space-3);
+}
+
+.v-sector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--font-size-xs);
+}
+
+.v-sector-name {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.v-sector-pct {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.v-sector-bar-wrap {
+  position: relative;
+  height: 8px;
+  background-color: var(--bg-app);
+  border-radius: 2px;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.v-sector-bar-fill {
+  height: 100%;
+  border-radius: 1px;
+  transition: width 0.3s ease;
+}
+
+/* 30% Cap Guideline */
+.v-sector-cap-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 30%;
+  width: 1px;
+  background-color: var(--warning);
+  z-index: 2;
+}
+
+/* Failure Drill Card */
+.v-drill-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.v-drill-desc {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.v-drill-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.v-btn-drill {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  padding: 8px 12px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: all 0.15s ease;
+}
+
+.v-btn-drill:hover {
+  border-color: var(--accent);
+  background-color: var(--bg-surface-active);
+}
+
+.v-btn-drill-kill {
+  background-color: var(--loss-subtle);
+  border: 1px solid var(--loss-border);
+  color: var(--loss);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: all 0.15s ease;
+  letter-spacing: 0.04em;
+}
+
+.v-btn-drill-kill:hover {
+  background-color: var(--loss);
+  color: #ffffff;
+}
+
+.v-btn-drill-reset {
+  background-color: transparent;
+  border: 1px dashed var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  text-align: center;
+}
+
+.v-btn-drill-reset:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* Gates Filter Toolbar */
+.v-gates-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.v-gates-filters {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.v-gate-filter-btn {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+
+.v-gate-filter-btn.is-active {
+  background-color: var(--accent-subtle);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 700;
+}

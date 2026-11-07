@@ -1,5 +1,23 @@
-import type { HealthResponse, SystemStatusResponse, PortfolioSummary, Position, ConfigEntry, Order, ClosedPosition } from '../types/api';
-import { mockHealth, mockSystemStatus, mockPortfolioSummary, mockPositions, mockConfig, mockOrders, mockClosedPositions } from '../mocks/fixtures';
+import type {
+  HealthResponse,
+  SystemStatusResponse,
+  PortfolioSummary,
+  Position,
+  ConfigEntry,
+  Order,
+  ClosedPosition,
+  RiskMetricsResponse,
+} from '../types/api';
+import {
+  mockHealth,
+  mockSystemStatus,
+  mockPortfolioSummary,
+  mockPositions,
+  mockConfig,
+  mockOrders,
+  mockClosedPositions,
+  mockRiskMetrics,
+} from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
@@ -70,12 +88,18 @@ export const api = {
     saveToStorage('config', data);
     return Promise.resolve(data);
   },
+  getRiskMetrics: () => request<RiskMetricsResponse>('/api/v1/risk/metrics', loadFromStorage('risk_metrics', mockRiskMetrics)),
+  saveRiskMetrics: (data: RiskMetricsResponse) => {
+    saveToStorage('risk_metrics', data);
+    return Promise.resolve(data);
+  },
   resetDemoData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
       localStorage.removeItem('vantage_orders');
       localStorage.removeItem('vantage_trade_history');
       localStorage.removeItem('vantage_config');
+      localStorage.removeItem('vantage_risk_metrics');
     }
   },
 };
