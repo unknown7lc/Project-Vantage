@@ -1,0 +1,14 @@
+name = "vantage-spike-cron"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+TARGET_URL = "https://vantage-spike-hello.onrender.com"
+
+# Dry run: every minute. Replaced by market-hours expressions for the real check 2.
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "PINGS"
+id = "PASTE_KV_NAMESPACE_ID_HERE"
