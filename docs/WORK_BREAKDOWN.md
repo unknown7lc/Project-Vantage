@@ -106,3 +106,4 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
    - Complete **WP-01** (Free-tier verification spike) and scaffold **WP-10** (Database schema & migrations).
 3. **Synchronization**:
    - As `/bot` API endpoints come online, `/web` switches seamlessly from mock fixtures to live backend data through `/contract/openapi.yaml`.
+
