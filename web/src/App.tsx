@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
 import { useVantageStream } from './api/stream';
-import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent } from './types/api';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
 import { OverviewView } from './views/OverviewView';
@@ -13,6 +13,7 @@ import { NewsView } from './views/NewsView';
 import { ChartsView } from './views/ChartsView';
 import { StrategiesView } from './views/StrategiesView';
 import { EarningsView } from './views/EarningsView';
+import { BacktestView } from './views/BacktestView';
 import './App.css';
 
 const queryClient = new QueryClient();
@@ -86,6 +87,27 @@ export function VantageShell() {
     queryFn: api.getEarningsCalendar,
     refetchInterval: 10000,
   });
+
+  const [activeBacktestId, setActiveBacktestId] = useState<string>('bt_2y_production_v1');
+
+  const { data: backtestRuns } = useQuery({
+    queryKey: ['backtestRuns'],
+    queryFn: api.getBacktestRuns,
+  });
+
+  const { data: backtestDetail } = useQuery({
+    queryKey: ['backtestDetail', activeBacktestId],
+    queryFn: () => api.getBacktestDetail(activeBacktestId),
+  });
+
+  const handleSaveNewRun = (summary: BacktestSummary, detail: BacktestDetail) => {
+    const updated = [summary, ...(backtestRuns || [])];
+    qc.setQueryData(['backtestRuns'], updated);
+    qc.setQueryData(['backtestDetail', summary.id], detail);
+    api.saveBacktestRuns(updated);
+    api.saveBacktestDetail(summary.id, detail);
+    setActiveBacktestId(summary.id);
+  };
 
   const handleKillSwitch = () => {
     alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
@@ -281,6 +303,15 @@ export function VantageShell() {
             onUpdateEarnings={handleUpdateEarnings}
           />
         )}
+
+        {activeTab === 'backtest' && (
+          <BacktestView
+            runs={backtestRuns}
+            activeRunDetail={backtestDetail}
+            onSelectRun={setActiveBacktestId}
+            onSaveNewRun={handleSaveNewRun}
+          />
+        )}
       </main>
 
       {/* Terminal Footer */}
@@ -302,7 +333,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-15 Overview &amp; Real-Time SSE Stream · Cloudflare Pages</span>
+          <span className="tnum">WP-83 Backtest Lab &amp; Equity Curves · Cloudflare Pages</span>
         </div>
       </footer>
     </div>

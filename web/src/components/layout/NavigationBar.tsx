@@ -8,7 +8,8 @@ export type TabId =
   | 'strategies'
   | 'journal'
   | 'news'
-  | 'earnings';
+  | 'earnings'
+  | 'backtest';
 
 interface TabItem {
   id: TabId;
@@ -25,6 +26,7 @@ const TABS: TabItem[] = [
   { id: 'journal', label: 'Decision Journal' },
   { id: 'news', label: 'News Feed' },
   { id: 'earnings', label: 'Earnings' },
+  { id: 'backtest', label: 'Backtest Lab' },
 ];
 
 interface NavigationBarProps {

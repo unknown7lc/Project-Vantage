@@ -20,7 +20,7 @@
 ## 2. Overall Progress Gauge
 
 ```
-Utkrist (/web):  [██████████████░░░░░░] 7 / 10 Active Milestones Completed (70%)
+Utkrist (/web):  [████████████████░░░░] 8 / 10 Active Milestones Completed (80%)
 Shaan (/bot):    [░░░░░░░░░░░░░░░░░░░░] 0 / 18 Active Milestones Completed (0%)
 Contract/Shared: [████████░░░░░░░░░░░░] 3 / 8 Joint Milestones Completed (37.5%)
 ```
@@ -42,6 +42,7 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 | **WP-45** | AI-Scored News Feed, Signal Explorer & Decision Journal | Utkrist | PR #8 | Real-time news stream with LLM sentiment polarity gauge ($-1.0$ to $+1.0$), materiality classification, NIFTY 50 entity tags, and interactive **Decision Journal modal** explaining chain-of-thought rationale. |
 | **WP-53** | Earnings Calendar & Blackout Tracker | Utkrist | `wp-53-earnings-calendar` | Dedicated Earnings screen: upcoming NSE earnings calendar, consensus vs actual EPS, Gate RC-09 pre-announcement blackout indicators ($T-1$), and post-earnings stock move tracker. |
 | **WP-15** | Overview & Health Polish + Live SSE Stream | Utkrist | `wp-15-overview-health-sse` | Executive KPIs, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) with simulated tick pulse and OpenAPI v0.6.0. |
+| **WP-83** | Backtest Lab & Equity Curves | Utkrist | `wp-83-backtest-lab` | 2-year NIFTY 50 backtest explorer, interactive SVG equity curve vs benchmark, underwater drawdown chart with RC-05 cap, monthly returns heatmap matrix, Monte Carlo 1,000-iteration confidence intervals, parameter sensitivity plateau, and simulated trade log. |
 
 ---
 
@@ -51,11 +52,11 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 
 | Priority | WP ID | Title | Target Milestone | Description & Scope to Build |
 | :---: | :--- | :--- | :---: | :--- |
-| **Completed** | **WP-15** | **Overview & Health Polish + Live SSE Stream** | Phase 1 (Weeks 2-6) | Connect `/api/v1/stream` Server-Sent Events listener to tick market latency, live prices, and portfolio equity across the app in real time without refreshing. |
+| **Completed** | **WP-83** | **Backtest Lab Screen & Equity Curves** | Phase 7 (Weeks 21-23) | Interactive backtest explorer: 2-year equity curve vs NIFTY benchmark, underwater drawdown chart, Monte Carlo distribution graphs, and parameter sensitivity heatmaps. |
 | **NEXT** | **WP-64** | **UI Polish, Accessibility & Terminal Shortcuts** | Phase 5 (Weeks 15-16) | High-DPI layout optimizations, keyboard shortcut controls (`Esc` to dismiss modals, `Space` to inspect row), and dense contrast enhancements. |
+| **Completed** | **WP-15** | **Overview & Health Polish + Live SSE Stream** | Phase 1 (Weeks 2-6) | Connect `/api/v1/stream` Server-Sent Events listener to tick market latency, live prices, and portfolio equity across the app in real time without refreshing. |
 | **Completed** | **WP-45** | **AI-Scored News Feed, Signal Explorer & Decision Journal** | Phase 3 (Weeks 10-12) | Real-time news stream with LLM sentiment polarity ($-1.0$ to $+1.0$), materiality classification, entity ticker tags, and an interactive **Decision Journal modal** explaining *why* the bot entered or skipped a trade. |
 | **Completed** | **WP-53** | **Earnings Calendar & Blackout Tracker** | Phase 4 (Weeks 13-14) | Dedicated Earnings screen: upcoming NSE earnings calendar, consensus vs actual EPS, pre-announcement blackout indicators ($T-1$), and post-earnings stock reaction tracker. |
-| **Phase 7** | **WP-83** | **Backtest Lab Screen & Equity Curves** | Phase 7 (Weeks 21-23) | Interactive backtest explorer: 2-year equity curve vs NIFTY benchmark, underwater drawdown chart, Monte Carlo distribution graphs, and parameter sensitivity heatmaps. |
 | **Phase 8** | **WP-95** | **Live Execution Gateway Control Screen** | Phase 8 (Weeks 24-25) | Phase 9 locked gates, daily Upstox OTP order-token authorization flow, static IP heartbeat monitor, and live broker order reconciliation view. |
 
 ---

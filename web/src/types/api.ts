@@ -232,3 +232,96 @@ export interface ApiError {
   request_id: string;
 }
 
+export type BacktestExitReason = 'TRAIL_STOP' | 'PROFIT_TARGET' | 'SQUARE_OFF_1515' | 'NEWS_SHOCK_BREAKER';
+
+export interface BacktestTrade {
+  id: string;
+  symbol: string;
+  side: 'BUY' | 'SELL';
+  quantity: number;
+  entry_date: string;
+  exit_date: string;
+  entry_price: string;
+  exit_price: string;
+  pnl_paise: number;
+  pnl_pct: number;
+  r_multiple: number;
+  exit_reason: BacktestExitReason;
+}
+
+export interface BacktestEquityPoint {
+  timestamp: string;
+  equity_paise: number;
+  benchmark_paise: number;
+  drawdown_pct: number;
+}
+
+export interface MonthlyReturn {
+  year: number;
+  month: number;
+  return_pct: number;
+}
+
+export interface MonteCarloBand {
+  step: number;
+  p05_paise: number;
+  p25_paise: number;
+  p50_paise: number;
+  p75_paise: number;
+  p95_paise: number;
+}
+
+export interface SensitivityPoint {
+  value: number;
+  sharpe: number;
+  cagr: number;
+  max_dd: number;
+}
+
+export interface ParameterSensitivity {
+  parameter: string;
+  values: SensitivityPoint[];
+}
+
+export interface BacktestSummary {
+  id: string;
+  name: string;
+  strategy: string;
+  date_from: string;
+  date_to: string;
+  initial_capital_paise: number;
+  final_equity_paise: number;
+  total_pnl_paise: number;
+  cagr_pct: number;
+  sharpe_ratio: number;
+  sortino_ratio: number;
+  max_drawdown_pct: number;
+  profit_factor: number;
+  win_rate_pct: number;
+  total_trades: number;
+  winning_trades: number;
+  losing_trades: number;
+  expectancy_r: number;
+  slippage_bps: number;
+  taxes_and_charges_paise: number;
+  gates_passed: boolean;
+}
+
+export interface BacktestDetail extends BacktestSummary {
+  equity_curve: BacktestEquityPoint[];
+  monthly_returns: MonthlyReturn[];
+  monte_carlo_bands: MonteCarloBand[];
+  trade_log: BacktestTrade[];
+  sensitivity: ParameterSensitivity[];
+}
+
+export interface BacktestRunRequest {
+  name: string;
+  strategy: string;
+  date_from: string;
+  date_to: string;
+  slippage_bps?: number;
+  use_news_filter?: boolean;
+}
+
+

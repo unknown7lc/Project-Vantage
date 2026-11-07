@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.6.0
+  version: 0.7.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -241,6 +241,86 @@ paths:
               schema:
                 type: string
                 description: Event-stream emitting tick, quote, portfolio, and health payloads
+
+  /backtest/runs:
+    get:
+      summary: List all historical backtest simulation runs and walk-forward evaluations
+      operationId: getBacktestRuns
+      responses:
+        '200':
+          description: Array of backtest summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BacktestSummary'
+    post:
+      summary: Trigger a new backtest simulation run with custom parameters
+      operationId: triggerBacktestRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - strategy
+                - date_from
+                - date_to
+              properties:
+                name:
+                  type: string
+                  example: "Donchian 25-bar Walk-Forward"
+                strategy:
+                  type: string
+                  example: "trend_breakout"
+                date_from:
+                  type: string
+                  format: date
+                  example: "2024-01-01"
+                date_to:
+                  type: string
+                  format: date
+                  example: "2025-12-31"
+                slippage_bps:
+                  type: number
+                  example: 5
+                use_news_filter:
+                  type: boolean
+                  example: true
+      responses:
+        '201':
+          description: Triggered backtest summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacktestSummary'
+
+  /backtest/runs/{id}:
+    get:
+      summary: Retrieve comprehensive backtest run results including equity curve, drawdown, Monte Carlo, and trade logs
+      operationId: getBacktestDetail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detailed backtest report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacktestDetail'
+        '404':
+          description: Run not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
 components:
   schemas:
@@ -936,4 +1016,278 @@ components:
         request_id:
           type: string
           example: "req_01h9x..."
+
+    BacktestSummary:
+      type: object
+      required:
+        - id
+        - name
+        - strategy
+        - date_from
+        - date_to
+        - initial_capital_paise
+        - final_equity_paise
+        - cagr_pct
+        - sharpe_ratio
+        - sortino_ratio
+        - max_drawdown_pct
+        - profit_factor
+        - win_rate_pct
+        - total_trades
+        - gates_passed
+      properties:
+        id:
+          type: string
+          example: "bt_2y_production_v1"
+        name:
+          type: string
+          example: "2-Year Production Candidate (2024-2025)"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        date_from:
+          type: string
+          format: date
+          example: "2024-01-01"
+        date_to:
+          type: string
+          format: date
+          example: "2025-12-31"
+        initial_capital_paise:
+          type: integer
+          example: 100000000
+        final_equity_paise:
+          type: integer
+          example: 148250000
+        total_pnl_paise:
+          type: integer
+          example: 48250000
+        cagr_pct:
+          type: number
+          example: 21.76
+        sharpe_ratio:
+          type: number
+          example: 1.84
+        sortino_ratio:
+          type: number
+          example: 2.42
+        max_drawdown_pct:
+          type: number
+          example: -7.8
+        profit_factor:
+          type: number
+          example: 1.94
+        win_rate_pct:
+          type: number
+          example: 54.2
+        total_trades:
+          type: integer
+          example: 412
+        winning_trades:
+          type: integer
+          example: 223
+        losing_trades:
+          type: integer
+          example: 189
+        expectancy_r:
+          type: number
+          example: 0.42
+        slippage_bps:
+          type: number
+          example: 5
+        taxes_and_charges_paise:
+          type: integer
+          example: 3840000
+        gates_passed:
+          type: boolean
+          example: true
+
+    BacktestEquityPoint:
+      type: object
+      required:
+        - timestamp
+        - equity_paise
+        - benchmark_paise
+        - drawdown_pct
+      properties:
+        timestamp:
+          type: string
+          format: date
+          example: "2024-01-15"
+        equity_paise:
+          type: integer
+          example: 101850000
+        benchmark_paise:
+          type: integer
+          example: 100920000
+        drawdown_pct:
+          type: number
+          example: -0.85
+
+    MonthlyReturn:
+      type: object
+      required:
+        - year
+        - month
+        - return_pct
+      properties:
+        year:
+          type: integer
+          example: 2024
+        month:
+          type: integer
+          example: 1
+        return_pct:
+          type: number
+          example: 2.45
+
+    MonteCarloBand:
+      type: object
+      required:
+        - step
+        - p05_paise
+        - p25_paise
+        - p50_paise
+        - p75_paise
+        - p95_paise
+      properties:
+        step:
+          type: integer
+          example: 50
+        p05_paise:
+          type: integer
+          example: 114200000
+        p25_paise:
+          type: integer
+          example: 131500000
+        p50_paise:
+          type: integer
+          example: 147800000
+        p75_paise:
+          type: integer
+          example: 164200000
+        p95_paise:
+          type: integer
+          example: 188500000
+
+    BacktestTrade:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - quantity
+        - entry_date
+        - exit_date
+        - entry_price
+        - exit_price
+        - pnl_paise
+        - pnl_pct
+        - r_multiple
+        - exit_reason
+      properties:
+        id:
+          type: string
+          example: "bt_tr_001"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        quantity:
+          type: integer
+          example: 120
+        entry_date:
+          type: string
+          format: date-time
+          example: "2024-01-10T09:30:00+05:30"
+        exit_date:
+          type: string
+          format: date-time
+          example: "2024-01-12T14:45:00+05:30"
+        entry_price:
+          type: string
+          example: "2560.40"
+        exit_price:
+          type: string
+          example: "2618.80"
+        pnl_paise:
+          type: integer
+          example: 700800
+        pnl_pct:
+          type: number
+          example: 2.28
+        r_multiple:
+          type: number
+          example: 1.62
+        exit_reason:
+          type: string
+          enum: [TRAIL_STOP, PROFIT_TARGET, SQUARE_OFF_1515, NEWS_SHOCK_BREAKER]
+          example: "TRAIL_STOP"
+
+    ParameterSensitivity:
+      type: object
+      required:
+        - parameter
+        - values
+      properties:
+        parameter:
+          type: string
+          example: "donchian_lookback"
+        values:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - sharpe
+              - cagr
+              - max_dd
+            properties:
+              value:
+                type: number
+                example: 20
+              sharpe:
+                type: number
+                example: 1.84
+              cagr:
+                type: number
+                example: 21.7
+              max_dd:
+                type: number
+                example: -7.8
+
+    BacktestDetail:
+      allOf:
+        - $ref: '#/components/schemas/BacktestSummary'
+        - type: object
+          required:
+            - equity_curve
+            - monthly_returns
+            - monte_carlo_bands
+            - trade_log
+            - sensitivity
+          properties:
+            equity_curve:
+              type: array
+              items:
+                $ref: '#/components/schemas/BacktestEquityPoint'
+            monthly_returns:
+              type: array
+              items:
+                $ref: '#/components/schemas/MonthlyReturn'
+            monte_carlo_bands:
+              type: array
+              items:
+                $ref: '#/components/schemas/MonteCarloBand'
+            trade_log:
+              type: array
+              items:
+                $ref: '#/components/schemas/BacktestTrade'
+            sensitivity:
+              type: array
+              items:
+                $ref: '#/components/schemas/ParameterSensitivity'
 
