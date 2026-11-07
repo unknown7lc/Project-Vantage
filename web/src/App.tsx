@@ -7,6 +7,7 @@ import { OverviewView } from './views/OverviewView';
 import { PositionsView } from './views/PositionsView';
 import { RiskView } from './views/RiskView';
 import { JournalView } from './views/JournalView';
+import { ChartsView } from './views/ChartsView';
 import { StateView } from './components/common/StateView';
 import './App.css';
 
@@ -81,11 +82,13 @@ export function VantageShell() {
           />
         )}
 
+        {activeTab === 'charts' && <ChartsView />}
+
         {activeTab === 'risk' && <RiskView />}
 
         {activeTab === 'journal' && <JournalView />}
 
-        {(activeTab === 'charts' || activeTab === 'strategies' || activeTab === 'news' || activeTab === 'earnings') && (
+        {(activeTab === 'strategies' || activeTab === 'news' || activeTab === 'earnings') && (
           <div className="panel">
             <div className="panel-header">
               <span className="panel-title">{activeTab.toUpperCase()} MODULE</span>

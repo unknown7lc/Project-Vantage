@@ -39,7 +39,7 @@ State: todo | doing | review | done | blocked
 | WP-23 | Strategy engine v1 + decision journal | shaan | todo | |
 | WP-24 | Historical backfill + backtest data archive | shaan | todo | start early |
 | WP-25 | Positions, Orders, PnL screens | utkrist | todo | |
-| WP-26 | Charts + instrument detail | utkrist | todo | |
+| WP-26 | Charts + instrument detail | utkrist | doing | TradingView lightweight-charts, 1m/5m/15m/1D, volume histogram, trade markers, indicator suite |
 | WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | |
 | WP-31 | Trade alerts, digests, commands | shaan | todo | |
 | WP-32 | Risk console screen | utkrist | todo | |
@@ -90,17 +90,17 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-15: Overview and Health screens polish & real endpoint integration readiness
+- WP-26: Candlestick charts, trade markers, and technical indicators
 ### Done recently (last 5)
-- Completed WP-14: Design system component library and app shell merged to main
-- Adopted Direction A (Warm Amber Terminal) for O-5
-- Built core UI primitives: AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, StateView
-- Built structured views: OverviewView, PositionsView, RiskView, JournalView
-- Deployed to Cloudflare Pages (https://project-vantage.pages.dev)
+- Integrated TradingView lightweight-charts (v5.2) with Candlestick & Volume histogram
+- Implemented trade markers overlay (BUY entry, Stop Loss, Target price lines)
+- Built interactive instrument & timeframe selector for NIFTY 50 universe
+- Built M3 Indicator Suite & Feature Bar (EMA, RSI, ADX, ATR, VWAP)
+- Completed and merged WP-14 Design System & App Shell
 ### Next 3 actions
 1. Review contract v0 (OpenAPI) with Shaan for mutual sign-off (WP-03).
 2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`).
-3. Add candlestick chart component with TradingView lightweight-charts (WP-26).
+3. Build schema-driven strategy controls engine (WP-33).
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first

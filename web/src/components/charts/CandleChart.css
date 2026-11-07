@@ -1,0 +1,13 @@
+.v-candle-chart-container {
+  width: 100%;
+  position: relative;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.v-candle-chart-canvas {
+  width: 100%;
+}
+
