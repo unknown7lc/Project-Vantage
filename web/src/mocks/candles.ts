@@ -123,3 +123,4 @@ export const mockChartData: Record<
     dayVolume: '1.74M',
   },
 };
+

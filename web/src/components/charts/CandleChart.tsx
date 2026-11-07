@@ -166,3 +166,4 @@ export function CandleChart({
     </div>
   );
 }
+
