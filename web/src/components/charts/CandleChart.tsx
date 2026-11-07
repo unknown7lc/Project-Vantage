@@ -95,14 +95,14 @@ export function CandleChart({
     }));
     candleSeries.setData(formattedCandles);
 
-    // 2. Volume Histogram Series
+    // 2. Volume Histogram Series (Overlay on lower 20%)
     if (showVolume) {
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' },
-        priceScaleId: 'volume',
+        priceScaleId: '', // Overlay scale so it does not distort candlestick price axis
       });
 
-      chart.priceScale('volume').applyOptions({
+      volumeSeries.priceScale().applyOptions({
         scaleMargins: {
           top: 0.8,
           bottom: 0,

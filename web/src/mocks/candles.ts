@@ -29,7 +29,6 @@ function generateIntradayCandles(
 ): CandleItem[] {
   const candles: CandleItem[] = [];
   let currentPrice = basePrice;
-  // Today 09:15 IST
   const today = new Date();
   today.setHours(9, 15, 0, 0);
   const startTime = Math.floor(today.getTime() / 1000);
@@ -37,10 +36,12 @@ function generateIntradayCandles(
   for (let i = 0; i < candleCount; i++) {
     const time = startTime + i * 300; // 5 minutes = 300 seconds
     const delta = (Math.random() - 0.48) * volatility;
-    const open = Math.round(currentPrice * 100) / 100;
-    const close = Math.round((open + delta) * 100) / 100;
-    const high = Math.round(Math.max(open, close) + Math.random() * (volatility * 0.5) * 100) / 100;
-    const low = Math.round(Math.min(open, close) - Math.random() * (volatility * 0.5) * 100) / 100;
+    const open = Number(currentPrice.toFixed(2));
+    const close = Number((open + delta).toFixed(2));
+    const wickHigh = Math.random() * (volatility * 0.4);
+    const wickLow = Math.random() * (volatility * 0.4);
+    const high = Number((Math.max(open, close) + wickHigh).toFixed(2));
+    const low = Number((Math.min(open, close) - wickLow).toFixed(2));
     const volume = Math.floor(15000 + Math.random() * 45000);
 
     candles.push({ time, open, high, low, close, volume });
@@ -49,6 +50,11 @@ function generateIntradayCandles(
 
   return candles;
 }
+
+const relianceCandles = generateIntradayCandles(2912.0, 4.5, 75);
+const infyCandles = generateIntradayCandles(1838.0, 3.2, 75);
+const hdfcCandles = generateIntradayCandles(1722.0, 2.8, 75);
+const tcsCandles = generateIntradayCandles(4115.0, 5.5, 75);
 
 export const mockChartData: Record<
   string,
@@ -63,10 +69,10 @@ export const mockChartData: Record<
   }
 > = {
   RELIANCE: {
-    candles: generateIntradayCandles(2910.0, 4.5, 75),
+    candles: relianceCandles,
     markers: [
       {
-        time: Math.floor(new Date().setHours(10, 20, 0, 0) / 1000),
+        time: relianceCandles[13]?.time || Math.floor(new Date().setHours(10, 20, 0, 0) / 1000),
         position: 'belowBar',
         color: '#2da44e',
         shape: 'arrowUp',
@@ -84,10 +90,10 @@ export const mockChartData: Record<
     dayVolume: '3.42M',
   },
   INFY: {
-    candles: generateIntradayCandles(1835.0, 3.2, 75),
+    candles: infyCandles,
     markers: [
       {
-        time: Math.floor(new Date().setHours(11, 5, 0, 0) / 1000),
+        time: infyCandles[22]?.time || Math.floor(new Date().setHours(11, 5, 0, 0) / 1000),
         position: 'belowBar',
         color: '#2da44e',
         shape: 'arrowUp',
@@ -105,7 +111,7 @@ export const mockChartData: Record<
     dayVolume: '5.18M',
   },
   HDFCBANK: {
-    candles: generateIntradayCandles(1720.0, 2.8, 75),
+    candles: hdfcCandles,
     markers: [],
     priceLines: [],
     ltp: '1728.40',
@@ -114,7 +120,7 @@ export const mockChartData: Record<
     dayVolume: '8.92M',
   },
   TCS: {
-    candles: generateIntradayCandles(4110.0, 6.0, 75),
+    candles: tcsCandles,
     markers: [],
     priceLines: [],
     ltp: '4142.60',
@@ -123,4 +129,3 @@ export const mockChartData: Record<
     dayVolume: '1.74M',
   },
 };
-
