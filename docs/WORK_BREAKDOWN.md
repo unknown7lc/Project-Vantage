@@ -39,6 +39,8 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 | **WP-33** | Schema-Driven Strategy Controls | Utkrist | PR #5 | Dynamic `SchemaField` sliders/toggles, human-friendly parameter titles with monospace registry chips, Telegram 2FA warnings, immutable audit log. |
 | **WP-25** | Positions, Orders Book & Trading Desk | Utkrist | PR #6 | 4 sub-tabs (*Open Positions*, *Working Orders*, *Order History*, *Closed Trades*), instant Market & Limit paper order placement, individual square-off, 2-stage armed `FLATTEN ALL`, and browser `localStorage` persistence. |
 | **WP-32** | Risk Console & Kill-Switch Circuit Breakers | Utkrist | PR #7 | Top risk budget gauges (leverage, daily drawdown, peak drawdown, beta, VaR), **Sector Concentration vs 30% Hard Cap**, 11 autonomous safety gates table, and interactive **Telegram `/kill` emergency drill modal**. |
+| **WP-45** | AI-Scored News Feed, Signal Explorer & Decision Journal | Utkrist | PR #8 | Real-time news stream with LLM sentiment polarity gauge ($-1.0$ to $+1.0$), materiality classification, NIFTY 50 entity tags, and interactive **Decision Journal modal** explaining chain-of-thought rationale. |
+| **WP-53** | Earnings Calendar & Blackout Tracker | Utkrist | `wp-53-earnings-calendar` | Dedicated Earnings screen: upcoming NSE earnings calendar, consensus vs actual EPS, Gate RC-09 pre-announcement blackout indicators ($T-1$), and post-earnings stock move tracker. |
 
 ---
 
@@ -48,9 +50,9 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 
 | Priority | WP ID | Title | Target Milestone | Description & Scope to Build |
 | :---: | :--- | :--- | :---: | :--- |
-| **NEXT** | **WP-45** | **AI-Scored News Feed, Signal Explorer & Decision Journal** | Phase 3 (Weeks 10-12) | Real-time news stream with LLM sentiment polarity ($-1.0$ to $+1.0$), materiality classification, entity ticker tags, and an interactive **Decision Journal modal** explaining *why* the bot entered or skipped a trade. |
-| **Upcoming** | **WP-15** | **Overview & Health Polish + Live SSE Stream** | Phase 1 (Weeks 2-6) | Connect `/api/v1/stream` Server-Sent Events listener to tick market latency, live prices, and portfolio equity across the app in real time without refreshing. |
-| **Upcoming** | **WP-53** | **Earnings Calendar & Blackout Tracker** | Phase 4 (Weeks 13-14) | Dedicated Earnings screen: upcoming NSE earnings calendar, consensus vs actual EPS, pre-announcement blackout indicators ($T-1$), and post-earnings stock reaction tracker. |
+| **Completed** | **WP-45** | **AI-Scored News Feed, Signal Explorer & Decision Journal** | Phase 3 (Weeks 10-12) | Real-time news stream with LLM sentiment polarity ($-1.0$ to $+1.0$), materiality classification, entity ticker tags, and an interactive **Decision Journal modal** explaining *why* the bot entered or skipped a trade. |
+| **NEXT** | **WP-15** | **Overview & Health Polish + Live SSE Stream** | Phase 1 (Weeks 2-6) | Connect `/api/v1/stream` Server-Sent Events listener to tick market latency, live prices, and portfolio equity across the app in real time without refreshing. |
+| **Completed** | **WP-53** | **Earnings Calendar & Blackout Tracker** | Phase 4 (Weeks 13-14) | Dedicated Earnings screen: upcoming NSE earnings calendar, consensus vs actual EPS, pre-announcement blackout indicators ($T-1$), and post-earnings stock reaction tracker. |
 | **Phase 5** | **WP-64** | **UI Polish, Accessibility & Terminal Shortcuts** | Phase 5 (Weeks 15-16) | High-DPI layout optimizations, keyboard shortcut controls (`Esc` to dismiss modals, `Space` to inspect row), and dense contrast enhancements. |
 | **Phase 7** | **WP-83** | **Backtest Lab Screen & Equity Curves** | Phase 7 (Weeks 21-23) | Interactive backtest explorer: 2-year equity curve vs NIFTY benchmark, underwater drawdown chart, Monte Carlo distribution graphs, and parameter sensitivity heatmaps. |
 | **Phase 8** | **WP-95** | **Live Execution Gateway Control Screen** | Phase 8 (Weeks 24-25) | Phase 9 locked gates, daily Upstox OTP order-token authorization flow, static IP heartbeat monitor, and live broker order reconciliation view. |

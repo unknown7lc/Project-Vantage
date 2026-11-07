@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
-import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry } from './types/api';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
 import { OverviewView } from './views/OverviewView';
@@ -11,7 +11,7 @@ import { JournalView } from './views/JournalView';
 import { NewsView } from './views/NewsView';
 import { ChartsView } from './views/ChartsView';
 import { StrategiesView } from './views/StrategiesView';
-import { StateView } from './components/common/StateView';
+import { EarningsView } from './views/EarningsView';
 import './App.css';
 
 const queryClient = new QueryClient();
@@ -79,6 +79,12 @@ export function VantageShell() {
     refetchInterval: 10000,
   });
 
+  const { data: earningsList } = useQuery({
+    queryKey: ['earnings'],
+    queryFn: api.getEarningsCalendar,
+    refetchInterval: 10000,
+  });
+
   const handleKillSwitch = () => {
     alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
   };
@@ -117,6 +123,13 @@ export function VantageShell() {
     qc.setQueryData(['decisionJournal'], newDecisions);
     api.saveDecisionJournal(newDecisions);
   };
+
+  const handleUpdateEarnings = (newEarnings: EarningsEvent[]) => {
+    qc.setQueryData(['earnings'], newEarnings);
+    api.saveEarningsCalendar(newEarnings);
+  };
+
+  const activeBlackoutsCount = earningsList?.filter((e) => e.blackout_active).length ?? 0;
 
   const handleFlattenAll = () => {
     if (!positions || positions.length === 0) return;
@@ -168,6 +181,7 @@ export function VantageShell() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         openPositionsCount={positions?.length ?? 0}
+        activeBlackoutsCount={activeBlackoutsCount}
       />
 
       {/* Main Content Body */}
@@ -225,19 +239,10 @@ export function VantageShell() {
         )}
 
         {activeTab === 'earnings' && (
-          <div className="panel">
-            <div className="panel-header">
-              <span className="panel-title">EARNINGS CALENDAR &amp; BLACKOUTS</span>
-              <span className="tnum">ROADMAP WP-53</span>
-            </div>
-            <div className="panel-body">
-              <StateView
-                type="empty"
-                title="EARNINGS ENGINE"
-                message="This interface is scheduled for milestone integration. Contract endpoints are specified in /contract/openapi.yaml."
-              />
-            </div>
-          </div>
+          <EarningsView
+            earnings={earningsList}
+            onUpdateEarnings={handleUpdateEarnings}
+          />
         )}
       </main>
 
@@ -260,7 +265,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-45 News &amp; Decision Journal · Cloudflare Pages</span>
+          <span className="tnum">WP-53 Earnings &amp; Blackout Console · Cloudflare Pages</span>
         </div>
       </footer>
     </div>

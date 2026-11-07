@@ -9,6 +9,7 @@ import type {
   RiskMetricsResponse,
   NewsItem,
   DecisionJournalEntry,
+  EarningsEvent,
 } from '../types/api';
 import {
   mockHealth,
@@ -21,6 +22,7 @@ import {
   mockRiskMetrics,
   mockNews,
   mockDecisionJournal,
+  mockEarnings,
 } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
@@ -143,6 +145,12 @@ export const api = {
     saveToStorage('decision_journal', data);
     return Promise.resolve(data);
   },
+  getEarningsCalendar: () => request<EarningsEvent[]>('/api/v1/earnings/calendar', loadFromStorage('earnings', mockEarnings)),
+  saveEarningsCalendar: (data: EarningsEvent[]) => {
+    saveToStorage('earnings', data);
+    return Promise.resolve(data);
+  },
+  getEarningsBlackouts: () => request<EarningsEvent[]>('/api/v1/earnings/blackouts', loadFromStorage('earnings', mockEarnings).filter(e => e.blackout_active)),
   resetDemoData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
@@ -152,6 +160,7 @@ export const api = {
       localStorage.removeItem('vantage_risk_metrics');
       localStorage.removeItem('vantage_news');
       localStorage.removeItem('vantage_decision_journal');
+      localStorage.removeItem('vantage_earnings');
     }
   },
 };

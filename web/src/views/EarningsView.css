@@ -1,0 +1,399 @@
+.v-earnings-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* KPI Summary Cards */
+.v-earnings-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .v-earnings-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .v-earnings-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.v-earnings-kpi-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  transition: all 0.15s ease;
+}
+
+.v-earnings-kpi-card.is-clickable {
+  cursor: pointer;
+}
+
+.v-earnings-kpi-card.is-clickable:hover {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--border-focus);
+}
+
+.v-earnings-kpi-card.is-selected {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.v-earnings-kpi-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.v-earnings-kpi-val {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.v-earnings-kpi-sub {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+/* Gate RC-09 Blackout Active Banner */
+.v-blackout-alert-banner {
+  background-color: var(--loss-subtle);
+  border: 1px solid var(--loss-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.v-blackout-alert-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--loss);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.v-blackout-alert-tickers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v-blackout-ticker-badge {
+  background-color: var(--loss);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  letter-spacing: 0.05em;
+}
+
+.v-btn-filter-blackouts {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--loss-border);
+  color: var(--loss);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.v-btn-filter-blackouts:hover {
+  background-color: var(--loss);
+  color: #ffffff;
+}
+
+/* View Subtabs & Filter Toolbar */
+.v-earnings-toolbar {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.v-earnings-tabs-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.v-earnings-tab-btn {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.v-earnings-tab-btn:hover {
+  border-color: var(--border-focus);
+  color: var(--text-primary);
+}
+
+.v-earnings-tab-btn.is-active {
+  background-color: var(--accent-subtle);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.v-earnings-tab-count {
+  font-size: 10px;
+  background-color: var(--bg-app);
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+}
+
+.v-earnings-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.v-earnings-select {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  outline: none;
+}
+
+.v-earnings-select:focus,
+.v-earnings-select:hover {
+  border-color: var(--border-focus);
+}
+
+.v-earnings-search-input {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  border-radius: var(--radius-xs);
+  min-width: 200px;
+}
+
+.v-earnings-search-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+/* Status Badges */
+.v-blackout-badge-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--loss-subtle);
+  color: var(--loss);
+  border: 1px solid var(--loss-border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  letter-spacing: 0.04em;
+}
+
+.v-blackout-badge-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--gain-subtle);
+  color: var(--gain);
+  border: 1px solid var(--gain-border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+}
+
+.v-days-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.v-days-badge.is-tomorrow {
+  color: var(--loss);
+}
+
+.v-days-badge.is-soon {
+  color: var(--warning);
+}
+
+.v-days-badge.is-future {
+  color: var(--text-secondary);
+}
+
+/* Surprise Badges */
+.v-surprise-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.v-surprise-badge.beat {
+  color: var(--gain);
+}
+
+.v-surprise-badge.miss {
+  color: var(--loss);
+}
+
+/* Table Inspect Button */
+.v-btn-inspect-earnings {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  transition: all 0.15s ease;
+}
+
+.v-btn-inspect-earnings:hover {
+  background-color: var(--accent-subtle);
+  border-color: var(--accent-border);
+  color: var(--accent-hover);
+}
+
+/* Modal Window */
+.v-earnings-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(2px);
+  padding: var(--space-4);
+}
+
+.v-earnings-modal-container {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-focus);
+  border-radius: var(--radius-sm);
+  width: 680px;
+  max-width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.85);
+  animation: modal-enter 0.18s ease-out;
+}
+
+.v-earnings-modal-header {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.v-earnings-modal-body {
+  padding: var(--space-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.v-earnings-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: var(--space-2) var(--space-3);
+}
+
+.v-earnings-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v-earnings-meta-label {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.v-earnings-meta-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.v-earnings-summary-box {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: var(--space-3) var(--space-4);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.v-earnings-modal-footer {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

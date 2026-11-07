@@ -3,6 +3,13 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.5.0] - 2026-11-07
+### Added
+- Earnings calendar endpoint: `GET /api/v1/earnings/calendar`
+- Earnings blackouts endpoint: `GET /api/v1/earnings/blackouts`
+- Models: `EarningsEvent`, `EarningsStatus` (`UPCOMING`, `ANNOUNCED`, `BLACKOUT_ACTIVE`)
+- Support for pre-announcement blackout windows (T-1 gate RC-09), consensus vs actual EPS, surprise %, and post-earnings stock move metrics
+
 ## [v0.4.0] - 2026-11-07
 ### Added
 - AI-scored news endpoint: `GET /api/v1/news`
