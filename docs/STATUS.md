@@ -49,7 +49,7 @@ State: todo | doing | review | done | blocked
 | WP-42 | News scoring + event classification | shaan | todo | |
 | WP-43 | Signal fusion v2 + news-shock breaker | shaan | todo | |
 | WP-44 | Social sources (best effort) | shaan | todo | optional |
-| WP-45 | News feed, signal explorer, decision journal screens | utkrist | doing | AI-scored news feed, signal explorer, decision journal modal |
+| WP-45 | News feed, signal explorer, decision journal screens | utkrist | done | AI-scored news feed with polarity gauge, entity badges, filters; decision journal with LLM chain-of-thought modal |
 | WP-50 | Earnings calendar + announcement detection | shaan | todo | |
 | WP-51 | Report fetch + extraction | shaan | todo | |
 | WP-52 | Earnings signal + blackout rules | shaan | todo | |
@@ -90,29 +90,30 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-45: AI-Scored News Feed, Signal Explorer & Decision Journal screens
+- WP-15: Overview + Health screens (mock data & SSE)
 ### Done recently (last 5)
+- Completed WP-45: AI-Scored News Feed, Signal Explorer, and Decision Journal with interactive LLM chain-of-thought modal
 - Completed WP-32: Risk Console with 11 gates, sector 30% cap, and kill-switch failure drill merged to main
 - Completed WP-25: Full trading desk with Open Positions, Working Orders, History, Closed Trades, paper order modal, and localStorage persistence merged to main
 - Completed WP-33: Schema-driven strategy controls with friendly labels, registry badges, Telegram 2FA warnings, and immutable audit log merged to main
 - Completed WP-26: TradingView lightweight-charts with trade overlays merged to main
-- Built SchemaField dynamic control component (number ranges, toggles, units, bounds)
 ### Next 3 actions
-1. Build WP-45: AI-Scored News Feed & Signal Explorer view.
-2. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`) (WP-15).
-3. Build WP-53: Earnings Calendar & Blackout Tracker.
+1. Wire real-time SSE stream listener into AppHeader and Overview (`/api/v1/stream`) (WP-15).
+2. Build WP-53: Earnings Calendar & Blackout Tracker.
+3. Build WP-61: Free-tier quota meters & burn-in monitoring.
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
 - web/src/styles/tokens.css
 - web/src/components/layout/AppHeader.tsx
 - web/src/components/layout/NavigationBar.tsx
-- web/src/views/PositionsView.tsx
-- web/src/views/RiskView.tsx
+- web/src/views/NewsView.tsx
+- web/src/views/JournalView.tsx
 - web/src/App.tsx
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-07 - [contract v0.4.0] added /news and /journal/decisions endpoints, NewsItem, DecisionJournalEntry models with sentiment polarity and LLM reasoning - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.3.0] added /risk/metrics endpoint, RiskMetricsResponse, RiskGateCheck, and SectorExposure models - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.2.0] added /orders, /trades/history, square-off, order cancellation, and Order/ClosedPosition models - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.1.0] initial OpenAPI 3.1 draft for health, system, config, portfolio, positions - utkrist - ready for Shaan review and backend implementation

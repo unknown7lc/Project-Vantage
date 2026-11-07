@@ -1,5 +1,5 @@
 /**
- * TypeScript API definitions generated from /contract/openapi.yaml (v0.1.0)
+ * TypeScript API definitions generated from /contract/openapi.yaml (v0.4.0)
  */
 
 export type Mode = 'PAPER' | 'LIVE';
@@ -146,6 +146,37 @@ export interface RiskMetricsResponse {
   halt_triggered: boolean;
   sector_exposures: SectorExposure[];
   gates: RiskGateCheck[];
+}
+
+export type NewsSource = 'NSE' | 'Reuters' | 'Bloomberg';
+export type SentimentLabel = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+export type MaterialityLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type NewsEventType = 'EARNINGS' | 'CONTRACT_WIN' | 'REGULATORY' | 'MACRO';
+
+export interface NewsItem {
+  id: string;
+  headline: string;
+  source: NewsSource;
+  timestamp: string;
+  ticker: string;
+  sentiment_score: number;
+  sentiment_label: SentimentLabel;
+  materiality: MaterialityLevel;
+  event_type: NewsEventType;
+}
+
+export type DecisionAction = 'ENTER_LONG' | 'EXIT_SQUAREOFF' | 'SKIP_ENTRY';
+export type RiskGateResult = 'PASSED' | 'BLOCKED';
+
+export interface DecisionJournalEntry {
+  id: string;
+  timestamp: string;
+  symbol: string;
+  strategy: string;
+  action: DecisionAction;
+  risk_gate_result: RiskGateResult;
+  confidence_score: number;
+  llm_reasoning: string;
 }
 
 export interface ApiError {

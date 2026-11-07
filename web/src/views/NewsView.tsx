@@ -1,0 +1,388 @@
+import { useState } from 'react';
+import type { NewsItem, NewsEventType, SentimentLabel, MaterialityLevel } from '../types/api';
+import { mockNews } from '../mocks/fixtures';
+import './NewsView.css';
+
+interface NewsViewProps {
+  news?: NewsItem[];
+  onUpdateNews?: (news: NewsItem[]) => void;
+}
+
+const SYMBOL_OPTIONS = ['ALL', 'RELIANCE', 'INFY', 'TCS', 'HDFCBANK', 'TATASTEEL'];
+const EVENT_OPTIONS: ('ALL' | NewsEventType)[] = ['ALL', 'EARNINGS', 'CONTRACT_WIN', 'REGULATORY', 'MACRO'];
+const SENTIMENT_OPTIONS: ('ALL' | SentimentLabel)[] = ['ALL', 'BULLISH', 'BEARISH', 'NEUTRAL'];
+const MATERIALITY_OPTIONS: ('ALL' | MaterialityLevel)[] = ['ALL', 'HIGH', 'MEDIUM', 'LOW'];
+
+export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
+  const [items, setItems] = useState<NewsItem[]>(news);
+  const [selectedSymbol, setSelectedSymbol] = useState<string>('ALL');
+  const [selectedEvent, setSelectedEvent] = useState<'ALL' | NewsEventType>('ALL');
+  const [selectedSentiment, setSelectedSentiment] = useState<'ALL' | SentimentLabel>('ALL');
+  const [selectedMateriality, setSelectedMateriality] = useState<'ALL' | MaterialityLevel>('ALL');
+  const [search, setSearch] = useState<string>('');
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Sync when prop updates
+  const updateList = (newItems: NewsItem[]) => {
+    setItems(newItems);
+    onUpdateNews?.(newItems);
+  };
+
+  // Compute market polarity stats
+  const totalCount = items.length;
+  const bullishCount = items.filter((n) => n.sentiment_label === 'BULLISH').length;
+  const bearishCount = items.filter((n) => n.sentiment_label === 'BEARISH').length;
+  const neutralCount = items.filter((n) => n.sentiment_label === 'NEUTRAL').length;
+  const highMaterialityCount = items.filter((n) => n.materiality === 'HIGH').length;
+
+  const avgSentiment = totalCount > 0
+    ? items.reduce((sum, n) => sum + n.sentiment_score, 0) / totalCount
+    : 0;
+
+  // Convert avgSentiment (-1.0 to +1.0) into percentage for gauge marker (0% to 100%)
+  const gaugePercent = Math.min(Math.max(((avgSentiment + 1) / 2) * 100, 2), 98);
+
+  // Simulate breaking news ingestion
+  const handleSimulateBreakingNews = () => {
+    const symbols = ['RELIANCE', 'INFY', 'TCS', 'HDFCBANK', 'TATAMOTORS'];
+    const randomSymbol = symbols[Math.floor(Math.random() * symbols.length)];
+    const mockIngest: NewsItem = {
+      id: `news_${Date.now().toString().slice(-4)}`,
+      headline: `${randomSymbol} secures regulatory green light for accelerated production expansion; Q3 guidance revised upward by 180 bps`,
+      source: 'Bloomberg',
+      timestamp: new Date().toISOString(),
+      ticker: randomSymbol,
+      sentiment_score: 0.82,
+      sentiment_label: 'BULLISH',
+      materiality: 'HIGH',
+      event_type: 'REGULATORY',
+    };
+
+    const updated = [mockIngest, ...items];
+    updateList(updated);
+    setToast(`LIVE STREAM INGESTED: ${randomSymbol} headline scored +0.82 BULLISH (Materiality: HIGH).`);
+    setTimeout(() => setToast(null), 5000);
+  };
+
+  // Filter items
+  const q = search.toLowerCase();
+  const filteredNews = items.filter((item) => {
+    const matchSymbol = selectedSymbol === 'ALL' || item.ticker.toUpperCase() === selectedSymbol.toUpperCase();
+    const matchEvent = selectedEvent === 'ALL' || item.event_type === selectedEvent;
+    const matchSentiment = selectedSentiment === 'ALL' || item.sentiment_label === selectedSentiment;
+    const matchMateriality = selectedMateriality === 'ALL' || item.materiality === selectedMateriality;
+    const matchQuery =
+      item.headline.toLowerCase().includes(q) ||
+      item.ticker.toLowerCase().includes(q) ||
+      item.source.toLowerCase().includes(q);
+
+    return matchSymbol && matchEvent && matchSentiment && matchMateriality && matchQuery;
+  });
+
+  const latestHeadline = items.length > 0 ? items[0] : null;
+
+  return (
+    <div className="v-news-view">
+      {/* Toast Notification */}
+      {toast && (
+        <div style={{
+          backgroundColor: 'var(--bg-surface-elevated)',
+          border: '1px solid var(--accent)',
+          color: 'var(--text-primary)',
+          padding: '8px 12px',
+          borderRadius: '2px',
+          fontFamily: 'var(--font-mono)',
+          fontSize: '11px',
+          display: 'flex',
+          justifyContent: 'space-between',
+        }}>
+          <span>{toast}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* 1. Market Sentiment Polarity Gauge & KPI Summary */}
+      <div className="v-news-summary-grid">
+        {/* Polarity Gauge Card */}
+        <div className="v-polarity-card">
+          <div className="v-polarity-header">
+            <span className="v-news-stat-label">Market Polarity Gauge</span>
+            <span
+              className="v-polarity-score tnum"
+              style={{
+                color: avgSentiment > 0.15 ? 'var(--gain)' : avgSentiment < -0.15 ? 'var(--loss)' : 'var(--text-primary)',
+              }}
+            >
+              {avgSentiment >= 0 ? `+${avgSentiment.toFixed(2)}` : avgSentiment.toFixed(2)}
+            </span>
+          </div>
+
+          <div className="v-polarity-bar-container">
+            <div className="v-polarity-track">
+              <div className="v-polarity-center-line" />
+              <div
+                className="v-polarity-marker"
+                style={{ left: `${gaugePercent}%` }}
+                title={`Composite Polarity: ${avgSentiment.toFixed(2)}`}
+              />
+            </div>
+            <div className="v-polarity-labels">
+              <span>BEARISH (-1.0)</span>
+              <span>NEUTRAL (0.0)</span>
+              <span>BULLISH (+1.0)</span>
+            </div>
+          </div>
+
+          <span className="v-news-stat-sub tnum">
+            LLM Signal Fusion v2 · {totalCount} Processed Headlines
+          </span>
+        </div>
+
+        {/* Bullish Count */}
+        <div className="v-news-stat-card">
+          <span className="v-news-stat-label">Bullish Dispatches</span>
+          <div className="v-news-stat-val tnum" style={{ color: 'var(--gain)' }}>
+            {bullishCount}
+          </div>
+          <span className="v-news-stat-sub tnum">
+            {totalCount > 0 ? `${((bullishCount / totalCount) * 100).toFixed(0)}% of feed` : '0%'}
+          </span>
+        </div>
+
+        {/* Bearish Count */}
+        <div className="v-news-stat-card">
+          <span className="v-news-stat-label">Bearish Alerts</span>
+          <div className="v-news-stat-val tnum" style={{ color: 'var(--loss)' }}>
+            {bearishCount}
+          </div>
+          <span className="v-news-stat-sub tnum">
+            {totalCount > 0 ? `${((bearishCount / totalCount) * 100).toFixed(0)}% of feed` : '0%'}
+          </span>
+        </div>
+
+        {/* Neutral Count */}
+        <div className="v-news-stat-card">
+          <span className="v-news-stat-label">Neutral / Macro</span>
+          <div className="v-news-stat-val tnum" style={{ color: 'var(--neutral)' }}>
+            {neutralCount}
+          </div>
+          <span className="v-news-stat-sub tnum">Factual Dispatches</span>
+        </div>
+
+        {/* High Materiality / Shock Risk */}
+        <div className="v-news-stat-card">
+          <span className="v-news-stat-label">High Materiality</span>
+          <div className="v-news-stat-val tnum" style={{ color: 'var(--warning)' }}>
+            {highMaterialityCount}
+          </div>
+          <span className="v-news-stat-sub tnum">RC-10 News-Shock Monitored</span>
+        </div>
+      </div>
+
+      {/* 2. Top Breaking News Ribbon */}
+      {latestHeadline && (
+        <div className="v-news-ticker-ribbon">
+          <span className="v-ticker-tag">LATEST DISPATCH</span>
+          <span className="tnum" style={{ color: 'var(--text-muted)' }}>
+            [{latestHeadline.source}] {latestHeadline.ticker}:
+          </span>
+          <span className="v-ticker-text">{latestHeadline.headline}</span>
+          <span
+            className="tnum"
+            style={{
+              fontWeight: 700,
+              color: latestHeadline.sentiment_score >= 0 ? 'var(--gain)' : 'var(--loss)',
+            }}
+          >
+            {latestHeadline.sentiment_score >= 0 ? `+${latestHeadline.sentiment_score.toFixed(2)}` : latestHeadline.sentiment_score.toFixed(2)}
+          </span>
+        </div>
+      )}
+
+      {/* 3. Filter Toolbar */}
+      <div className="v-news-toolbar">
+        {/* Row 1: Symbol & Sentiment Filters */}
+        <div className="v-news-filter-row">
+          <div className="v-news-filter-group">
+            <span className="v-news-filter-label">Symbol:</span>
+            {SYMBOL_OPTIONS.map((sym) => (
+              <button
+                key={sym}
+                type="button"
+                className={`v-news-chip-btn ${selectedSymbol === sym ? 'is-active' : ''}`}
+                onClick={() => setSelectedSymbol(sym)}
+              >
+                {sym}
+              </button>
+            ))}
+          </div>
+
+          <div className="v-news-filter-group">
+            <span className="v-news-filter-label">Sentiment:</span>
+            {SENTIMENT_OPTIONS.map((sent) => (
+              <button
+                key={sent}
+                type="button"
+                className={`v-news-chip-btn ${selectedSentiment === sent ? 'is-active' : ''}`}
+                onClick={() => setSelectedSentiment(sent)}
+              >
+                {sent}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Row 2: Event Type, Materiality, Search & Actions */}
+        <div className="v-news-filter-row">
+          <div className="v-news-filter-group">
+            <span className="v-news-filter-label">Event:</span>
+            {EVENT_OPTIONS.map((evt) => (
+              <button
+                key={evt}
+                type="button"
+                className={`v-news-chip-btn ${selectedEvent === evt ? 'is-active' : ''}`}
+                onClick={() => setSelectedEvent(evt)}
+              >
+                {evt}
+              </button>
+            ))}
+
+            <span className="v-news-filter-label" style={{ marginLeft: '8px' }}>Impact:</span>
+            {MATERIALITY_OPTIONS.map((mat) => (
+              <button
+                key={mat}
+                type="button"
+                className={`v-news-chip-btn ${selectedMateriality === mat ? 'is-active' : ''}`}
+                onClick={() => setSelectedMateriality(mat)}
+              >
+                {mat}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input
+              type="text"
+              placeholder="Search headline or keyword..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="v-news-search-input"
+            />
+
+            <button
+              type="button"
+              className="v-btn-simulate-news"
+              onClick={handleSimulateBreakingNews}
+              title="Simulate incoming real-time news stream item"
+            >
+              <span>+ SIMULATE INGEST</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Real-Time Scored News Stream */}
+      <div className="panel">
+        <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span className="panel-title">M5 Ingestion &amp; M6 Scored News Stream</span>
+          <span className="tnum" style={{ color: 'var(--text-secondary)' }}>
+            SHOWING {filteredNews.length} OF {items.length} HEADLINES
+          </span>
+        </div>
+
+        <div className="panel-body" style={{ padding: 'var(--space-3)' }}>
+          {filteredNews.length > 0 ? (
+            <div className="v-news-stream">
+              {filteredNews.map((item) => {
+                const isBullish = item.sentiment_label === 'BULLISH';
+                const isBearish = item.sentiment_label === 'BEARISH';
+                const sentimentClass = isBullish ? 'is-bullish' : isBearish ? 'is-bearish' : 'is-neutral';
+
+                // Determine signal impact annotation based on Section 7.6 / WP-43/WP-45 rules
+                let impactNote = 'Neutral drift';
+                if (item.sentiment_score >= 0.70 && item.materiality === 'HIGH') {
+                  impactNote = 'Signal Fusion Boost: +0.16 conviction boost';
+                } else if (item.sentiment_score >= 0.50) {
+                  impactNote = 'Signal Fusion: Favorable fundamental alignment';
+                } else if (item.sentiment_score <= -0.70 && item.materiality === 'HIGH') {
+                  impactNote = 'RC-10 News-Shock Breaker: Freezes new long entries for 30m';
+                } else if (item.sentiment_score < 0) {
+                  impactNote = 'Risk Filter: Entry conviction penalized';
+                }
+
+                const dateFormatted = new Date(item.timestamp).toLocaleTimeString('en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                  hour12: false,
+                });
+
+                return (
+                  <article key={item.id} className={`v-news-card ${sentimentClass}`}>
+                    <div className="v-news-card-header">
+                      <div className="v-news-meta-left">
+                        <button
+                          type="button"
+                          className="v-news-ticker-badge"
+                          onClick={() => setSelectedSymbol(item.ticker)}
+                          title={`Filter by ${item.ticker}`}
+                        >
+                          {item.ticker}
+                        </button>
+                        <span className="v-news-source-badge">{item.source}</span>
+                        <span className="tnum" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                          {item.id}
+                        </span>
+                      </div>
+                      <span className="v-news-timestamp tnum">{dateFormatted} IST</span>
+                    </div>
+
+                    <p className="v-news-headline">{item.headline}</p>
+
+                    <div className="v-news-card-footer">
+                      <div className="v-news-chips-row">
+                        {/* Sentiment Chip */}
+                        <span
+                          className={`v-sentiment-chip ${item.sentiment_label.toLowerCase()}`}
+                          title={`Raw sentiment score: ${item.sentiment_score}`}
+                        >
+                          <span>{item.sentiment_label}</span>
+                          <span className="tnum">
+                            {item.sentiment_score >= 0 ? `+${item.sentiment_score.toFixed(2)}` : item.sentiment_score.toFixed(2)}
+                          </span>
+                        </span>
+
+                        {/* Materiality Chip */}
+                        <span className={`v-materiality-chip ${item.materiality.toLowerCase()}`}>
+                          {item.materiality} MATERIALITY
+                        </span>
+
+                        {/* Event Type Chip */}
+                        <span className="v-event-chip">
+                          {item.event_type.replace('_', ' ')}
+                        </span>
+                      </div>
+
+                      <div className="v-news-signal-impact">
+                        <span>Bot Impact:</span>
+                        <strong>{impactNote}</strong>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
+              No financial news items matched your current filter criteria.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

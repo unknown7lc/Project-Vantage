@@ -3,6 +3,13 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.4.0] - 2026-11-07
+### Added
+- AI-scored news endpoint: `GET /api/v1/news`
+- Autonomous decision journal endpoint: `GET /api/v1/journal/decisions`
+- Models: `NewsItem`, `DecisionJournalEntry`
+- Enums for news source (`NSE`, `Reuters`, `Bloomberg`), sentiment label (`BULLISH`, `BEARISH`, `NEUTRAL`), materiality (`LOW`, `MEDIUM`, `HIGH`), event type (`EARNINGS`, `CONTRACT_WIN`, `REGULATORY`, `MACRO`), decision action (`ENTER_LONG`, `EXIT_SQUAREOFF`, `SKIP_ENTRY`), and risk gate result (`PASSED`, `BLOCKED`)
+
 ## [v0.3.0] - 2026-11-07
 ### Added
 - Risk metrics endpoint: `GET /api/v1/risk/metrics`

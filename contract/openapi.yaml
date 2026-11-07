@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.1.0
+  version: 0.4.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -172,6 +172,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RiskMetricsResponse'
+
+  /news:
+    get:
+      summary: AI-scored financial news stream with sentiment and materiality classification
+      operationId: getNews
+      responses:
+        '200':
+          description: Scored news items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsItem'
+
+  /journal/decisions:
+    get:
+      summary: Autonomous trade decision audit journal with LLM rationale
+      operationId: getDecisionJournal
+      responses:
+        '200':
+          description: Decision journal entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DecisionJournalEntry'
 
 components:
   schemas:
@@ -620,6 +648,96 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RiskGateCheck'
+
+    NewsItem:
+      type: object
+      required:
+        - id
+        - headline
+        - source
+        - timestamp
+        - ticker
+        - sentiment_score
+        - sentiment_label
+        - materiality
+        - event_type
+      properties:
+        id:
+          type: string
+          example: "news_01"
+        headline:
+          type: string
+          example: "Reliance Industries reports 14% jump in Jamnagar gross refining margins ahead of consensus"
+        source:
+          type: string
+          enum: [NSE, Reuters, Bloomberg]
+          example: "Reuters"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        ticker:
+          type: string
+          example: "RELIANCE"
+        sentiment_score:
+          type: number
+          minimum: -1.0
+          maximum: 1.0
+          example: 0.78
+        sentiment_label:
+          type: string
+          enum: [BULLISH, BEARISH, NEUTRAL]
+          example: "BULLISH"
+        materiality:
+          type: string
+          enum: [LOW, MEDIUM, HIGH]
+          example: "HIGH"
+        event_type:
+          type: string
+          enum: [EARNINGS, CONTRACT_WIN, REGULATORY, MACRO]
+          example: "EARNINGS"
+
+    DecisionJournalEntry:
+      type: object
+      required:
+        - id
+        - timestamp
+        - symbol
+        - strategy
+        - action
+        - risk_gate_result
+        - confidence_score
+        - llm_reasoning
+      properties:
+        id:
+          type: string
+          example: "dec_01J9X8"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:20:00+05:30"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        action:
+          type: string
+          enum: [ENTER_LONG, EXIT_SQUAREOFF, SKIP_ENTRY]
+          example: "ENTER_LONG"
+        risk_gate_result:
+          type: string
+          enum: [PASSED, BLOCKED]
+          example: "PASSED"
+        confidence_score:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.88
+        llm_reasoning:
+          type: string
+          example: "1. Technical Trigger: 5m candle closed at ₹2918.40 above 20-bar high on 1.92x ADV surge.\n2. Sentiment Fusion: Reuters refinery margin upgrade (+0.78 sentiment, HIGH materiality) adds +0.18 fusion boost.\n3. Risk Gate Verification: Passed all 11 M8 safety gates (RC-01 to RC-11). Issued HMAC-signed RiskApproval #ra_9921."
 
     ErrorResponse:
       type: object

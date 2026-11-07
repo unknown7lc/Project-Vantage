@@ -7,6 +7,8 @@ import type {
   Order,
   ClosedPosition,
   RiskMetricsResponse,
+  NewsItem,
+  DecisionJournalEntry,
 } from '../types/api';
 import {
   mockHealth,
@@ -17,6 +19,8 @@ import {
   mockOrders,
   mockClosedPositions,
   mockRiskMetrics,
+  mockNews,
+  mockDecisionJournal,
 } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
@@ -93,6 +97,16 @@ export const api = {
     saveToStorage('risk_metrics', data);
     return Promise.resolve(data);
   },
+  getNews: () => request<NewsItem[]>('/api/v1/news', loadFromStorage('news', mockNews)),
+  saveNews: (data: NewsItem[]) => {
+    saveToStorage('news', data);
+    return Promise.resolve(data);
+  },
+  getDecisionJournal: () => request<DecisionJournalEntry[]>('/api/v1/journal/decisions', loadFromStorage('decision_journal', mockDecisionJournal)),
+  saveDecisionJournal: (data: DecisionJournalEntry[]) => {
+    saveToStorage('decision_journal', data);
+    return Promise.resolve(data);
+  },
   resetDemoData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
@@ -100,6 +114,8 @@ export const api = {
       localStorage.removeItem('vantage_trade_history');
       localStorage.removeItem('vantage_config');
       localStorage.removeItem('vantage_risk_metrics');
+      localStorage.removeItem('vantage_news');
+      localStorage.removeItem('vantage_decision_journal');
     }
   },
 };
