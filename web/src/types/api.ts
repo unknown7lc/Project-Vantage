@@ -36,6 +36,7 @@ export interface SystemStatusResponse {
 
 export interface ConfigEntry {
   key: string;
+  label?: string;
   group: string;
   type: ConfigType;
   unit: string | null;

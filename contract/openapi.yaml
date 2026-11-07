@@ -175,6 +175,9 @@ components:
         key:
           type: string
           example: "risk.per_trade_risk_pct"
+        label:
+          type: string
+          example: "Per-Trade Risk Cap"
         group:
           type: string
           example: "risk"

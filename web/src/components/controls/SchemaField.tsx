@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import type { ConfigEntry } from '../../types/api';
+import { Badge } from '../common/Badge';
+import './SchemaField.css';
+
+interface SchemaFieldProps {
+  entry: ConfigEntry;
+  onSave: (key: string, newValue: number | string | boolean, reason: string) => void;
+}
+
+export function SchemaField({ entry, onSave }: SchemaFieldProps) {
+  const [val, setVal] = useState<number | string | boolean>(entry.value);
+  const [reason, setReason] = useState<string>('');
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+
+  const hasChanged = val !== entry.value;
+
+  const handleSave = () => {
+    if (entry.level === 'sensitive' && !reason.trim()) {
+      alert('Audit Requirement: Please provide a brief reason for changing sensitive configuration.');
+      return;
+    }
+    onSave(entry.key, val, reason.trim() || 'Updated via Web Control Console');
+    setIsEditing(false);
+    setReason('');
+  };
+
+  const handleReset = () => {
+    setVal(entry.value);
+    setIsEditing(false);
+    setReason('');
+  };
+
+  return (
+    <div className={`v-schema-field ${hasChanged ? 'is-modified' : ''}`}>
+      <div className="v-schema-field__header">
+        <div className="v-schema-field__title-row">
+          <div className="v-schema-field__heading-group">
+            <strong className="v-schema-field__label">{entry.label ?? entry.key}</strong>
+            <code className="v-schema-field__key-badge tnum">{entry.key}</code>
+          </div>
+          <div className="v-schema-field__badges">
+            <span className="v-schema-field__ver tnum">v{entry.version}</span>
+            <Badge variant={entry.level === 'sensitive' ? 'warning' : 'neutral'}>
+              {entry.level}
+            </Badge>
+            {entry.unit && (
+              <span className="v-schema-field__unit tnum">{entry.unit}</span>
+            )}
+          </div>
+        </div>
+        <p className="v-schema-field__desc">{entry.description}</p>
+      </div>
+
+      <div className="v-schema-field__control-row">
+        {/* Boolean Toggle */}
+        {entry.type === 'boolean' && (
+          <label className="v-toggle-switch">
+            <input
+              type="checkbox"
+              checked={Boolean(val)}
+              onChange={(e) => {
+                setVal(e.target.checked);
+                setIsEditing(true);
+              }}
+            />
+            <span className="v-toggle-slider" />
+            <span className="v-toggle-label tnum">
+              {val ? 'ACTIVE / ENABLED' : 'DISABLED'}
+            </span>
+          </label>
+        )}
+
+        {/* Numeric Slider & Box */}
+        {entry.type === 'number' && (
+          <div className="v-number-control">
+            <input
+              type="range"
+              min={entry.min ?? 0}
+              max={entry.max ?? 100}
+              step={(entry.max ?? 100) > 10 ? 1 : 0.05}
+              value={Number(val)}
+              onChange={(e) => {
+                setVal(parseFloat(e.target.value));
+                setIsEditing(true);
+              }}
+              className="v-range-slider"
+            />
+            <div className="v-number-input-wrap">
+              <input
+                type="number"
+                min={entry.min ?? 0}
+                max={entry.max ?? 100}
+                step={(entry.max ?? 100) > 10 ? 1 : 0.05}
+                value={Number(val)}
+                onChange={(e) => {
+                  setVal(parseFloat(e.target.value));
+                  setIsEditing(true);
+                }}
+                className="v-number-box tnum"
+              />
+              {entry.unit && <span className="v-input-suffix tnum">{entry.unit}</span>}
+            </div>
+          </div>
+        )}
+
+        {/* String / Select Input */}
+        {entry.type === 'string' && (
+          <div className="v-string-control">
+            <input
+              type="text"
+              value={String(val)}
+              onChange={(e) => {
+                setVal(e.target.value);
+                setIsEditing(true);
+              }}
+              className="v-string-box tnum"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Sensitive telegram warning & reason input when modified */}
+      {isEditing && (
+        <div className="v-schema-field__edit-actions">
+          {entry.level === 'sensitive' && (
+            <div className="v-schema-field__telegram-note">
+              <span>⚠️ <strong>Sensitive Parameter:</strong> Saving will dispatch a Telegram confirmation code to the owner before applying.</span>
+            </div>
+          )}
+
+          <input
+            type="text"
+            placeholder="Audit log reason (e.g. raised cap for low-volatility regime)..."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            className="v-reason-input"
+          />
+
+          <div className="v-edit-btns">
+            <button type="button" onClick={handleSave} className="v-btn-save">
+              SAVE &amp; APPLY v{entry.version + 1}
+            </button>
+            <button type="button" onClick={handleReset} className="v-btn-reset">
+              DISCARD
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
