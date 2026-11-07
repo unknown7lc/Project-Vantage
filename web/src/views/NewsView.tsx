@@ -64,6 +64,21 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
     setTimeout(() => setToast(null), 5000);
   };
 
+  const handleResetFilters = () => {
+    setSelectedSymbol('ALL');
+    setSelectedEvent('ALL');
+    setSelectedSentiment('ALL');
+    setSelectedMateriality('ALL');
+    setSearch('');
+  };
+
+  const hasActiveFilters =
+    selectedSymbol !== 'ALL' ||
+    selectedEvent !== 'ALL' ||
+    selectedSentiment !== 'ALL' ||
+    selectedMateriality !== 'ALL' ||
+    search.trim() !== '';
+
   // Filter items
   const q = search.toLowerCase();
   const filteredNews = items.filter((item) => {
@@ -145,43 +160,75 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
         </div>
 
         {/* Bullish Count */}
-        <div className="v-news-stat-card">
+        <div
+          className={`v-news-stat-card is-clickable ${selectedSentiment === 'BULLISH' ? 'is-selected' : ''}`}
+          onClick={() => {
+            setSelectedSentiment((prev) => (prev === 'BULLISH' ? 'ALL' : 'BULLISH'));
+            setSelectedMateriality('ALL');
+          }}
+          title="Click to filter Bullish headlines"
+          style={{ cursor: 'pointer' }}
+        >
           <span className="v-news-stat-label">Bullish Dispatches</span>
           <div className="v-news-stat-val tnum" style={{ color: 'var(--gain)' }}>
             {bullishCount}
           </div>
           <span className="v-news-stat-sub tnum">
-            {totalCount > 0 ? `${((bullishCount / totalCount) * 100).toFixed(0)}% of feed` : '0%'}
+            {totalCount > 0 ? `${((bullishCount / totalCount) * 100).toFixed(0)}% of feed · click to filter` : '0%'}
           </span>
         </div>
 
         {/* Bearish Count */}
-        <div className="v-news-stat-card">
+        <div
+          className={`v-news-stat-card is-clickable ${selectedSentiment === 'BEARISH' ? 'is-selected' : ''}`}
+          onClick={() => {
+            setSelectedSentiment((prev) => (prev === 'BEARISH' ? 'ALL' : 'BEARISH'));
+            setSelectedMateriality('ALL');
+          }}
+          title="Click to filter Bearish headlines"
+          style={{ cursor: 'pointer' }}
+        >
           <span className="v-news-stat-label">Bearish Alerts</span>
           <div className="v-news-stat-val tnum" style={{ color: 'var(--loss)' }}>
             {bearishCount}
           </div>
           <span className="v-news-stat-sub tnum">
-            {totalCount > 0 ? `${((bearishCount / totalCount) * 100).toFixed(0)}% of feed` : '0%'}
+            {totalCount > 0 ? `${((bearishCount / totalCount) * 100).toFixed(0)}% of feed · click to filter` : '0%'}
           </span>
         </div>
 
         {/* Neutral Count */}
-        <div className="v-news-stat-card">
+        <div
+          className={`v-news-stat-card is-clickable ${selectedSentiment === 'NEUTRAL' ? 'is-selected' : ''}`}
+          onClick={() => {
+            setSelectedSentiment((prev) => (prev === 'NEUTRAL' ? 'ALL' : 'NEUTRAL'));
+            setSelectedMateriality('ALL');
+          }}
+          title="Click to filter Neutral headlines"
+          style={{ cursor: 'pointer' }}
+        >
           <span className="v-news-stat-label">Neutral / Macro</span>
           <div className="v-news-stat-val tnum" style={{ color: 'var(--neutral)' }}>
             {neutralCount}
           </div>
-          <span className="v-news-stat-sub tnum">Factual Dispatches</span>
+          <span className="v-news-stat-sub tnum">Factual Dispatches · click to filter</span>
         </div>
 
         {/* High Materiality / Shock Risk */}
-        <div className="v-news-stat-card">
+        <div
+          className={`v-news-stat-card is-clickable ${selectedMateriality === 'HIGH' ? 'is-selected' : ''}`}
+          onClick={() => {
+            setSelectedMateriality((prev) => (prev === 'HIGH' ? 'ALL' : 'HIGH'));
+            setSelectedSentiment('ALL');
+          }}
+          title="Click to filter High Materiality headlines"
+          style={{ cursor: 'pointer' }}
+        >
           <span className="v-news-stat-label">High Materiality</span>
           <div className="v-news-stat-val tnum" style={{ color: 'var(--warning)' }}>
             {highMaterialityCount}
           </div>
-          <span className="v-news-stat-sub tnum">RC-10 News-Shock Monitored</span>
+          <span className="v-news-stat-sub tnum">RC-10 News-Shock · click to filter</span>
         </div>
       </div>
 
@@ -216,7 +263,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
                 key={sym}
                 type="button"
                 className={`v-news-chip-btn ${selectedSymbol === sym ? 'is-active' : ''}`}
-                onClick={() => setSelectedSymbol(sym)}
+                onClick={() => setSelectedSymbol(selectedSymbol === sym && sym !== 'ALL' ? 'ALL' : sym)}
               >
                 {sym}
               </button>
@@ -230,7 +277,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
                 key={sent}
                 type="button"
                 className={`v-news-chip-btn ${selectedSentiment === sent ? 'is-active' : ''}`}
-                onClick={() => setSelectedSentiment(sent)}
+                onClick={() => setSelectedSentiment(selectedSentiment === sent && sent !== 'ALL' ? 'ALL' : sent)}
               >
                 {sent}
               </button>
@@ -247,7 +294,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
                 key={evt}
                 type="button"
                 className={`v-news-chip-btn ${selectedEvent === evt ? 'is-active' : ''}`}
-                onClick={() => setSelectedEvent(evt)}
+                onClick={() => setSelectedEvent(selectedEvent === evt && evt !== 'ALL' ? 'ALL' : evt)}
               >
                 {evt}
               </button>
@@ -259,14 +306,31 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
                 key={mat}
                 type="button"
                 className={`v-news-chip-btn ${selectedMateriality === mat ? 'is-active' : ''}`}
-                onClick={() => setSelectedMateriality(mat)}
+                onClick={() => setSelectedMateriality(selectedMateriality === mat && mat !== 'ALL' ? 'ALL' : mat)}
               >
                 {mat}
               </button>
             ))}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="v-news-chip-btn"
+                style={{
+                  backgroundColor: 'var(--loss-subtle)',
+                  borderColor: 'var(--loss-border)',
+                  color: 'var(--loss)',
+                  fontWeight: 600,
+                }}
+                onClick={handleResetFilters}
+                title="Reset all active filters"
+              >
+                ✕ RESET FILTERS
+              </button>
+            )}
+
             <input
               type="text"
               placeholder="Search headline or keyword..."
@@ -386,3 +450,4 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
     </div>
   );
 }
+

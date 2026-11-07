@@ -31,6 +31,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  transition: all 0.15s ease;
+}
+
+.v-news-stat-card.is-clickable:hover {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--border-focus);
+}
+
+.v-news-stat-card.is-selected {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .v-news-stat-label {
@@ -434,3 +446,4 @@
 .v-news-signal-impact strong {
   color: var(--text-secondary);
 }
+
