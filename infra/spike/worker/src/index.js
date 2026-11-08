@@ -7,7 +7,7 @@ const minuteKey = (ms) => "p:" + new Date(ms).toISOString().slice(0, 16);
 async function hit(url) {
   const t0 = Date.now();
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(110000) });
+    const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
     return { status: r.status, ms: Date.now() - t0 };
   } catch (e) {
     return { status: 0, ms: Date.now() - t0 };
@@ -15,14 +15,17 @@ async function hit(url) {
 }
 
 async function ping(env, scheduledTime) {
-  let res = await hit(env.TARGET_URL + "/health");
-  let attempts = 1;
-  if (res.status !== 200) {
+  const t0 = Date.now();
+  const seen = [];
+  let res;
+  for (let i = 0; i < 6; i++) {
     res = await hit(env.TARGET_URL + "/health");
-    attempts = 2;
+    seen.push(res.status);
+    if (res.status === 200) break;
+    await new Promise((r) => setTimeout(r, 15000));
   }
   await env.PINGS.put(minuteKey(scheduledTime), "", {
-    metadata: { s: res.status, ms: res.ms, a: attempts },
+    metadata: { s: res.status, ms: Date.now() - t0, a: seen.length, l: seen.join(",") },
     expirationTtl: 7 * 86400,
   });
 }
@@ -47,7 +50,7 @@ async function report(env, prefix) {
     expected_minutes: expected, recorded: rows.length,
     fire_rate_pct: +((rows.length / expected) * 100).toFixed(1),
     ok: ok.length, failed: rows.length - ok.length,
-    retried: rows.filter((k) => k.metadata?.a === 2).length,
+    retried: rows.filter((k) => k.metadata?.a > 1).length,
     latency_ms: { p50: q(0.5), p95: q(0.95), max: lat[lat.length - 1] ?? null },
   };
 }

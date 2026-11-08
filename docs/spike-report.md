@@ -8,8 +8,8 @@ Verdict key: GO | NO-GO | GO with fallback
 
 | # | Check | Status | Measured result | Verdict | Fallback chosen |
 |---|-------|--------|-----------------|---------|-----------------|
-| 1 | Render free behaviour (cold start under 90 s, hours match budget) | todo | | | |
-| 2 | Cloudflare cron (98%+ of minutes fire over one market day) | todo | | | |
+| 1 | Render free behaviour (cold start under 90 s, hours match budget) | running | 07 Nov: 20 s cold start. 08 Nov 05:20-14:38 UTC: no wake from Worker (36 of 37 pings failed 04:25-08:20), PC, phone, check-host, Utkrist's Mac; plain Restart also hung. 08 Nov 20:52 UTC: woke in 14.3 s from PC. Cause unknown; 24 h repeat test started 08 Nov evening. | inconclusive | Replacement host only if the repeat test fails |
+| 2 | Cloudflare cron (98%+ of minutes fire over one market day) | running | Every-minute dry run fired 27 of 27 minutes; 20-minute run fired 10 of 10. Full market-day test still to do on a weekday. | partial | |
 | 3 | Neon limits (reconnect under 3 s, auto-suspend) | todo | | | |
 | 4 | Upstox API from Render IP (50 symbols/min, history depth, rate limits) | todo | | | |
 | 5 | NSE/BSE endpoints from Render IP (no blocks for a full day) | todo | | | |
