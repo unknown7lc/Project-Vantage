@@ -63,7 +63,7 @@ State: todo | doing | review | done | blocked
 | WP-80 | Backtest harness (same code path) | shaan | todo | |
 | WP-81 | Backtest data prep (2y NIFTY50, costs, adjustments) | shaan | todo | |
 | WP-82 | Backtest runs + walk-forward + sensitivity | shaan | todo | |
-| WP-83 | Backtest Lab screen + report | utkrist | todo | |
+| WP-83 | Backtest Lab screen + report | utkrist | done | Backtest Lab, Equity Curve vs NIFTY Benchmark, Underwater Drawdown, Monthly Heatmap, Monte Carlo 1000-run bands, Parameter Sensitivity & Trade Log (OpenAPI v0.7.0) |
 | WP-84 | Go/no-go review document | both | todo | |
 | WP-90 | Static IP solution (decide O-7, register with Upstox) | shaan | todo | |
 | WP-91 | Daily Upstox order-token flow (request + phone approval + webhook) | shaan | todo | |
@@ -90,23 +90,24 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-61: Free-Tier Quota Meters & Quota Alert Notifications (70% & 90%)
+- WP-64: UI Polish, Accessibility, Contrast Tuning & Terminal Shortcuts
 ### Done recently (last 5)
+- Completed WP-83: Backtest Lab & Equity Curves, Underwater Drawdown, Monthly Heatmap Matrix, Monte Carlo 1,000-Iteration Confidence Bands, and Parameter Sensitivity Matrix (v0.7.0)
 - Completed WP-15: Overview & Health Polish, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0
 - Completed WP-53: Corporate Earnings Calendar, T-1 Pre-Announcement Blackout Tracker (RC-09), EPS Surprise History, and LLM Analysis Modal
 - Completed WP-45: AI-Scored News Feed, Signal Explorer, and Decision Journal with interactive LLM chain-of-thought modal
 - Completed WP-32: Risk Console with 11 gates, sector 30% cap, and kill-switch failure drill merged to main
-- Completed WP-25: Full trading desk with Open Positions, Working Orders, History, Closed Trades, paper order modal, and localStorage persistence merged to main
 ### Next 3 actions
-1. Build WP-61: Free-tier quota meters & burn-in monitoring.
-2. Build WP-83: Backtest Lab screen & equity curves.
-3. Build WP-64: UI polish, accessibility, and keyboard shortcuts.
+1. Build WP-64: UI polish, accessibility, high-DPI contrast tuning, and keyboard shortcuts.
+2. Build WP-61: Free-tier quota meters & burn-in monitoring.
+3. Build WP-95: Live control screens & execution gateway reconciliation.
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first
 - web/src/styles/tokens.css
 - web/src/components/layout/AppHeader.tsx
 - web/src/components/layout/NavigationBar.tsx
+- web/src/views/BacktestView.tsx
 - web/src/views/OverviewView.tsx
 - web/src/views/EarningsView.tsx
 - web/src/views/NewsView.tsx
@@ -115,6 +116,7 @@ State: todo | doing | review | done | blocked
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-07 - [contract v0.7.0] added /backtest/runs and /backtest/runs/{id} endpoints, BacktestSummary, BacktestDetail, BacktestTrade, MonthlyReturn, and MonteCarloBand models - utkrist - ready for Shaan backend backtest engine implementation
 - 2026-11-07 - [contract v0.6.0] added /stream SSE endpoint, StreamTickEvent, StreamQuoteEvent, and BotActivityLog models - utkrist - ready for Shaan backend SSE streaming implementation
 - 2026-11-07 - [contract v0.5.0] added /earnings/calendar and /earnings/blackouts endpoints, EarningsEvent model with T-1 blackout and EPS surprise metrics - utkrist - ready for Shaan backend implementation
 - 2026-11-07 - [contract v0.4.0] added /news and /journal/decisions endpoints, NewsItem, DecisionJournalEntry models with sentiment polarity and LLM reasoning - utkrist - ready for Shaan backend implementation

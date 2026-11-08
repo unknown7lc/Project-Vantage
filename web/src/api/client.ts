@@ -10,6 +10,8 @@ import type {
   NewsItem,
   DecisionJournalEntry,
   EarningsEvent,
+  BacktestSummary,
+  BacktestDetail,
 } from '../types/api';
 import {
   mockHealth,
@@ -23,6 +25,8 @@ import {
   mockNews,
   mockDecisionJournal,
   mockEarnings,
+  mockBacktestSummaries,
+  mockBacktestDetails,
 } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
@@ -151,6 +155,19 @@ export const api = {
     return Promise.resolve(data);
   },
   getEarningsBlackouts: () => request<EarningsEvent[]>('/api/v1/earnings/blackouts', loadFromStorage('earnings', mockEarnings).filter(e => e.blackout_active)),
+  getBacktestRuns: () => request<BacktestSummary[]>('/api/v1/backtest/runs', loadFromStorage('backtest_runs', mockBacktestSummaries)),
+  saveBacktestRuns: (data: BacktestSummary[]) => {
+    saveToStorage('backtest_runs', data);
+    return Promise.resolve(data);
+  },
+  getBacktestDetail: (id: string) => {
+    const defaultDetail = mockBacktestDetails[id] || mockBacktestDetails.bt_2y_production_v1;
+    return request<BacktestDetail>(`/api/v1/backtest/runs/${id}`, loadFromStorage(`backtest_detail_${id}`, defaultDetail));
+  },
+  saveBacktestDetail: (id: string, data: BacktestDetail) => {
+    saveToStorage(`backtest_detail_${id}`, data);
+    return Promise.resolve(data);
+  },
   resetDemoData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
@@ -161,6 +178,7 @@ export const api = {
       localStorage.removeItem('vantage_news');
       localStorage.removeItem('vantage_decision_journal');
       localStorage.removeItem('vantage_earnings');
+      localStorage.removeItem('vantage_backtest_runs');
     }
   },
 };

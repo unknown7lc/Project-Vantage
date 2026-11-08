@@ -3,6 +3,12 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.7.0] - 2026-11-07
+### Added
+- Backtest engine endpoints: `GET /api/v1/backtest/runs`, `GET /api/v1/backtest/runs/{id}`, and `POST /api/v1/backtest/run`
+- Backtest data models: `BacktestSummary`, `BacktestDetail`, `BacktestEquityPoint`, `MonthlyReturn`, `MonteCarloBand`, `BacktestTrade`, `ParameterSensitivity`
+- Support for 2-year NIFTY 50 simulations, underwater drawdown analysis, Monte Carlo 1,000-iteration confidence intervals, parameter sensitivity sweeps, and institutional performance gates (Sharpe > 1.5, Max Drawdown < 12%, Profit Factor > 1.8)
+
 ## [v0.6.0] - 2026-11-07
 ### Added
 - Real-time Server-Sent Events stream endpoint: `GET /api/v1/stream`
