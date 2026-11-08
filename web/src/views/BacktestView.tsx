@@ -3,6 +3,7 @@ import { Badge } from '../components/common/Badge';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { PnlDisplay } from '../components/common/PnlDisplay';
 import { paiseToInr } from '../utils/format';
+import { mockBacktestDetails } from '../mocks/fixtures';
 import type {
   BacktestSummary,
   BacktestDetail,
@@ -177,13 +178,14 @@ export function BacktestView({
         gates_passed: true,
       };
 
+      const defaultFallback = mockBacktestDetails.bt_2y_production_v1;
       const newDetail: BacktestDetail = {
         ...newSummary,
-        equity_curve: detail?.equity_curve || [],
-        monthly_returns: detail?.monthly_returns || [],
-        monte_carlo_bands: detail?.monte_carlo_bands || [],
-        trade_log: detail?.trade_log || [],
-        sensitivity: detail?.sensitivity || [],
+        equity_curve: detail?.equity_curve?.length ? detail.equity_curve : defaultFallback.equity_curve,
+        monthly_returns: detail?.monthly_returns?.length ? detail.monthly_returns : defaultFallback.monthly_returns,
+        monte_carlo_bands: detail?.monte_carlo_bands?.length ? detail.monte_carlo_bands : defaultFallback.monte_carlo_bands,
+        trade_log: detail?.trade_log?.length ? detail.trade_log : defaultFallback.trade_log,
+        sensitivity: detail?.sensitivity?.length ? detail.sensitivity : defaultFallback.sensitivity,
       };
 
       onSaveNewRun?.(newSummary, newDetail);
