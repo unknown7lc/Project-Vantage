@@ -1,0 +1,349 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from './api/client';
+import { useVantageStream } from './api/stream';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail } from './types/api';
+import { AppHeader } from './components/layout/AppHeader';
+import { NavigationBar, type TabId } from './components/layout/NavigationBar';
+import { OverviewView } from './views/OverviewView';
+import { PositionsView } from './views/PositionsView';
+import { RiskView } from './views/RiskView';
+import { JournalView } from './views/JournalView';
+import { NewsView } from './views/NewsView';
+import { ChartsView } from './views/ChartsView';
+import { StrategiesView } from './views/StrategiesView';
+import { EarningsView } from './views/EarningsView';
+import { BacktestView } from './views/BacktestView';
+import './App.css';
+
+const queryClient = new QueryClient();
+
+export function VantageShell() {
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const qc = useQueryClient();
+  const stream = useVantageStream();
+
+  const { data: health } = useQuery({
+    queryKey: ['health'],
+    queryFn: api.getHealth,
+    refetchInterval: 5000,
+  });
+
+  const { data: systemStatus } = useQuery({
+    queryKey: ['systemStatus'],
+    queryFn: api.getSystemStatus,
+    refetchInterval: 5000,
+  });
+
+  const { data: portfolio } = useQuery({
+    queryKey: ['portfolio'],
+    queryFn: api.getPortfolioSummary,
+    refetchInterval: 5000,
+  });
+
+  const { data: positions } = useQuery({
+    queryKey: ['positions'],
+    queryFn: api.getPositions,
+    refetchInterval: 5000,
+  });
+
+  const { data: orders } = useQuery({
+    queryKey: ['orders'],
+    queryFn: api.getOrders,
+    refetchInterval: 5000,
+  });
+
+  const { data: tradeHistory } = useQuery({
+    queryKey: ['tradeHistory'],
+    queryFn: api.getTradeHistory,
+    refetchInterval: 10000,
+  });
+
+  const { data: configList } = useQuery({
+    queryKey: ['configList'],
+    queryFn: api.getConfig,
+  });
+
+  const { data: riskMetrics } = useQuery({
+    queryKey: ['riskMetrics'],
+    queryFn: api.getRiskMetrics,
+    refetchInterval: 5000,
+  });
+
+  const { data: newsList } = useQuery({
+    queryKey: ['news'],
+    queryFn: api.getNews,
+    refetchInterval: 10000,
+  });
+
+  const { data: decisionsList } = useQuery({
+    queryKey: ['decisionJournal'],
+    queryFn: api.getDecisionJournal,
+    refetchInterval: 10000,
+  });
+
+  const { data: earningsList } = useQuery({
+    queryKey: ['earnings'],
+    queryFn: api.getEarningsCalendar,
+    refetchInterval: 10000,
+  });
+
+  const [activeBacktestId, setActiveBacktestId] = useState<string>('bt_2y_production_v1');
+
+  const { data: backtestRuns } = useQuery({
+    queryKey: ['backtestRuns'],
+    queryFn: api.getBacktestRuns,
+  });
+
+  const { data: backtestDetail } = useQuery({
+    queryKey: ['backtestDetail', activeBacktestId],
+    queryFn: () => api.getBacktestDetail(activeBacktestId),
+  });
+
+  const handleSaveNewRun = (summary: BacktestSummary, detail: BacktestDetail) => {
+    const updated = [summary, ...(backtestRuns || [])];
+    qc.setQueryData(['backtestRuns'], updated);
+    qc.setQueryData(['backtestDetail', summary.id], detail);
+    api.saveBacktestRuns(updated);
+    api.saveBacktestDetail(summary.id, detail);
+    setActiveBacktestId(summary.id);
+  };
+
+  const handleKillSwitch = () => {
+    alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
+  };
+
+  const handleUpdatePositions = (newPositions: Position[]) => {
+    qc.setQueryData(['positions'], newPositions);
+    api.savePositions(newPositions);
+  };
+
+  const handleUpdateOrders = (newOrders: Order[]) => {
+    qc.setQueryData(['orders'], newOrders);
+    api.saveOrders(newOrders);
+  };
+
+  const handleUpdateTradeHistory = (newHistory: ClosedPosition[]) => {
+    qc.setQueryData(['tradeHistory'], newHistory);
+    api.saveTradeHistory(newHistory);
+  };
+
+  const handleUpdateConfig = (newConfig: ConfigEntry[]) => {
+    qc.setQueryData(['configList'], newConfig);
+    api.saveConfig(newConfig);
+  };
+
+  const handleUpdateRiskMetrics = (newMetrics: RiskMetricsResponse) => {
+    qc.setQueryData(['riskMetrics'], newMetrics);
+    api.saveRiskMetrics(newMetrics);
+  };
+
+  const handleUpdateNews = (newNews: NewsItem[]) => {
+    qc.setQueryData(['news'], newNews);
+    api.saveNews(newNews);
+  };
+
+  const handleUpdateDecisions = (newDecisions: DecisionJournalEntry[]) => {
+    qc.setQueryData(['decisionJournal'], newDecisions);
+    api.saveDecisionJournal(newDecisions);
+  };
+
+  const handleUpdateEarnings = (newEarnings: EarningsEvent[]) => {
+    qc.setQueryData(['earnings'], newEarnings);
+    api.saveEarningsCalendar(newEarnings);
+  };
+
+  const activeBlackoutsCount = earningsList?.filter((e) => e.blackout_active).length ?? 0;
+
+  const handleFlattenAll = () => {
+    if (!positions || positions.length === 0) return;
+    const now = new Date().toISOString();
+    const newlyClosed: ClosedPosition[] = positions.map((p) => ({
+      id: `trade_${Date.now()}_${p.symbol.toLowerCase()}`,
+      symbol: p.symbol,
+      side: p.side,
+      quantity: p.quantity,
+      entry_price: p.entry_price,
+      exit_price: p.current_price,
+      realized_pnl_paise: p.unrealized_pnl_paise,
+      realized_pnl_pct: p.unrealized_pnl_pct,
+      strategy: p.strategy,
+      opened_at: p.opened_at,
+      closed_at: now,
+      exit_reason: 'MANUAL_SQUAREOFF',
+      r_multiple: p.unrealized_pnl_paise >= 0 ? 1.0 : -1.0,
+    }));
+
+    const updatedHistory = [...newlyClosed, ...(tradeHistory ?? [])];
+    handleUpdatePositions([]);
+    handleUpdateTradeHistory(updatedHistory);
+  };
+
+  const handleSquareOffSingle = (posId: string) => {
+    const p = positions?.find((item) => item.id === posId);
+    if (!p) return;
+    const now = new Date().toISOString();
+    const closed: ClosedPosition = {
+      id: `trade_${Date.now()}_${p.symbol.toLowerCase()}`,
+      symbol: p.symbol,
+      side: p.side,
+      quantity: p.quantity,
+      entry_price: p.entry_price,
+      exit_price: p.current_price,
+      realized_pnl_paise: p.unrealized_pnl_paise,
+      realized_pnl_pct: p.unrealized_pnl_pct,
+      strategy: p.strategy,
+      opened_at: p.opened_at,
+      closed_at: now,
+      exit_reason: 'MANUAL_SQUAREOFF',
+      r_multiple: p.unrealized_pnl_paise >= 0 ? 1.0 : -1.0,
+    };
+    const updatedHistory = [closed, ...(tradeHistory ?? [])];
+    const updatedPositions = positions?.filter((item) => item.id !== posId) ?? [];
+    handleUpdatePositions(updatedPositions);
+    handleUpdateTradeHistory(updatedHistory);
+  };
+
+  const handleResetDemo = () => {
+    if (window.confirm('Reset demo portfolio, orders, and configuration back to initial default state?')) {
+      api.resetDemoData();
+      qc.invalidateQueries();
+      window.location.reload();
+    }
+  };
+
+  const currentHealth = riskMetrics?.halt_triggered && health
+    ? { ...health, status: 'halted' as const }
+    : health;
+
+  return (
+    <div className="app-container">
+      {/* Dense Institutional Header with Real-Time SSE Heartbeat */}
+      <AppHeader
+        health={currentHealth}
+        systemStatus={systemStatus}
+        onKillSwitch={handleKillSwitch}
+        connectionStatus={stream.connectionStatus}
+        lastPulse={stream.lastPulse}
+        tickLatencyMs={stream.tickLatencyMs}
+      />
+
+      {/* Tab Navigation Strip */}
+      <NavigationBar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        openPositionsCount={positions?.length ?? 0}
+        activeBlackoutsCount={activeBlackoutsCount}
+      />
+
+      {/* Main Content Body */}
+      <main className="main-content">
+        {activeTab === 'overview' && (
+          <OverviewView
+            portfolio={portfolio}
+            systemStatus={systemStatus}
+            positions={positions}
+            onNavigateToPositions={() => setActiveTab('positions')}
+            connectionStatus={stream.connectionStatus}
+            lastPulse={stream.lastPulse}
+            tickLatencyMs={stream.tickLatencyMs}
+            activities={stream.activities}
+            triggerManualTick={stream.triggerManualTick}
+            onSquareOffPosition={handleSquareOffSingle}
+            onFlattenAll={handleFlattenAll}
+          />
+        )}
+
+        {activeTab === 'positions' && (
+          <PositionsView
+            positions={positions}
+            orders={orders}
+            tradeHistory={tradeHistory}
+            portfolio={portfolio}
+            onUpdatePositions={handleUpdatePositions}
+            onUpdateOrders={handleUpdateOrders}
+            onUpdateTradeHistory={handleUpdateTradeHistory}
+            onFlattenAll={handleFlattenAll}
+          />
+        )}
+
+        {activeTab === 'charts' && <ChartsView />}
+
+        {activeTab === 'strategies' && (
+          <StrategiesView
+            configList={configList}
+            onUpdateConfig={handleUpdateConfig}
+          />
+        )}
+
+        {activeTab === 'risk' && (
+          <RiskView
+            riskMetrics={riskMetrics}
+            onUpdateRiskMetrics={handleUpdateRiskMetrics}
+          />
+        )}
+
+        {activeTab === 'journal' && (
+          <JournalView
+            decisions={decisionsList}
+            onUpdateDecisions={handleUpdateDecisions}
+          />
+        )}
+
+        {activeTab === 'news' && (
+          <NewsView
+            news={newsList}
+            onUpdateNews={handleUpdateNews}
+          />
+        )}
+
+        {activeTab === 'earnings' && (
+          <EarningsView
+            earnings={earningsList}
+            onUpdateEarnings={handleUpdateEarnings}
+          />
+        )}
+
+        {activeTab === 'backtest' && (
+          <BacktestView
+            runs={backtestRuns}
+            activeRunDetail={backtestDetail}
+            onSelectRun={setActiveBacktestId}
+            onSaveNewRun={handleSaveNewRun}
+          />
+        )}
+      </main>
+
+      {/* Terminal Footer */}
+      <footer className="app-footer">
+        <div>Project Vantage · Clean-sheet NSE paper trading bot</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <button
+            type="button"
+            onClick={handleResetDemo}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-muted)',
+              fontSize: '10px',
+              fontFamily: 'var(--font-mono)',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            Reset Demo State
+          </button>
+          <span className="tnum">WP-83 Backtest Lab &amp; Equity Curves · Cloudflare Pages</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <VantageShell />
+    </QueryClientProvider>
+  );
+}

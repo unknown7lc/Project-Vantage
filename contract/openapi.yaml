@@ -1,0 +1,1293 @@
+openapi: 3.1.0
+info:
+  title: Project Vantage API
+  description: API contract for Vantage trading bot and web control plane.
+  version: 0.7.0
+servers:
+  - url: /api/v1
+    description: Base API path
+
+paths:
+  /health:
+    get:
+      summary: Health check and session status
+      operationId: getHealth
+      responses:
+        '200':
+          description: System health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /system/status:
+    get:
+      summary: Current tick status and system runtime metrics
+      operationId: getSystemStatus
+      responses:
+        '200':
+          description: Runtime status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStatusResponse'
+
+  /config/schema:
+    get:
+      summary: JSON Schema for all tunable configuration registry entries
+      operationId: getConfigSchema
+      responses:
+        '200':
+          description: Config registry schema
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /config:
+    get:
+      summary: Current configuration key-value registry
+      operationId: getConfig
+      responses:
+        '200':
+          description: List of configuration entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConfigEntry'
+
+  /portfolio/summary:
+    get:
+      summary: Current portfolio valuation and account summary
+      operationId: getPortfolioSummary
+      responses:
+        '200':
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioSummary'
+
+  /positions:
+    get:
+      summary: List of open positions
+      operationId: getPositions
+      responses:
+        '200':
+          description: Active positions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Position'
+
+  /positions/{position_id}/squareoff:
+    post:
+      summary: Square off an active position
+      operationId: squareOffPosition
+      parameters:
+        - name: position_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Position squared off
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  position_id:
+                    type: string
+                  exit_price:
+                    type: string
+
+  /orders:
+    get:
+      summary: List all working and filled orders
+      operationId: getOrders
+      responses:
+        '200':
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+
+  /orders/{order_id}/cancel:
+    post:
+      summary: Cancel a pending order
+      operationId: cancelOrder
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  order_id:
+                    type: string
+
+  /trades/history:
+    get:
+      summary: Closed trades log and realized PnL
+      operationId: getTradeHistory
+      responses:
+        '200':
+          description: Closed trades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClosedPosition'
+
+  /risk/metrics:
+    get:
+      summary: Real-time risk metrics, leverage, drawdown circuit breakers, and gate statuses
+      operationId: getRiskMetrics
+      responses:
+        '200':
+          description: Risk metrics and safety gates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMetricsResponse'
+
+  /news:
+    get:
+      summary: AI-scored financial news stream with sentiment and materiality classification
+      operationId: getNews
+      responses:
+        '200':
+          description: Scored news items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsItem'
+
+  /journal/decisions:
+    get:
+      summary: Autonomous trade decision audit journal with LLM rationale
+      operationId: getDecisionJournal
+      responses:
+        '200':
+          description: Decision journal entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DecisionJournalEntry'
+
+  /earnings/calendar:
+    get:
+      summary: NIFTY 50 corporate quarterly earnings calendar and surprise history
+      operationId: getEarningsCalendar
+      responses:
+        '200':
+          description: List of quarterly earnings events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsEvent'
+
+  /earnings/blackouts:
+    get:
+      summary: Active Gate RC-09 earnings blackout windows blocking new entries
+      operationId: getEarningsBlackouts
+      responses:
+        '200':
+          description: Active blackout events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsEvent'
+
+  /stream:
+    get:
+      summary: Server-Sent Events (SSE) telemetry stream emitting real-time ticks, quotes, and PnL updates
+      operationId: getStream
+      responses:
+        '200':
+          description: Continuous text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Event-stream emitting tick, quote, portfolio, and health payloads
+
+  /backtest/runs:
+    get:
+      summary: List all historical backtest simulation runs and walk-forward evaluations
+      operationId: getBacktestRuns
+      responses:
+        '200':
+          description: Array of backtest summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BacktestSummary'
+    post:
+      summary: Trigger a new backtest simulation run with custom parameters
+      operationId: triggerBacktestRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - strategy
+                - date_from
+                - date_to
+              properties:
+                name:
+                  type: string
+                  example: "Donchian 25-bar Walk-Forward"
+                strategy:
+                  type: string
+                  example: "trend_breakout"
+                date_from:
+                  type: string
+                  format: date
+                  example: "2024-01-01"
+                date_to:
+                  type: string
+                  format: date
+                  example: "2025-12-31"
+                slippage_bps:
+                  type: number
+                  example: 5
+                use_news_filter:
+                  type: boolean
+                  example: true
+      responses:
+        '201':
+          description: Triggered backtest summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacktestSummary'
+
+  /backtest/runs/{id}:
+    get:
+      summary: Retrieve comprehensive backtest run results including equity curve, drawdown, Monte Carlo, and trade logs
+      operationId: getBacktestDetail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detailed backtest report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacktestDetail'
+        '404':
+          description: Run not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - mode
+        - session
+        - server_time
+        - db_connected
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, halted]
+          example: ok
+        mode:
+          type: string
+          enum: [PAPER, LIVE]
+          example: PAPER
+        session:
+          type: string
+          enum: [pre_open, open, closing, closed]
+          example: open
+        server_time:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        db_connected:
+          type: boolean
+          example: true
+        last_tick_time:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-06T10:14:00+05:30"
+
+    SystemStatusResponse:
+      type: object
+      required:
+        - tick_count_today
+        - missed_ticks_today
+        - last_tick_latency_ms
+        - free_tier_meters
+      properties:
+        tick_count_today:
+          type: integer
+          example: 60
+        missed_ticks_today:
+          type: integer
+          example: 0
+        last_tick_latency_ms:
+          type: integer
+          example: 1820
+        free_tier_meters:
+          type: object
+          properties:
+            render_hours_used:
+              type: number
+              example: 45.5
+            render_hours_limit:
+              type: number
+              example: 750
+            neon_cu_hours_used:
+              type: number
+              example: 12.3
+            neon_cu_hours_limit:
+              type: number
+              example: 100
+            llm_calls_today:
+              type: integer
+              example: 18
+            llm_calls_limit:
+              type: integer
+              example: 60
+
+    ConfigEntry:
+      type: object
+      required:
+        - key
+        - group
+        - type
+        - default
+        - level
+        - description
+        - value
+        - version
+      properties:
+        key:
+          type: string
+          example: "risk.per_trade_risk_pct"
+        label:
+          type: string
+          example: "Per-Trade Risk Cap"
+        group:
+          type: string
+          example: "risk"
+        type:
+          type: string
+          enum: [number, string, boolean, select]
+          example: "number"
+        unit:
+          type: string
+          nullable: true
+          example: "percent_of_equity"
+        default:
+          type: [number, string, boolean]
+          example: 0.5
+        min:
+          type: number
+          nullable: true
+          example: 0.05
+        max:
+          type: number
+          nullable: true
+          example: 1.0
+        level:
+          type: string
+          enum: [normal, sensitive]
+          example: "sensitive"
+        description:
+          type: string
+          example: "Maximum loss if the stop is hit, as a share of equity."
+        value:
+          type: [number, string, boolean]
+          example: 0.5
+        version:
+          type: integer
+          example: 1
+
+    PortfolioSummary:
+      type: object
+      required:
+        - initial_capital_paise
+        - total_equity_paise
+        - available_margin_paise
+        - day_pnl_paise
+        - day_pnl_pct
+        - currency
+        - open_positions_count
+      properties:
+        initial_capital_paise:
+          type: integer
+          description: Virtual capital in integer paise (1 INR = 100 paise)
+          example: 100000000
+        total_equity_paise:
+          type: integer
+          description: Total account equity in paise
+          example: 101450000
+        available_margin_paise:
+          type: integer
+          description: Available cash margin in paise
+          example: 88500000
+        day_pnl_paise:
+          type: integer
+          description: Net PnL today in paise (positive or negative)
+          example: 1450000
+        day_pnl_pct:
+          type: number
+          description: Day PnL percentage
+          example: 1.45
+        currency:
+          type: string
+          example: "INR"
+        open_positions_count:
+          type: integer
+          example: 2
+
+    Position:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - quantity
+        - entry_price
+        - current_price
+        - unrealized_pnl_paise
+        - unrealized_pnl_pct
+        - stop_loss
+        - target
+        - strategy
+        - opened_at
+      properties:
+        id:
+          type: string
+          example: "pos_rel_01"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        quantity:
+          type: integer
+          example: 42
+        entry_price:
+          type: string
+          description: Decimal string to prevent floating point drift
+          example: "2918.40"
+        current_price:
+          type: string
+          example: "2945.10"
+        unrealized_pnl_paise:
+          type: integer
+          example: 112140
+        unrealized_pnl_pct:
+          type: number
+          example: 0.91
+        stop_loss:
+          type: string
+          example: "2884.10"
+        target:
+          type: string
+          example: "2986.00"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        opened_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:20:00+05:30"
+
+    Order:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - order_type
+        - quantity
+        - price
+        - status
+        - strategy
+        - placed_at
+      properties:
+        id:
+          type: string
+          example: "ord_01"
+        symbol:
+          type: string
+          example: "TCS"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        order_type:
+          type: string
+          enum: [LIMIT, MARKET, STOP_LOSS]
+          example: "LIMIT"
+        quantity:
+          type: integer
+          example: 25
+        price:
+          type: string
+          example: "4140.00"
+        trigger_price:
+          type: string
+          nullable: true
+          example: "4138.50"
+        status:
+          type: string
+          enum: [PENDING, FILLED, CANCELLED, REJECTED]
+          example: "PENDING"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        placed_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:45:00+05:30"
+        filled_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        filled_price:
+          type: string
+          nullable: true
+          example: null
+        slippage_bps:
+          type: number
+          nullable: true
+          example: null
+
+    ClosedPosition:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - quantity
+        - entry_price
+        - exit_price
+        - realized_pnl_paise
+        - realized_pnl_pct
+        - strategy
+        - opened_at
+        - closed_at
+        - exit_reason
+        - r_multiple
+      properties:
+        id:
+          type: string
+          example: "trade_c01"
+        symbol:
+          type: string
+          example: "HDFCBANK"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        quantity:
+          type: integer
+          example: 50
+        entry_price:
+          type: string
+          example: "1720.50"
+        exit_price:
+          type: string
+          example: "1748.20"
+        realized_pnl_paise:
+          type: integer
+          example: 138500
+        realized_pnl_pct:
+          type: number
+          example: 1.61
+        strategy:
+          type: string
+          example: "mean_reversion"
+        opened_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T09:35:00+05:30"
+        closed_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T11:15:00+05:30"
+        exit_reason:
+          type: string
+          enum: [TARGET_HIT, STOP_LOSS, MANUAL_SQUAREOFF, EOD_SQUAREOFF]
+          example: "TARGET_HIT"
+        r_multiple:
+          type: number
+          example: 2.1
+
+    RiskGateCheck:
+      type: object
+      required:
+        - id
+        - name
+        - limit
+        - current
+        - status
+        - description
+      properties:
+        id:
+          type: string
+          example: "RC-01"
+        name:
+          type: string
+          example: "Per-Trade Risk Cap"
+        limit:
+          type: string
+          example: "0.50% of equity"
+        current:
+          type: string
+          example: "0.14%"
+        status:
+          type: string
+          enum: [PASS, WARNING, BREACHED]
+          example: "PASS"
+        description:
+          type: string
+          example: "Stop distance × quantity max equity risk"
+
+    SectorExposure:
+      type: object
+      required:
+        - sector
+        - exposure_pct
+        - limit_pct
+        - value_paise
+      properties:
+        sector:
+          type: string
+          example: "Energy / Oil & Gas"
+        exposure_pct:
+          type: number
+          example: 12.2
+        limit_pct:
+          type: number
+          example: 30.0
+        value_paise:
+          type: integer
+          example: 12371200
+
+    RiskMetricsResponse:
+      type: object
+      required:
+        - gross_leverage
+        - max_leverage_cap
+        - daily_drawdown_pct
+        - daily_loss_limit_pct
+        - peak_drawdown_pct
+        - max_drawdown_limit_pct
+        - portfolio_beta
+        - var_95_1d_pct
+        - halt_triggered
+        - sector_exposures
+        - gates
+      properties:
+        gross_leverage:
+          type: number
+          example: 0.26
+        max_leverage_cap:
+          type: number
+          example: 1.0
+        daily_drawdown_pct:
+          type: number
+          example: 0.0
+        daily_loss_limit_pct:
+          type: number
+          example: 2.0
+        peak_drawdown_pct:
+          type: number
+          example: 0.42
+        max_drawdown_limit_pct:
+          type: number
+          example: 8.0
+        portfolio_beta:
+          type: number
+          example: 1.08
+        var_95_1d_pct:
+          type: number
+          example: 1.40
+        halt_triggered:
+          type: boolean
+          example: false
+        sector_exposures:
+          type: array
+          items:
+            $ref: '#/components/schemas/SectorExposure'
+        gates:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskGateCheck'
+
+    NewsItem:
+      type: object
+      required:
+        - id
+        - headline
+        - source
+        - timestamp
+        - ticker
+        - sentiment_score
+        - sentiment_label
+        - materiality
+        - event_type
+      properties:
+        id:
+          type: string
+          example: "news_01"
+        headline:
+          type: string
+          example: "Reliance Industries reports 14% jump in Jamnagar gross refining margins ahead of consensus"
+        source:
+          type: string
+          enum: [NSE, Reuters, Bloomberg]
+          example: "Reuters"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        ticker:
+          type: string
+          example: "RELIANCE"
+        sentiment_score:
+          type: number
+          minimum: -1.0
+          maximum: 1.0
+          example: 0.78
+        sentiment_label:
+          type: string
+          enum: [BULLISH, BEARISH, NEUTRAL]
+          example: "BULLISH"
+        materiality:
+          type: string
+          enum: [LOW, MEDIUM, HIGH]
+          example: "HIGH"
+        event_type:
+          type: string
+          enum: [EARNINGS, CONTRACT_WIN, REGULATORY, MACRO]
+          example: "EARNINGS"
+
+    DecisionJournalEntry:
+      type: object
+      required:
+        - id
+        - timestamp
+        - symbol
+        - strategy
+        - action
+        - risk_gate_result
+        - confidence_score
+        - llm_reasoning
+      properties:
+        id:
+          type: string
+          example: "dec_01J9X8"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:20:00+05:30"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        action:
+          type: string
+          enum: [ENTER_LONG, EXIT_SQUAREOFF, SKIP_ENTRY]
+          example: "ENTER_LONG"
+        risk_gate_result:
+          type: string
+          enum: [PASSED, BLOCKED]
+          example: "PASSED"
+        confidence_score:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.88
+        llm_reasoning:
+          type: string
+          example: "1. Technical Trigger: 5m candle closed at ₹2918.40 above 20-bar high on 1.92x ADV surge.\n2. Sentiment Fusion: Reuters refinery margin upgrade (+0.78 sentiment, HIGH materiality) adds +0.18 fusion boost.\n3. Risk Gate Verification: Passed all 11 M8 safety gates (RC-01 to RC-11). Issued HMAC-signed RiskApproval #ra_9921."
+
+    EarningsEvent:
+      type: object
+      required:
+        - id
+        - symbol
+        - company_name
+        - announcement_date
+        - fiscal_quarter
+        - status
+        - blackout_active
+      properties:
+        id:
+          type: string
+          example: "earn_rel_q2"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        company_name:
+          type: string
+          example: "Reliance Industries Ltd"
+        announcement_date:
+          type: string
+          format: date
+          example: "2026-11-08"
+        fiscal_quarter:
+          type: string
+          example: "Q2 FY27"
+        status:
+          type: string
+          enum: [UPCOMING, ANNOUNCED, BLACKOUT_ACTIVE]
+          example: "BLACKOUT_ACTIVE"
+        blackout_active:
+          type: boolean
+          example: true
+        blackout_start:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-07T00:00:00+05:30"
+        blackout_end:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-08T23:59:59+05:30"
+        consensus_eps:
+          type: number
+          nullable: true
+          example: 34.50
+        actual_eps:
+          type: number
+          nullable: true
+          example: 38.20
+        surprise_pct:
+          type: number
+          nullable: true
+          example: 10.72
+        post_earnings_move_pct:
+          type: number
+          nullable: true
+          example: 2.85
+        llm_summary:
+          type: string
+          nullable: true
+          example: "Consolidated EBITDA rose 16.5% YoY led by upstream O2C margin expansion and 18% retail footfall surge. Capex outlook maintained."
+
+    StreamTickEvent:
+      type: object
+      required:
+        - tick_count_today
+        - last_tick_latency_ms
+        - last_tick_time
+        - missed_ticks_today
+      properties:
+        tick_count_today:
+          type: integer
+          example: 185
+        last_tick_latency_ms:
+          type: integer
+          example: 1840
+        last_tick_time:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        missed_ticks_today:
+          type: integer
+          example: 0
+
+    StreamQuoteEvent:
+      type: object
+      required:
+        - symbol
+        - ltp
+        - change_pct
+        - timestamp
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        ltp:
+          type: string
+          example: "2945.10"
+        change_pct:
+          type: number
+          example: 0.91
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:01+05:30"
+
+    BotActivityLog:
+      type: object
+      required:
+        - id
+        - timestamp
+        - type
+        - message
+        - level
+      properties:
+        id:
+          type: string
+          example: "act_1029"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-11-06T10:15:00+05:30"
+        type:
+          type: string
+          enum: [TICK, SIGNAL, RISK_CHECK, ORDER, NEWS]
+          example: "TICK"
+        message:
+          type: string
+          example: "Minute bar closed: Evaluated 50 NIFTY universe symbols. All 11 M8 gates passed."
+        level:
+          type: string
+          enum: [INFO, WARNING, ALERT, ERROR]
+          example: "INFO"
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+        - request_id
+      properties:
+        code:
+          type: string
+          example: "INVALID_ARGUMENT"
+        message:
+          type: string
+          example: "Value is out of allowed range."
+        details:
+          type: object
+          additionalProperties: true
+        request_id:
+          type: string
+          example: "req_01h9x..."
+
+    BacktestSummary:
+      type: object
+      required:
+        - id
+        - name
+        - strategy
+        - date_from
+        - date_to
+        - initial_capital_paise
+        - final_equity_paise
+        - cagr_pct
+        - sharpe_ratio
+        - sortino_ratio
+        - max_drawdown_pct
+        - profit_factor
+        - win_rate_pct
+        - total_trades
+        - gates_passed
+      properties:
+        id:
+          type: string
+          example: "bt_2y_production_v1"
+        name:
+          type: string
+          example: "2-Year Production Candidate (2024-2025)"
+        strategy:
+          type: string
+          example: "trend_breakout"
+        date_from:
+          type: string
+          format: date
+          example: "2024-01-01"
+        date_to:
+          type: string
+          format: date
+          example: "2025-12-31"
+        initial_capital_paise:
+          type: integer
+          example: 100000000
+        final_equity_paise:
+          type: integer
+          example: 148250000
+        total_pnl_paise:
+          type: integer
+          example: 48250000
+        cagr_pct:
+          type: number
+          example: 21.76
+        sharpe_ratio:
+          type: number
+          example: 1.84
+        sortino_ratio:
+          type: number
+          example: 2.42
+        max_drawdown_pct:
+          type: number
+          example: -7.8
+        profit_factor:
+          type: number
+          example: 1.94
+        win_rate_pct:
+          type: number
+          example: 54.2
+        total_trades:
+          type: integer
+          example: 412
+        winning_trades:
+          type: integer
+          example: 223
+        losing_trades:
+          type: integer
+          example: 189
+        expectancy_r:
+          type: number
+          example: 0.42
+        slippage_bps:
+          type: number
+          example: 5
+        taxes_and_charges_paise:
+          type: integer
+          example: 3840000
+        gates_passed:
+          type: boolean
+          example: true
+
+    BacktestEquityPoint:
+      type: object
+      required:
+        - timestamp
+        - equity_paise
+        - benchmark_paise
+        - drawdown_pct
+      properties:
+        timestamp:
+          type: string
+          format: date
+          example: "2024-01-15"
+        equity_paise:
+          type: integer
+          example: 101850000
+        benchmark_paise:
+          type: integer
+          example: 100920000
+        drawdown_pct:
+          type: number
+          example: -0.85
+
+    MonthlyReturn:
+      type: object
+      required:
+        - year
+        - month
+        - return_pct
+      properties:
+        year:
+          type: integer
+          example: 2024
+        month:
+          type: integer
+          example: 1
+        return_pct:
+          type: number
+          example: 2.45
+
+    MonteCarloBand:
+      type: object
+      required:
+        - step
+        - p05_paise
+        - p25_paise
+        - p50_paise
+        - p75_paise
+        - p95_paise
+      properties:
+        step:
+          type: integer
+          example: 50
+        p05_paise:
+          type: integer
+          example: 114200000
+        p25_paise:
+          type: integer
+          example: 131500000
+        p50_paise:
+          type: integer
+          example: 147800000
+        p75_paise:
+          type: integer
+          example: 164200000
+        p95_paise:
+          type: integer
+          example: 188500000
+
+    BacktestTrade:
+      type: object
+      required:
+        - id
+        - symbol
+        - side
+        - quantity
+        - entry_date
+        - exit_date
+        - entry_price
+        - exit_price
+        - pnl_paise
+        - pnl_pct
+        - r_multiple
+        - exit_reason
+      properties:
+        id:
+          type: string
+          example: "bt_tr_001"
+        symbol:
+          type: string
+          example: "RELIANCE"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        quantity:
+          type: integer
+          example: 120
+        entry_date:
+          type: string
+          format: date-time
+          example: "2024-01-10T09:30:00+05:30"
+        exit_date:
+          type: string
+          format: date-time
+          example: "2024-01-12T14:45:00+05:30"
+        entry_price:
+          type: string
+          example: "2560.40"
+        exit_price:
+          type: string
+          example: "2618.80"
+        pnl_paise:
+          type: integer
+          example: 700800
+        pnl_pct:
+          type: number
+          example: 2.28
+        r_multiple:
+          type: number
+          example: 1.62
+        exit_reason:
+          type: string
+          enum: [TRAIL_STOP, PROFIT_TARGET, SQUARE_OFF_1515, NEWS_SHOCK_BREAKER]
+          example: "TRAIL_STOP"
+
+    ParameterSensitivity:
+      type: object
+      required:
+        - parameter
+        - values
+      properties:
+        parameter:
+          type: string
+          example: "donchian_lookback"
+        values:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - sharpe
+              - cagr
+              - max_dd
+            properties:
+              value:
+                type: number
+                example: 20
+              sharpe:
+                type: number
+                example: 1.84
+              cagr:
+                type: number
+                example: 21.7
+              max_dd:
+                type: number
+                example: -7.8
+
+    BacktestDetail:
+      allOf:
+        - $ref: '#/components/schemas/BacktestSummary'
+        - type: object
+          required:
+            - equity_curve
+            - monthly_returns
+            - monte_carlo_bands
+            - trade_log
+            - sensitivity
+          properties:
+            equity_curve:
+              type: array
+              items:
+                $ref: '#/components/schemas/BacktestEquityPoint'
+            monthly_returns:
+              type: array
+              items:
+                $ref: '#/components/schemas/MonthlyReturn'
+            monte_carlo_bands:
+              type: array
+              items:
+                $ref: '#/components/schemas/MonteCarloBand'
+            trade_log:
+              type: array
+              items:
+                $ref: '#/components/schemas/BacktestTrade'
+            sensitivity:
+              type: array
+              items:
+                $ref: '#/components/schemas/ParameterSensitivity'
+
