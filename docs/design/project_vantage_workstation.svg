@@ -3,7 +3,7 @@
     <style>
       .heading { font-family: 'Trajan Pro 3', 'Trajan Pro', 'Cinzel', 'Times New Roman', serif; letter-spacing: 0.08em; }
       .ui { font-family: 'Roboto Slab', serif; }
-      .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+      .mono { font-family: 'Roboto Slab', serif; font-variant-numeric: tabular-nums; }
       .text-dim { fill: #545d68; }
       .text-sub { fill: #8b949e; }
       .text-main { fill: #e6edf3; }
