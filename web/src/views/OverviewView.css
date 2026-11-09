@@ -513,3 +513,37 @@
   }
 }
 
+
+@media (max-width: 640px) {
+  .overview-kpis {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .session-timeline {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .session-telemetry-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .infra-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .activity-stream__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .activity-stream__controls {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}

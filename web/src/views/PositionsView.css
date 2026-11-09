@@ -391,3 +391,26 @@
   }
 }
 
+
+@media (max-width: 640px) {
+  .v-pos-tabs-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .v-pos-tabs-group {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+
+  .v-pos-tab-btn {
+    white-space: nowrap;
+    padding: 6px 10px;
+  }
+
+  .v-pos-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

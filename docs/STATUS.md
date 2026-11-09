@@ -60,7 +60,7 @@ State: todo | doing | review | done | blocked
 | WP-61 | Free-tier quota meters | both | todo | |
 | WP-62 | Failure drills + runbook | shaan | todo | |
 | WP-63 | Security review | both | todo | |
-| WP-64 | UI polish, accessibility, performance | utkrist | todo | |
+| WP-64 | UI polish, accessibility, performance | utkrist | done | Mobile phone responsiveness, touch targets, terminal keyboard shortcuts (1-9, Esc, ?/h cheat sheet modal), focus rings & high-contrast tuning |
 | WP-70 | Burn-in monitoring + weekly review | both | todo | |
 | WP-80 | Backtest harness (same code path) | shaan | todo | |
 | WP-81 | Backtest data prep (2y NIFTY50, costs, adjustments) | shaan | todo | |
@@ -98,17 +98,17 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-64: UI Polish, Accessibility, Contrast Tuning & Terminal Shortcuts
+- WP-95: Live Execution Gateway Control Screen & Upstox Broker Reconciliation
 ### Done recently (last 5)
+- Completed WP-64: Mobile Phone Responsiveness, Touch Targets, Terminal Keyboard Shortcuts (1-9, Esc, ?/h Cheat Sheet Modal), Focus Rings & a11y Tuning
 - Completed WP-83: Backtest Lab & Equity Curves, Underwater Drawdown, Monthly Heatmap Matrix, Monte Carlo 1,000-Iteration Confidence Bands, and Parameter Sensitivity Matrix (v0.7.0)
 - Completed WP-15: Overview & Health Polish, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0
 - Completed WP-53: Corporate Earnings Calendar, T-1 Pre-Announcement Blackout Tracker (RC-09), EPS Surprise History, and LLM Analysis Modal
 - Completed WP-45: AI-Scored News Feed, Signal Explorer, and Decision Journal with interactive LLM chain-of-thought modal
-- Completed WP-32: Risk Console with 11 gates, sector 30% cap, and kill-switch failure drill merged to main
 ### Next 3 actions
-1. Build WP-64: UI polish, accessibility, high-DPI contrast tuning, and keyboard shortcuts.
+1. Build WP-95: Live control screens, Phase 9 locked gates, daily Upstox OTP order-token flow, and broker reconciliation view.
 2. Build WP-61: Free-tier quota meters & burn-in monitoring.
-3. Build WP-95: Live control screens & execution gateway reconciliation.
+3. Pre-production walkthrough with Shaan.
 ### Known issues / tech debt
 - (none yet)
 ### Key files to read first

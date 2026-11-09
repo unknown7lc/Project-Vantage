@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
 import { useVantageStream } from './api/stream';
+import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
+import { ShortcutsModal } from './components/common/ShortcutsModal';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
@@ -20,8 +22,15 @@ const queryClient = new QueryClient();
 
 export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const qc = useQueryClient();
   const stream = useVantageStream();
+
+  useTerminalShortcuts({
+    onTabChange: setActiveTab,
+    onToggleHelp: () => setIsShortcutsOpen((prev) => !prev),
+    onEscape: () => setIsShortcutsOpen(false),
+  });
 
   const { data: health } = useQuery({
     queryKey: ['health'],
@@ -320,6 +329,23 @@ export function VantageShell() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
           <button
             type="button"
+            onClick={() => setIsShortcutsOpen(true)}
+            style={{
+              background: 'transparent',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-secondary)',
+              fontSize: '10px',
+              fontFamily: 'var(--font-mono)',
+              padding: '2px 7px',
+              borderRadius: 'var(--radius-xs)',
+              cursor: 'pointer',
+            }}
+            title="Press ? or h anytime"
+          >
+            [ ? ] Hotkeys
+          </button>
+          <button
+            type="button"
             onClick={handleResetDemo}
             style={{
               background: 'transparent',
@@ -333,9 +359,15 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-83 Backtest Lab &amp; Equity Curves · Cloudflare Pages</span>
+          <span className="tnum">WP-64 UI Polish &amp; Mobile Responsive · Cloudflare Pages</span>
         </div>
       </footer>
+
+      {/* Keyboard Shortcuts Cheat Sheet Modal */}
+      <ShortcutsModal
+        isOpen={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
+      />
     </div>
   );
 }

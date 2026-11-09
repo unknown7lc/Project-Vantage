@@ -198,3 +198,64 @@
   50% { opacity: 0.6; }
   100% { opacity: 1; }
 }
+/* Mobile & Tablet Responsiveness for Institutional AppHeader */
+
+@media (max-width: 900px) {
+  .v-header {
+    height: auto;
+    padding: var(--space-2) var(--space-3);
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .v-header__center {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@media (max-width: 600px) {
+  .v-header__brand {
+    font-size: var(--font-size-sm);
+    letter-spacing: 0.05em;
+  }
+
+  .v-header__left {
+    gap: var(--space-2);
+  }
+
+  .v-header__right {
+    gap: var(--space-2);
+  }
+
+  .v-header__clock {
+    font-size: var(--font-size-xs);
+  }
+
+  .v-header__center {
+    font-size: 10px;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .v-header__divider {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .v-header__ontime {
+    display: none; /* Hide '· 99.8% on-time' on very narrow screens */
+  }
+
+  .v-header__sse-pill span:last-child {
+    display: none; /* Icon-only SSE pill on narrow phones */
+  }
+
+  .v-header__sse-pill {
+    padding: 3px 5px;
+  }
+}
