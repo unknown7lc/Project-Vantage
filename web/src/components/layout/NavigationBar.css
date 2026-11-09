@@ -83,6 +83,19 @@
   color: var(--accent);
 }
 
+.v-nav__badge--live {
+  background-color: rgba(248, 81, 73, 0.15) !important;
+  border-color: var(--color-sell) !important;
+  color: var(--color-sell) !important;
+  font-weight: 700;
+  animation: pulse-live 2s infinite ease-in-out;
+}
+
+@keyframes pulse-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   .v-nav {

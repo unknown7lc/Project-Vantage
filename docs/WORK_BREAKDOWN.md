@@ -44,6 +44,7 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 | **WP-15** | Overview & Health Polish + Live SSE Stream | Utkrist | `wp-15-overview-health-sse` | Executive KPIs, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) with simulated tick pulse and OpenAPI v0.6.0. |
 | **WP-83** | Backtest Lab & Equity Curves | Utkrist | `wp-83-backtest-lab` | 2-year NIFTY 50 backtest explorer, interactive SVG equity curve vs benchmark, underwater drawdown chart with RC-05 cap, monthly returns heatmap matrix, Monte Carlo 1,000-iteration confidence intervals, parameter sensitivity plateau, and simulated trade log. |
 | **WP-64** | UI Polish, Accessibility & Terminal Shortcuts | Utkrist | `wp-64-ui-polish-mobile` | Mobile phone responsive layout across all viewports (375px-1200px), touch momentum scrolling, terminal hotkeys (`1-9` tab jumping, `Esc` modal dismissal, `?`/`h` cheat sheet overlay), and a11y focus rings. |
+| **WP-95** | Live Execution Gateway Control Screen | Utkrist | `wp-95-live-gateway` | Phase 9 locked gates strip (10 institutional gates), daily Upstox 2FA order token flow, dedicated static IP heartbeat monitor (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (OpenAPI v0.8.0). |
 
 ---
 
@@ -51,9 +52,11 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 
 ### Part A: Utkrist's Roadmap (`/web`)
 
+**100% OF PLANNED WEB WORK PACKAGES COMPLETED!** All screens, control surfaces, modals, charts, and Phase 9 gates specified in the Master Development Plan are fully implemented, typed, and lint-clean on the frontend. Standing by for joint verification and backend integration with Shaan.
+
 | Priority | WP ID | Title | Target Milestone | Description & Scope to Build |
 | :---: | :--- | :--- | :---: | :--- |
-| **NEXT** | **WP-95** | **Live Execution Gateway Control Screen** | Phase 8 (Weeks 24-25) | Phase 9 locked gates, daily Upstox OTP order-token authorization flow, static IP heartbeat monitor, and live broker order reconciliation view. |
+| **Completed** | **WP-95** | **Live Execution Gateway Control Screen** | Phase 8 (Weeks 24-25) | Phase 9 locked gates, daily Upstox OTP order-token authorization flow, static IP heartbeat monitor, and live broker order reconciliation view. |
 | **Completed** | **WP-64** | **UI Polish, Accessibility & Terminal Shortcuts** | Phase 5 (Weeks 15-16) | High-DPI layout optimizations, keyboard shortcut controls (`Esc` to dismiss modals, `1-9` for tab switching), mobile phone responsiveness, and dense contrast enhancements. |
 | **Completed** | **WP-83** | **Backtest Lab Screen & Equity Curves** | Phase 7 (Weeks 21-23) | Interactive backtest explorer: 2-year equity curve vs NIFTY benchmark, underwater drawdown chart, Monte Carlo distribution graphs, and parameter sensitivity heatmaps. |
 | **Completed** | **WP-15** | **Overview & Health Polish + Live SSE Stream** | Phase 1 (Weeks 2-6) | Connect `/api/v1/stream` Server-Sent Events listener to tick market latency, live prices, and portfolio equity across the app in real time without refreshing. |

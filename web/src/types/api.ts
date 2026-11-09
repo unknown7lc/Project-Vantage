@@ -324,4 +324,93 @@ export interface BacktestRunRequest {
   use_news_filter?: boolean;
 }
 
+export type DailyTokenState = 'NOT_REQUESTED' | 'PENDING_APPROVAL' | 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+
+export interface DailyTokenStatus {
+  state: DailyTokenState;
+  expires_at: string;
+  last_requested_at: string;
+  request_channel: string;
+  app_name?: string;
+  token_fingerprint?: string;
+  message?: string;
+}
+
+export type LiveGatewayMode = 'PAPER' | 'LIVE_ARMED' | 'LIVE_HALTED';
+
+export interface LiveGatewayStatus {
+  mode: LiveGatewayMode;
+  static_ip: string;
+  backup_static_ip?: string;
+  static_ip_status: 'ACTIVE' | 'DEGRADED' | 'OFFLINE';
+  static_ip_latency_ms: number;
+  upstox_allowlist_registered: boolean;
+  daily_token: DailyTokenStatus;
+  live_capital_paise: number;
+  max_capital_cap_paise: number;
+  max_order_value_paise: number;
+  max_orders_per_day: number;
+  orders_placed_today: number;
+  live_orders_count: number;
+  unfulfilled_orders_count: number;
+  live_reconciliation_status: 'IN_SYNC' | 'DISCREPANCY' | 'AUDITING';
+  last_reconciled_at: string;
+  kill_switch_tested_at: string;
+  hmac_verification_active: boolean;
+  stage_name?: string;
+}
+
+export type Phase9GateCategory = 'RESEARCH' | 'PAPER_BURN_IN' | 'SAFETY_DRILLS' | 'INFRASTRUCTURE' | 'CAPITAL';
+export type Phase9GateStatus = 'PASSED' | 'IN_PROGRESS' | 'FAILED' | 'LOCKED';
+
+export interface Phase9Gate {
+  gate_number: number;
+  title: string;
+  category: Phase9GateCategory;
+  status: Phase9GateStatus;
+  criteria: string;
+  actual_value: string;
+  evidence_ref: string;
+  last_verified_at: string;
+  description?: string;
+}
+
+export type BrokerReconciliationStatus = 'MATCHED' | 'DISCREPANCY' | 'PENDING_FILL';
+
+export interface BrokerReconciliationRecord {
+  symbol: string;
+  side: 'BUY' | 'SELL';
+  bot_qty: number;
+  db_ledger_qty: number;
+  broker_oms_qty: number;
+  discrepancy_qty: number;
+  status: BrokerReconciliationStatus;
+  bot_avg_price: string;
+  broker_avg_price: string;
+  last_synced_at: string;
+  notes?: string;
+}
+
+export interface ReconciliationSummary {
+  status: 'IN_SYNC' | 'MISMATCH' | 'AUDITING';
+  last_reconciled_at: string;
+  total_symbols: number;
+  matched_count: number;
+  mismatch_count: number;
+  records: BrokerReconciliationRecord[];
+}
+
+export interface LiveArmRequest {
+  confirmation_code: string;
+  acknowledge_capital_risk: boolean;
+  notes?: string;
+}
+
+export interface LiveArmResponse {
+  success: boolean;
+  mode: LiveGatewayMode;
+  message: string;
+  armed_at: string;
+}
+
 
