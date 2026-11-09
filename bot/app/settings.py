@@ -19,6 +19,29 @@ class Settings(BaseSettings):
     neon_cu_hours_limit: float = 100
     llm_calls_limit: int = 60
 
+    # Telegram bot settings (WP-13).
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    telegram_webhook_secret: str | None = None
+    telegram_allowed_user_ids: str = ""
+
+    @property
+    def allowed_telegram_users(self) -> set[int]:
+        ids: set[int] = set()
+        if self.telegram_chat_id:
+            try:
+                ids.add(int(self.telegram_chat_id.strip()))
+            except ValueError:
+                pass
+        for item in self.telegram_allowed_user_ids.split(","):
+            val = item.strip()
+            if val:
+                try:
+                    ids.add(int(val))
+                except ValueError:
+                    pass
+        return ids
+
     @field_validator("database_url")
     @classmethod
     def _use_psycopg3(cls, v: str) -> str:

@@ -8,7 +8,7 @@ cron-triggered tick worker. Contract: [`../contract/openapi.yaml`](../contract/o
 | WP-10 schema + migrations | Utkrist | `app/models.py`, `alembic/versions/` |
 | WP-11 control plane, config registry, audit, auth | Utkrist | `app/api.py`, `app/config_service.py`, `app/security.py`, `app/config_seed.py` |
 | WP-12 tick loop, locks, NSE calendar | Shaan | writes `tick_runs`; replaces `app/market_clock.is_trading_day` |
-| WP-13 Telegram | Utkrist | calls `config_service.apply_change_request` / `reject_change_request` |
+| WP-13 Telegram bot skeleton & webhook | Utkrist | `app/telegram_service.py`, `app/telegram_client.py` |
 
 ## Run locally
 
@@ -24,11 +24,27 @@ uv run uvicorn app.main:app --reload    # http://localhost:8000/api/docs
 
 Point the web app at it with `VITE_API_BASE=http://localhost:8000` in `web/.env.local`.
 
+## Telegram Bot (WP-13)
+
+The bot handles two-way communications with the operator via Telegram (@Project_Vantage_Bot):
+
+- **Webhook endpoint**: `POST /api/v1/telegram/webhook` (validated against `TELEGRAM_WEBHOOK_SECRET`).
+- **Access control**: Only Telegram user IDs in `TELEGRAM_ALLOWED_USER_IDS` / `TELEGRAM_CHAT_ID` may issue commands.
+- **Commands**:
+  - `/status` — Live IST market session, mode (`PAPER`/`LIVE`), kill-switch status, and tick count.
+  - `/kill <reason>` — 🚨 Instant emergency halt (sets `SystemState.halted = True`, writes audit log).
+  - `/resume` — Clears emergency halt and resumes trading engine.
+  - `/pending` — Lists active sensitive configuration change requests awaiting 2FA confirmation.
+  - `/confirm <id>` (or `/confirm_<id>`) — Approves sensitive config change and updates live registry.
+  - `/reject <id>` (or `/reject_<id>`) — Rejects and cancels pending config change.
+  - Inline buttons: Tap `[✅ Confirm]` or `[❌ Reject]` directly under notification alerts.
+- **Alert broadcast**: `POST /api/v1/telegram/alert` (admin bearer protected).
+
 ## Checks
 
 ```bash
 uv run ruff check .
-uv run pytest          # includes a test that migrations == models
+uv run pytest          # includes 34 tests covering health, config 2FA drills, and Telegram
 ```
 
 ## Schema rules
@@ -44,14 +60,16 @@ uv run pytest          # includes a test that migrations == models
 
 ## Endpoints implemented
 
-| Method | Path | Auth |
-|--------|------|------|
-| GET | `/api/v1/health` | public |
-| GET | `/api/v1/system/status` | public |
-| GET | `/api/v1/config` | public |
-| GET | `/api/v1/config/schema` | public |
-| PUT | `/api/v1/config/{key}` | admin bearer |
-| GET | `/api/v1/audit` | admin bearer |
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/v1/health` | public | Session & DB health check |
+| GET | `/api/v1/system/status` | public | Telemetry & free-tier counters |
+| GET | `/api/v1/config` | public | List 17 config registry entries |
+| GET | `/api/v1/config/schema` | public | JSON Schema for config knobs |
+| PUT | `/api/v1/config/{key}` | admin bearer | Versioned config update (2FA drill) |
+| GET | `/api/v1/audit` | admin bearer | Append-only audit trail |
+| POST | `/api/v1/telegram/webhook` | secret token | Telegram bot webhook dispatcher |
+| POST | `/api/v1/telegram/alert` | admin bearer | Broadcast operator alert |
 
 The other contract endpoints are still served by the web mock client until their WPs land.
 

@@ -58,9 +58,9 @@ Following the backend redistribution agreement (2026-11-09), Utkrist co-owns the
 
 | Priority | WP ID | Title | Target Milestone | Description & Scope to Build |
 | :---: | :--- | :--- | :---: | :--- |
-| **NEXT** | **WP-10** | **Database Schema v1 & Migrations** | Phase 1 (Week 2) | Neon PostgreSQL tables: `ticks`, `candles_1m`, `candles_5m`, `orders`, `positions`, `trades`, `config_registry`, and `audit_log` with Alembic migrations. |
-| **NEXT** | **WP-11** | **Control Plane API & Config Registry** | Phase 1 (Week 2) | FastAPI control plane endpoints (`/api/v1/config`, `/api/v1/health`, `/api/v1/system/status`), admin key auth, and config change audit logging matching OpenAPI v0.8.0. |
-| **Phase 1** | **WP-13** | **Telegram Bot Skeleton & Webhook** | Phase 1 (Week 3) | Telegram bot dispatcher: webhook receiver, operator user-id allowlist, `/status`, `/kill`, `/resume` command handlers, and 2FA challenge drills. |
+| **Completed** | **WP-10** | **Database Schema v1 & Migrations** | Phase 1 (Week 2) | Neon PostgreSQL tables: `ticks`, `candles_1m`, `candles_5m`, `orders`, `positions`, `trades`, `config_registry`, and `audit_log` with Alembic migrations (merged PR #19). |
+| **Completed** | **WP-11** | **Control Plane API & Config Registry** | Phase 1 (Week 2) | FastAPI control plane endpoints (`/api/v1/config`, `/api/v1/health`, `/api/v1/system/status`), admin key auth, and config change audit logging matching OpenAPI v0.9.0 (merged PR #19). |
+| **Completed** | **WP-13** | **Telegram Bot Skeleton & Webhook** | Phase 1 (Week 3) | Telegram bot dispatcher: webhook receiver, operator user-id allowlist, `/status`, `/kill`, `/resume` command handlers, and 2FA challenge drills (branch `wp-13-telegram-bot`). |
 | **Completed** | **WP-95** | **Live Execution Gateway Control Screen** | Phase 8 (Weeks 24-25) | Phase 9 locked gates, daily Upstox OTP order-token authorization flow, static IP heartbeat monitor, and live broker order reconciliation view. |
 | **Completed** | **WP-64** | **UI Polish, Accessibility & Terminal Shortcuts** | Phase 5 (Weeks 15-16) | High-DPI layout optimizations, keyboard shortcut controls (`Esc` to dismiss modals, `1-9` for tab switching), mobile phone responsiveness, and dense contrast enhancements. |
 | **Completed** | **WP-83** | **Backtest Lab Screen & Equity Curves** | Phase 7 (Weeks 21-23) | Interactive backtest explorer: 2-year equity curve vs NIFTY benchmark, underwater drawdown chart, Monte Carlo distribution graphs, and parameter sensitivity heatmaps. |

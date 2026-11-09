@@ -1,8 +1,11 @@
 """WP-11: control plane routes (health, system status, config registry, audit log)."""
 
+import hmac
 from datetime import UTC, datetime
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -28,6 +31,8 @@ from app.schemas import (
 )
 from app.security import require_admin
 from app.settings import Settings, get_settings
+from app.telegram_client import make_inline_approval_keyboard, send_telegram_message
+from app.telegram_service import process_telegram_update
 
 router = APIRouter(prefix="/api/v1")
 
@@ -136,7 +141,23 @@ def put_config(
 
     if req is None:
         return ConfigUpdateResponse(status="APPLIED", entry=ConfigEntry.model_validate(entry))
+
     response.status_code = status.HTTP_202_ACCEPTED
+
+    # Broadcast notification to Telegram operator
+    msg_text = (
+        "⚠️ <b>SENSITIVE CONFIG CHANGE REQUESTED</b>\n\n"
+        f"• <b>Key:</b> <code>{entry.key}</code>\n"
+        f"• <b>Current Value:</b> <code>{entry.value}</code>\n"
+        f"• <b>Requested Value:</b> <code>{req.new_value}</code>\n"
+        f"• <b>Requested By:</b> <code>{actor}</code>\n"
+        f"• <b>Reason:</b> {req.reason or 'None'}\n"
+        f"• <b>Request ID:</b> <code>{req.id}</code>\n\n"
+        f"Approve: /confirm_{req.id}\n"
+        f"Reject: /reject_{req.id}"
+    )
+    send_telegram_message(msg_text, reply_markup=make_inline_approval_keyboard(req.id))
+
     return ConfigUpdateResponse(
         status="PENDING_CONFIRMATION",
         entry=ConfigEntry.model_validate(entry),
@@ -156,4 +177,42 @@ def get_audit(
     if target:
         q = q.where(AuditLog.target == target)
     return [AuditLogEntry.model_validate(r) for r in session.scalars(q)]
+
+
+# --- Telegram Bot Webhook & Alerts (WP-13) ---
+
+
+class TelegramAlertRequest(BaseModel):
+    text: str
+    chat_id: str | int | None = None
+
+
+@router.post("/telegram/webhook", tags=["telegram"])
+def post_telegram_webhook(
+    update_data: dict[str, Any],
+    request: Request,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, bool]:
+    """Receives incoming updates from Telegram Bot Webhook."""
+    if settings.telegram_webhook_secret:
+        token = request.headers.get("X-Telegram-Bot-Api-Secret-Token")
+        if not token or not hmac.compare_digest(token, settings.telegram_webhook_secret):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid webhook secret token")
+
+    chat_id, resp_text, markup = process_telegram_update(update_data, session, settings)
+    if chat_id and resp_text:
+        send_telegram_message(resp_text, reply_markup=markup, chat_id=chat_id)
+
+    return {"ok": True}
+
+
+@router.post("/telegram/alert", tags=["telegram"])
+def post_telegram_alert(
+    body: TelegramAlertRequest,
+    _: str = Depends(require_admin),
+) -> dict[str, Any]:
+    """Broadcast an alert message to the primary Telegram operator channel."""
+    sent = send_telegram_message(body.text, chat_id=body.chat_id)
+    return {"ok": True, "sent": sent}
 

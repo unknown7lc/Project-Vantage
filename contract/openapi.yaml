@@ -131,6 +131,78 @@ paths:
         '401':
           description: Missing or invalid admin credentials
 
+  /telegram/webhook:
+    post:
+      summary: Telegram Bot Webhook endpoint (WP-13)
+      operationId: postTelegramWebhook
+      description: Receives incoming updates from Telegram (@Project_Vantage_Bot). Authenticated via X-Telegram-Bot-Api-Secret-Token.
+      parameters:
+        - name: X-Telegram-Bot-Api-Secret-Token
+          in: header
+          required: false
+          schema:
+            type: string
+          description: Secret token configured when setting the Telegram webhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Telegram Update object
+      responses:
+        '200':
+          description: Update received and processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+        '403':
+          description: Invalid secret token
+
+  /telegram/alert:
+    post:
+      summary: Broadcast an operator alert via Telegram (WP-13)
+      operationId: postTelegramAlert
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                  example: "🚨 CRITICAL RISK BREACH: Drawdown exceeded 8%"
+                chat_id:
+                  type: [string, integer]
+                  nullable: true
+                  example: null
+      responses:
+        '200':
+          description: Alert dispatched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  sent:
+                    type: boolean
+                    example: true
+        '401':
+          description: Missing or invalid admin credentials
+
   /portfolio/summary:
     get:
       summary: Current portfolio valuation and account summary
