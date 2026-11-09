@@ -4,7 +4,7 @@ import { api } from './api/client';
 import { useVantageStream } from './api/stream';
 import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
-import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail } from './types/api';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { NavigationBar, type TabId } from './components/layout/NavigationBar';
 import { OverviewView } from './views/OverviewView';
@@ -16,6 +16,7 @@ import { ChartsView } from './views/ChartsView';
 import { StrategiesView } from './views/StrategiesView';
 import { EarningsView } from './views/EarningsView';
 import { BacktestView } from './views/BacktestView';
+import { GatewayView } from './views/GatewayView';
 import './App.css';
 
 const queryClient = new QueryClient();
@@ -108,6 +109,53 @@ export function VantageShell() {
     queryKey: ['backtestDetail', activeBacktestId],
     queryFn: () => api.getBacktestDetail(activeBacktestId),
   });
+
+  const { data: gatewayStatus } = useQuery({
+    queryKey: ['gatewayStatus'],
+    queryFn: api.getGatewayStatus,
+    refetchInterval: 5000,
+  });
+
+  const { data: liveGates } = useQuery({
+    queryKey: ['liveGates'],
+    queryFn: api.getLiveGates,
+  });
+
+  const { data: reconciliation } = useQuery({
+    queryKey: ['reconciliation'],
+    queryFn: api.getReconciliation,
+    refetchInterval: 10000,
+  });
+
+  const handleArmGateway = async (req: LiveArmRequest) => {
+    const res = await api.armLiveGateway(req);
+    qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
+    return res;
+  };
+
+  const handleDisarmGateway = async () => {
+    const res = await api.disarmLiveGateway();
+    qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
+    return res;
+  };
+
+  const handleRequestDailyToken = async () => {
+    const res = await api.requestDailyToken();
+    qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
+    return res;
+  };
+
+  const handleVerifyDailyToken = async (otp: string) => {
+    const res = await api.verifyDailyToken(otp);
+    qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
+    return res;
+  };
+
+  const handleTriggerReconcile = async () => {
+    const res = await api.triggerReconcile();
+    qc.invalidateQueries({ queryKey: ['reconciliation'] });
+    return res;
+  };
 
   const handleSaveNewRun = (summary: BacktestSummary, detail: BacktestDetail) => {
     const updated = [summary, ...(backtestRuns || [])];
@@ -243,6 +291,7 @@ export function VantageShell() {
         onTabChange={setActiveTab}
         openPositionsCount={positions?.length ?? 0}
         activeBlackoutsCount={activeBlackoutsCount}
+        isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
       />
 
       {/* Main Content Body */}
@@ -321,6 +370,19 @@ export function VantageShell() {
             onSaveNewRun={handleSaveNewRun}
           />
         )}
+
+        {activeTab === 'gateway' && (
+          <GatewayView
+            status={gatewayStatus}
+            gates={liveGates}
+            reconciliation={reconciliation}
+            onArmGateway={handleArmGateway}
+            onDisarmGateway={handleDisarmGateway}
+            onRequestDailyToken={handleRequestDailyToken}
+            onVerifyDailyToken={handleVerifyDailyToken}
+            onTriggerReconcile={handleTriggerReconcile}
+          />
+        )}
       </main>
 
       {/* Terminal Footer */}
@@ -359,7 +421,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-64 UI Polish &amp; Mobile Responsive · Cloudflare Pages</span>
+          <span className="tnum">WP-95 Live Gateway &amp; Phase 9 Gates · Cloudflare Pages</span>
         </div>
       </footer>
 

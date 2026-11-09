@@ -12,6 +12,12 @@ import type {
   EarningsEvent,
   BacktestSummary,
   BacktestDetail,
+  LiveGatewayStatus,
+  Phase9Gate,
+  DailyTokenStatus,
+  ReconciliationSummary,
+  LiveArmRequest,
+  LiveArmResponse,
 } from '../types/api';
 import {
   mockHealth,
@@ -27,6 +33,9 @@ import {
   mockEarnings,
   mockBacktestSummaries,
   mockBacktestDetails,
+  mockGatewayStatus,
+  mockPhase9Gates,
+  mockReconciliationSummary,
 } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
@@ -168,6 +177,105 @@ export const api = {
     saveToStorage(`backtest_detail_${id}`, data);
     return Promise.resolve(data);
   },
+  getGatewayStatus: () => request<LiveGatewayStatus>('/api/v1/live/status', loadFromStorage('gateway_status', mockGatewayStatus)),
+  saveGatewayStatus: (data: LiveGatewayStatus) => {
+    saveToStorage('gateway_status', data);
+    return Promise.resolve(data);
+  },
+  getLiveGates: () => request<Phase9Gate[]>('/api/v1/live/gates', loadFromStorage('live_gates', mockPhase9Gates)),
+  saveLiveGates: (data: Phase9Gate[]) => {
+    saveToStorage('live_gates', data);
+    return Promise.resolve(data);
+  },
+  requestDailyToken: () => {
+    const current = loadFromStorage('gateway_status', mockGatewayStatus);
+    const updatedToken: DailyTokenStatus = {
+      ...current.daily_token,
+      state: 'PENDING_APPROVAL',
+      last_requested_at: new Date().toISOString(),
+      message: 'OTP 2FA notification sent to operator phone (+91 98*** ***10). Awaiting approval.',
+    };
+    const updatedStatus: LiveGatewayStatus = {
+      ...current,
+      daily_token: updatedToken,
+    };
+    saveToStorage('gateway_status', updatedStatus);
+    return Promise.resolve(updatedToken);
+  },
+  verifyDailyToken: (otp: string) => {
+    const current = loadFromStorage('gateway_status', mockGatewayStatus);
+    const isValid = otp.trim() === '482910' || otp.trim().length === 6;
+    if (!isValid) {
+      return Promise.reject(new Error('Invalid Upstox 2FA OTP code. Verification failed.'));
+    }
+    const updatedToken: DailyTokenStatus = {
+      ...current.daily_token,
+      state: 'ACTIVE',
+      expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
+      token_fingerprint: `uptx_live_${Math.random().toString(36).substring(2, 6)}****${Math.random().toString(36).substring(2, 6)}`,
+      message: 'Daily Upstox OAuth token active and verified. Expires at 15:30 IST session close.',
+    };
+    const updatedStatus: LiveGatewayStatus = {
+      ...current,
+      daily_token: updatedToken,
+    };
+    saveToStorage('gateway_status', updatedStatus);
+    return Promise.resolve(updatedToken);
+  },
+  armLiveGateway: (req: LiveArmRequest): Promise<LiveArmResponse> => {
+    const current = loadFromStorage('gateway_status', mockGatewayStatus);
+    if (req.confirmation_code !== 'ARM-VTG-9502') {
+      return Promise.reject(new Error('Invalid Telegram 2FA confirmation code. Live arm rejected.'));
+    }
+    const updatedStatus: LiveGatewayStatus = {
+      ...current,
+      mode: 'LIVE_ARMED',
+    };
+    saveToStorage('gateway_status', updatedStatus);
+    const res: LiveArmResponse = {
+      success: true,
+      mode: 'LIVE_ARMED',
+      message: 'Stage 1 Live Pilot successfully armed. Orders strictly gated to ₹1,00,000 capital limit.',
+      armed_at: new Date().toISOString(),
+    };
+    return Promise.resolve(res);
+  },
+  disarmLiveGateway: (): Promise<LiveArmResponse> => {
+    const current = loadFromStorage('gateway_status', mockGatewayStatus);
+    const updatedStatus: LiveGatewayStatus = {
+      ...current,
+      mode: 'PAPER',
+      live_orders_count: 0,
+      unfulfilled_orders_count: 0,
+    };
+    saveToStorage('gateway_status', updatedStatus);
+    const res: LiveArmResponse = {
+      success: true,
+      mode: 'PAPER',
+      message: 'Emergency disarm successful. Gateway reverted to PAPER mode. Live order submission disabled.',
+      armed_at: new Date().toISOString(),
+    };
+    return Promise.resolve(res);
+  },
+  getReconciliation: () => request<ReconciliationSummary>('/api/v1/live/reconciliation', loadFromStorage('reconciliation_summary', mockReconciliationSummary)),
+  saveReconciliation: (data: ReconciliationSummary) => {
+    saveToStorage('reconciliation_summary', data);
+    return Promise.resolve(data);
+  },
+  triggerReconcile: (): Promise<ReconciliationSummary> => {
+    const summary = loadFromStorage('reconciliation_summary', mockReconciliationSummary);
+    const updated: ReconciliationSummary = {
+      ...summary,
+      status: 'IN_SYNC',
+      last_reconciled_at: new Date().toISOString(),
+      records: summary.records.map(r => ({
+        ...r,
+        last_synced_at: new Date().toISOString(),
+      })),
+    };
+    saveToStorage('reconciliation_summary', updated);
+    return Promise.resolve(updated);
+  },
   resetDemoData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
@@ -179,6 +287,9 @@ export const api = {
       localStorage.removeItem('vantage_decision_journal');
       localStorage.removeItem('vantage_earnings');
       localStorage.removeItem('vantage_backtest_runs');
+      localStorage.removeItem('vantage_gateway_status');
+      localStorage.removeItem('vantage_live_gates');
+      localStorage.removeItem('vantage_reconciliation_summary');
     }
   },
 };

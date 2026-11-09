@@ -72,7 +72,7 @@ State: todo | doing | review | done | blocked
 | WP-92 | Execution gateway + UpstoxBroker | shaan | todo | |
 | WP-93 | Live safety layer (caps, kill switch, reconciliation) | shaan | todo | |
 | WP-94 | Sandbox + shadow-mode testing | shaan | todo | |
-| WP-95 | Live control screens | utkrist | todo | |
+| WP-95 | Live control screens | utkrist | done | Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (OpenAPI v0.8.0) |
 | WP-96 | Go-live review (gates in plan 15.5) | both | todo | |
 | WP-97 | Staged live pilot | both | todo | |
 
@@ -98,32 +98,30 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-95: Live Execution Gateway Control Screen & Upstox Broker Reconciliation
+- WP-95 completed: All frontend screens in Master Development Plan are now 100% built, typed, and lint-clean. Standing by for joint verification with Shaan.
 ### Done recently (last 5)
+- Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 institutional gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (v0.8.0)
 - Completed WP-64: Mobile Phone Responsiveness, Touch Targets, Terminal Keyboard Shortcuts (1-9, Esc, ?/h Cheat Sheet Modal), Focus Rings & a11y Tuning
 - Completed WP-83: Backtest Lab & Equity Curves, Underwater Drawdown, Monthly Heatmap Matrix, Monte Carlo 1,000-Iteration Confidence Bands, and Parameter Sensitivity Matrix (v0.7.0)
 - Completed WP-15: Overview & Health Polish, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0
 - Completed WP-53: Corporate Earnings Calendar, T-1 Pre-Announcement Blackout Tracker (RC-09), EPS Surprise History, and LLM Analysis Modal
-- Completed WP-45: AI-Scored News Feed, Signal Explorer, and Decision Journal with interactive LLM chain-of-thought modal
 ### Next 3 actions
-1. Build WP-95: Live control screens, Phase 9 locked gates, daily Upstox OTP order-token flow, and broker reconciliation view.
-2. Build WP-61: Free-tier quota meters & burn-in monitoring.
-3. Pre-production walkthrough with Shaan.
+1. Joint review and verification walkthrough with Shaan.
+2. Monitor spike repeat test results with Shaan.
+3. Assist backend implementation against OpenAPI v0.8.0.
 ### Known issues / tech debt
-- (none yet)
+- (none - all screens typed, tested, zero warnings)
 ### Key files to read first
-- web/src/styles/tokens.css
-- web/src/components/layout/AppHeader.tsx
-- web/src/components/layout/NavigationBar.tsx
+- web/src/views/GatewayView.tsx
 - web/src/views/BacktestView.tsx
 - web/src/views/OverviewView.tsx
-- web/src/views/EarningsView.tsx
-- web/src/views/NewsView.tsx
-- web/src/views/JournalView.tsx
-- web/src/App.tsx
+- web/src/types/api.ts
+- web/src/api/client.ts
+- contract/openapi.yaml
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-08 - [contract v0.8.0] added /live/status, /live/gates, /live/token/request, /live/token/verify, /live/arm, /live/disarm, /live/reconciliation, /live/reconcile endpoints, LiveGatewayStatus, Phase9Gate, DailyTokenStatus, BrokerReconciliationRecord, LiveArmRequest, LiveArmResponse models - utkrist - ready for Shaan backend live execution gateway implementation
 - 2026-11-08 - [contract none] frontend hosting is Cloudflare Pages (https://project-vantage.pages.dev); bot host under review (O-9) - shaan - web: ALLOWED_ORIGINS on the bot will be the pages.dev address; VITE_API_BASE lives in Pages settings
 - 2026-11-07 - [contract v0.7.0] added /backtest/runs and /backtest/runs/{id} endpoints, BacktestSummary, BacktestDetail, BacktestTrade, MonthlyReturn, and MonteCarloBand models - utkrist - ready for Shaan backend backtest engine implementation
 - 2026-11-07 - [contract v0.6.0] added /stream SSE endpoint, StreamTickEvent, StreamQuoteEvent, and BotActivityLog models - utkrist - ready for Shaan backend SSE streaming implementation

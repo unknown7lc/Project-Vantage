@@ -3,6 +3,19 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.8.0] - 2026-11-08
+### Added
+- Live Execution Gateway & Phase 9 safety endpoints:
+  - `GET /api/v1/live/status` - Live gateway mode, IP heartbeat, order caps, and session state
+  - `GET /api/v1/live/gates` - 10 Phase 9 Go-Live safety gates verification matrix
+  - `POST /api/v1/live/token/request` - Initiate daily Upstox order-token OTP authorization flow
+  - `POST /api/v1/live/token/verify` - Confirm 2FA OTP approval and activate daily token until 15:30 IST
+  - `POST /api/v1/live/arm` - 3-step armed switch to enable Stage 1 Live Pilot with Telegram HMAC confirmation
+  - `POST /api/v1/live/disarm` - Emergency disarm back to PAPER mode and purge unexecuted live orders
+  - `GET /api/v1/live/reconciliation` - 3-way reconciliation between Bot State, Database Ledger, and Upstox Broker OMS
+  - `POST /api/v1/live/reconcile` - Trigger immediate on-demand broker reconciliation audit
+- Models: `LiveGatewayStatus`, `Phase9Gate`, `DailyTokenStatus`, `BrokerReconciliationRecord`, `LiveArmRequest`, `LiveArmResponse`, `ReconciliationSummary`
+
 ## [v0.7.0] - 2026-11-07
 ### Added
 - Backtest engine endpoints: `GET /api/v1/backtest/runs`, `GET /api/v1/backtest/runs/{id}`, and `POST /api/v1/backtest/run`

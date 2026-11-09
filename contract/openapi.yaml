@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.7.0
+  version: 0.8.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -321,6 +321,134 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /live/status:
+    get:
+      summary: Retrieve Live Execution Gateway state, static IP telemetry, and session authorization
+      operationId: getLiveStatus
+      responses:
+        '200':
+          description: Live Execution Gateway status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveGatewayStatus'
+
+  /live/gates:
+    get:
+      summary: Retrieve Phase 9 Go-Live verification gates checklist and evidence status
+      operationId: getLiveGates
+      responses:
+        '200':
+          description: Phase 9 safety gates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Phase9Gate'
+
+  /live/token/request:
+    post:
+      summary: Initiate morning Upstox daily order token 2FA authorization flow
+      operationId: requestDailyToken
+      responses:
+        '200':
+          description: Token request initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyTokenStatus'
+
+  /live/token/verify:
+    post:
+      summary: Submit OTP approval code to activate daily order token until 15:30 IST session close
+      operationId: verifyDailyToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - otp
+              properties:
+                otp:
+                  type: string
+                  example: "482910"
+      responses:
+        '200':
+          description: Daily token verified and active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyTokenStatus'
+        '400':
+          description: Invalid OTP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /live/arm:
+    post:
+      summary: Arm Stage 1 live execution pilot guarded by Telegram 2FA confirmation
+      operationId: armLiveGateway
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LiveArmRequest'
+      responses:
+        '200':
+          description: Live execution successfully armed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveArmResponse'
+        '403':
+          description: Arming rejected due to unmet gates or invalid confirmation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /live/disarm:
+    post:
+      summary: Immediately disarm live mode back to paper execution and purge live pending orders
+      operationId: disarmLiveGateway
+      responses:
+        '200':
+          description: Live execution disarmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveArmResponse'
+
+  /live/reconciliation:
+    get:
+      summary: Retrieve 3-way reconciliation matrix between Bot state, Database ledger, and Upstox OMS
+      operationId: getLiveReconciliation
+      responses:
+        '200':
+          description: 3-way reconciliation audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationSummary'
+
+  /live/reconcile:
+    post:
+      summary: Trigger immediate on-demand broker reconciliation audit
+      operationId: triggerReconcile
+      responses:
+        '200':
+          description: Reconciliation audit refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationSummary'
 
 components:
   schemas:
@@ -1290,4 +1418,313 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/ParameterSensitivity'
+
+    DailyTokenState:
+      type: string
+      enum:
+        - NOT_REQUESTED
+        - PENDING_APPROVAL
+        - ACTIVE
+        - EXPIRED
+        - REVOKED
+
+    DailyTokenStatus:
+      type: object
+      required:
+        - state
+        - expires_at
+        - last_requested_at
+        - request_channel
+      properties:
+        state:
+          $ref: '#/components/schemas/DailyTokenState'
+        expires_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T15:30:00+05:30"
+        last_requested_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T08:32:15+05:30"
+        request_channel:
+          type: string
+          example: "UPSTOX_PHONE_2FA"
+        app_name:
+          type: string
+          example: "Project Vantage Personal API"
+        token_fingerprint:
+          type: string
+          example: "uptx_live_948f****d2a1"
+        message:
+          type: string
+          example: "Daily token active. Valid until 15:30 IST session close."
+
+    LiveGatewayMode:
+      type: string
+      enum:
+        - PAPER
+        - LIVE_ARMED
+        - LIVE_HALTED
+
+    LiveGatewayStatus:
+      type: object
+      required:
+        - mode
+        - static_ip
+        - static_ip_status
+        - static_ip_latency_ms
+        - upstox_allowlist_registered
+        - daily_token
+        - live_capital_paise
+        - max_capital_cap_paise
+        - max_order_value_paise
+        - max_orders_per_day
+        - orders_placed_today
+        - live_orders_count
+        - unfulfilled_orders_count
+        - live_reconciliation_status
+        - last_reconciled_at
+        - kill_switch_tested_at
+        - hmac_verification_active
+      properties:
+        mode:
+          $ref: '#/components/schemas/LiveGatewayMode'
+        static_ip:
+          type: string
+          example: "203.0.113.42"
+        backup_static_ip:
+          type: string
+          example: "203.0.113.43"
+        static_ip_status:
+          type: string
+          enum: [ACTIVE, DEGRADED, OFFLINE]
+          example: "ACTIVE"
+        static_ip_latency_ms:
+          type: number
+          example: 14.2
+        upstox_allowlist_registered:
+          type: boolean
+          example: true
+        daily_token:
+          $ref: '#/components/schemas/DailyTokenStatus'
+        live_capital_paise:
+          type: integer
+          example: 10000000
+        max_capital_cap_paise:
+          type: integer
+          example: 10000000
+        max_order_value_paise:
+          type: integer
+          example: 2500000
+        max_orders_per_day:
+          type: integer
+          example: 20
+        orders_placed_today:
+          type: integer
+          example: 0
+        live_orders_count:
+          type: integer
+          example: 0
+        unfulfilled_orders_count:
+          type: integer
+          example: 0
+        live_reconciliation_status:
+          type: string
+          enum: [IN_SYNC, DISCREPANCY, AUDITING]
+          example: "IN_SYNC"
+        last_reconciled_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T15:30:12+05:30"
+        kill_switch_tested_at:
+          type: string
+          format: date-time
+          example: "2026-11-06T18:45:00+05:30"
+        hmac_verification_active:
+          type: boolean
+          example: true
+        stage_name:
+          type: string
+          example: "Stage 1: Minimum Size Pilot (1 micro-lot)"
+
+    Phase9GateCategory:
+      type: string
+      enum:
+        - RESEARCH
+        - PAPER_BURN_IN
+        - SAFETY_DRILLS
+        - INFRASTRUCTURE
+        - CAPITAL
+
+    Phase9GateStatus:
+      type: string
+      enum:
+        - PASSED
+        - IN_PROGRESS
+        - FAILED
+        - LOCKED
+
+    Phase9Gate:
+      type: object
+      required:
+        - gate_number
+        - title
+        - category
+        - status
+        - criteria
+        - actual_value
+        - evidence_ref
+        - last_verified_at
+      properties:
+        gate_number:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: "2-Year Backtest Sharpe Ratio > 1.50"
+        category:
+          $ref: '#/components/schemas/Phase9GateCategory'
+        status:
+          $ref: '#/components/schemas/Phase9GateStatus'
+        criteria:
+          type: string
+          example: "Sharpe ratio >= 1.50 after 2x transaction costs and 5 bps slippage"
+        actual_value:
+          type: string
+          example: "1.76 (Donchian 25-bar Walk-Forward)"
+        evidence_ref:
+          type: string
+          example: "Backtest Run #bt_2y_production_v1"
+        last_verified_at:
+          type: string
+          format: date-time
+          example: "2026-11-07T14:30:00+05:30"
+        description:
+          type: string
+          example: "Out-of-sample walk forward replay across 24 months of NIFTY 50 tick history."
+
+    BrokerReconciliationStatus:
+      type: string
+      enum:
+        - MATCHED
+        - DISCREPANCY
+        - PENDING_FILL
+
+    BrokerReconciliationRecord:
+      type: object
+      required:
+        - symbol
+        - side
+        - bot_qty
+        - db_ledger_qty
+        - broker_oms_qty
+        - discrepancy_qty
+        - status
+        - bot_avg_price
+        - broker_avg_price
+        - last_synced_at
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        side:
+          type: string
+          enum: [BUY, SELL]
+          example: "BUY"
+        bot_qty:
+          type: integer
+          example: 25
+        db_ledger_qty:
+          type: integer
+          example: 25
+        broker_oms_qty:
+          type: integer
+          example: 25
+        discrepancy_qty:
+          type: integer
+          example: 0
+        status:
+          $ref: '#/components/schemas/BrokerReconciliationStatus'
+        bot_avg_price:
+          type: string
+          example: "2480.50"
+        broker_avg_price:
+          type: string
+          example: "2480.50"
+        last_synced_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T15:30:12+05:30"
+        notes:
+          type: string
+          example: "Exact match across memory, database, and Upstox order book."
+
+    ReconciliationSummary:
+      type: object
+      required:
+        - status
+        - last_reconciled_at
+        - total_symbols
+        - matched_count
+        - mismatch_count
+        - records
+      properties:
+        status:
+          type: string
+          enum: [IN_SYNC, MISMATCH, AUDITING]
+          example: "IN_SYNC"
+        last_reconciled_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T15:30:12+05:30"
+        total_symbols:
+          type: integer
+          example: 4
+        matched_count:
+          type: integer
+          example: 4
+        mismatch_count:
+          type: integer
+          example: 0
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerReconciliationRecord'
+
+    LiveArmRequest:
+      type: object
+      required:
+        - confirmation_code
+        - acknowledge_capital_risk
+      properties:
+        confirmation_code:
+          type: string
+          example: "ARM-VTG-9502"
+        acknowledge_capital_risk:
+          type: boolean
+          example: true
+        notes:
+          type: string
+          example: "Authorized by operator via Telegram drill"
+
+    LiveArmResponse:
+      type: object
+      required:
+        - success
+        - mode
+        - message
+        - armed_at
+      properties:
+        success:
+          type: boolean
+          example: true
+        mode:
+          $ref: '#/components/schemas/LiveGatewayMode'
+        message:
+          type: string
+          example: "Live execution mode armed. Stage 1 capital caps enforced."
+        armed_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T15:35:00+05:30"
 

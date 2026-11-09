@@ -17,6 +17,8 @@ const TAB_SHORTCUT_MAP: Record<string, TabId> = {
   '7': 'news',
   '8': 'earnings',
   '9': 'backtest',
+  '0': 'gateway',
+  'g': 'gateway',
 };
 
 export function useTerminalShortcuts({

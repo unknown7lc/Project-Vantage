@@ -15,6 +15,7 @@ const TAB_SHORTCUTS = [
   { key: '7', label: 'AI News Feed' },
   { key: '8', label: 'Earnings & Blackouts' },
   { key: '9', label: 'Backtest Lab' },
+  { key: '0 / g', label: 'Live Gateway & Phase 9 Gates' },
 ];
 
 const GLOBAL_SHORTCUTS = [

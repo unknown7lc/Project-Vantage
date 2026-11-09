@@ -9,7 +9,8 @@ export type TabId =
   | 'journal'
   | 'news'
   | 'earnings'
-  | 'backtest';
+  | 'backtest'
+  | 'gateway';
 
 interface TabItem {
   id: TabId;
@@ -27,6 +28,7 @@ const TABS: TabItem[] = [
   { id: 'news', label: 'News Feed' },
   { id: 'earnings', label: 'Earnings' },
   { id: 'backtest', label: 'Backtest Lab' },
+  { id: 'gateway', label: 'Live Gateway' },
 ];
 
 interface NavigationBarProps {
@@ -34,6 +36,7 @@ interface NavigationBarProps {
   onTabChange: (tab: TabId) => void;
   openPositionsCount?: number;
   activeBlackoutsCount?: number;
+  isLiveArmed?: boolean;
 }
 
 export function NavigationBar({
@@ -41,6 +44,7 @@ export function NavigationBar({
   onTabChange,
   openPositionsCount = 0,
   activeBlackoutsCount = 0,
+  isLiveArmed = false,
 }: NavigationBarProps) {
   return (
     <nav className="v-nav" aria-label="Main Navigation">
@@ -52,8 +56,10 @@ export function NavigationBar({
               ? openPositionsCount
               : tab.id === 'earnings' && activeBlackoutsCount > 0
               ? activeBlackoutsCount
+              : tab.id === 'gateway' && isLiveArmed
+              ? 'LIVE'
               : tab.badge;
-          const hotkeyNum = idx + 1;
+          const hotkeyNum = idx === 9 ? '0' : String(idx + 1);
 
           return (
             <button
@@ -69,7 +75,7 @@ export function NavigationBar({
               </span>
               <span>{tab.label}</span>
               {badgeCount !== undefined && (
-                <span className="v-nav__badge tnum">{badgeCount}</span>
+                <span className={`v-nav__badge tnum ${tab.id === 'gateway' && isLiveArmed ? 'v-nav__badge--live' : ''}`}>{badgeCount}</span>
               )}
             </button>
           );
