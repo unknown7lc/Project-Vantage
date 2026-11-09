@@ -38,8 +38,9 @@
   },
   "typography": {
     "fontFamily": {
-      "ui": { "value": "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", "type": "fontFamilies" },
-      "mono": { "value": "'JetBrains Mono', 'SF Mono', monospace", "type": "fontFamilies" }
+      "heading": { "value": "'Trajan Pro 3', 'Trajan Pro', 'Cinzel', serif", "type": "fontFamilies", "description": "Display headings and section titles" },
+      "ui": { "value": "'Roboto Slab', serif", "type": "fontFamilies", "description": "Normal body and UI label text" },
+      "mono": { "value": "'JetBrains Mono', 'SF Mono', monospace", "type": "fontFamilies", "description": "Tabular numerals and technical metrics" }
     },
     "fontSize": {
       "2xs": { "value": "10px", "type": "fontSizes" },
