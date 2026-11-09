@@ -1,0 +1,39 @@
+"""Runtime settings, read from environment variables (names listed in docs/STATUS.md section 8)."""
+
+from functools import lru_cache
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "sqlite:///./vantage-dev.db"
+    allowed_origins: str = "http://localhost:5173"
+    admin_password_hash: str | None = None
+    bot_env: str = "dev"
+
+    # Free-tier limits reported by /system/status (usage metering arrives with WP-61).
+    render_hours_limit: float = 750
+    neon_cu_hours_limit: float = 100
+    llm_calls_limit: int = 60
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg3(cls, v: str) -> str:
+        # Neon hands out postgres:// or postgresql:// URLs; SQLAlchemy needs the psycopg 3 driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
+
+    @property
+    def origins(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+

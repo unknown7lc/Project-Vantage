@@ -43,6 +43,10 @@ export interface ConfigEntry {
   default: number | string | boolean;
   min: number | null;
   max: number | null;
+  /** Slider increment; a whole-number step marks an integer key (contract v0.9.0) */
+  step?: number | null;
+  /** Allowed values when type is 'select' (contract v0.9.0) */
+  options?: string[] | null;
   level: ConfigLevel;
   description: string;
   value: number | string | boolean;

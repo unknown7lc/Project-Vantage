@@ -1,0 +1,273 @@
+"""WP-10: database schema v1.
+
+Conventions (docs/STATUS.md section 11):
+- Money is integer paise (BigInteger); prices are Numeric(12, 2) - never floats.
+- Every timestamp is timezone-aware and stored in UTC.
+- Every tunable value lives in config_registry; every change is written to audit_log.
+"""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# Stable constraint names so Alembic autogenerate diffs stay clean on Postgres.
+NAMING = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+# JSONB on Postgres, plain JSON elsewhere (SQLite in tests).
+JsonType = JSON().with_variant(JSONB(), "postgresql")
+# BIGSERIAL on Postgres; SQLite only autoincrements INTEGER PRIMARY KEY.
+BigId = BigInteger().with_variant(Integer(), "sqlite")
+Price = Numeric(12, 2)
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def TsCol(**kw: Any) -> Any:  # noqa: N802 - reads like a type in model definitions
+    return mapped_column(DateTime(timezone=True), **kw)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING)
+
+
+# --------------------------------------------------------------------------- market data
+
+
+class Tick(Base):
+    """One quote snapshot per symbol per tick run (about 50 x 375 rows per trading day)."""
+
+    __tablename__ = "ticks"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    ts: Mapped[datetime] = TsCol(primary_key=True)
+    ltp: Mapped[Decimal] = mapped_column(Price)
+    volume: Mapped[int] = mapped_column(BigInteger, default=0)
+    source: Mapped[str] = mapped_column(String(16), default="upstox")
+
+
+class _CandleMixin:
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    ts: Mapped[datetime] = TsCol(primary_key=True)  # bar open time
+    open: Mapped[Decimal] = mapped_column(Price)
+    high: Mapped[Decimal] = mapped_column(Price)
+    low: Mapped[Decimal] = mapped_column(Price)
+    close: Mapped[Decimal] = mapped_column(Price)
+    volume: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class Candle1m(_CandleMixin, Base):
+    __tablename__ = "candles_1m"
+
+
+class Candle5m(_CandleMixin, Base):
+    __tablename__ = "candles_5m"
+
+
+# --------------------------------------------------------------------------- trading ledger
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint("side IN ('BUY', 'SELL')", name="side"),
+        CheckConstraint("order_type IN ('LIMIT', 'MARKET', 'STOP_LOSS')", name="order_type"),
+        CheckConstraint(
+            "status IN ('PENDING', 'FILLED', 'CANCELLED', 'REJECTED')", name="status"
+        ),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        Index("ix_orders_status_placed_at", "status", "placed_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    side: Mapped[str] = mapped_column(String(4))
+    order_type: Mapped[str] = mapped_column(String(12))
+    quantity: Mapped[int] = mapped_column(Integer)
+    price: Mapped[Decimal] = mapped_column(Price)
+    trigger_price: Mapped[Decimal | None] = mapped_column(Price)
+    status: Mapped[str] = mapped_column(String(12), default="PENDING")
+    strategy: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(8), default="PAPER")
+    placed_at: Mapped[datetime] = TsCol(default=utcnow)
+    filled_at: Mapped[datetime | None] = TsCol()
+    filled_price: Mapped[Decimal | None] = mapped_column(Price)
+    slippage_bps: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    fees_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    position_id: Mapped[str | None] = mapped_column(ForeignKey("positions.id"))
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class Position(Base):
+    """Open positions. A position row is deleted-by-close: closing moves it to trades."""
+
+    __tablename__ = "positions"
+    __table_args__ = (
+        CheckConstraint("side IN ('BUY', 'SELL')", name="side"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    side: Mapped[str] = mapped_column(String(4))
+    quantity: Mapped[int] = mapped_column(Integer)
+    entry_price: Mapped[Decimal] = mapped_column(Price)
+    stop_loss: Mapped[Decimal] = mapped_column(Price)
+    target: Mapped[Decimal] = mapped_column(Price)
+    strategy: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(8), default="PAPER")
+    opened_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
+class Trade(Base):
+    """Closed round trips (contract model: ClosedPosition)."""
+
+    __tablename__ = "trades"
+    __table_args__ = (
+        CheckConstraint("side IN ('BUY', 'SELL')", name="side"),
+        CheckConstraint(
+            "exit_reason IN ('TARGET_HIT', 'STOP_LOSS', 'MANUAL_SQUAREOFF', 'EOD_SQUAREOFF')",
+            name="exit_reason",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    position_id: Mapped[str] = mapped_column(String(40), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    side: Mapped[str] = mapped_column(String(4))
+    quantity: Mapped[int] = mapped_column(Integer)
+    entry_price: Mapped[Decimal] = mapped_column(Price)
+    exit_price: Mapped[Decimal] = mapped_column(Price)
+    realized_pnl_paise: Mapped[int] = mapped_column(BigInteger)
+    fees_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    r_multiple: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    strategy: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(8), default="PAPER")
+    exit_reason: Mapped[str] = mapped_column(String(20))
+    opened_at: Mapped[datetime] = TsCol()
+    closed_at: Mapped[datetime] = TsCol(default=utcnow, index=True)
+
+
+# --------------------------------------------------------------------------- control plane
+
+
+class ConfigRegistry(Base):
+    """Every tunable value: schema (type/min/max/unit), default, current value and version."""
+
+    __tablename__ = "config_registry"
+    __table_args__ = (
+        CheckConstraint("type IN ('number', 'string', 'boolean', 'select')", name="type"),
+        CheckConstraint("level IN ('normal', 'sensitive')", name="level"),
+    )
+
+    key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    label: Mapped[str] = mapped_column(String(128))
+    group: Mapped[str] = mapped_column("group_name", String(32), index=True)
+    type: Mapped[str] = mapped_column(String(8))
+    unit: Mapped[str | None] = mapped_column(String(32))
+    default: Mapped[Any] = mapped_column("default_value", JsonType)
+    value: Mapped[Any] = mapped_column(JsonType)
+    min: Mapped[float | None] = mapped_column("min_value", Numeric(18, 6, asdecimal=False))
+    max: Mapped[float | None] = mapped_column("max_value", Numeric(18, 6, asdecimal=False))
+    # Slider increment for number keys; a whole-number step (1) marks an integer key.
+    step: Mapped[float | None] = mapped_column("step_value", Numeric(18, 6, asdecimal=False))
+    options: Mapped[list | None] = mapped_column(JsonType)  # allowed values for type=select
+    level: Mapped[str] = mapped_column(String(10), default="normal")
+    description: Mapped[str] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = TsCol(default=utcnow)
+    updated_by: Mapped[str] = mapped_column(String(64), default="seed")
+
+
+class ConfigChangeRequest(Base):
+    """Pending change to a sensitive key; applied only after Telegram confirmation (WP-13)."""
+
+    __tablename__ = "config_change_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING', 'APPLIED', 'REJECTED', 'EXPIRED', 'SUPERSEDED')", name="status"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    key: Mapped[str] = mapped_column(ForeignKey("config_registry.key"), index=True)
+    new_value: Mapped[Any] = mapped_column(JsonType)
+    base_version: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text)
+    requested_by: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(12), default="PENDING")
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+    expires_at: Mapped[datetime] = TsCol()
+    resolved_at: Mapped[datetime | None] = TsCol()
+    resolved_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class AuditLog(Base):
+    """Append-only record of every control action (config edits, kill/resume, arm/disarm)."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    ts: Mapped[datetime] = TsCol(default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(64))  # web:admin, telegram:<user_id>, system
+    action: Mapped[str] = mapped_column(String(64), index=True)  # e.g. config.update
+    target: Mapped[str | None] = mapped_column(String(128))
+    before: Mapped[Any | None] = mapped_column(JsonType)
+    after: Mapped[Any | None] = mapped_column(JsonType)
+    detail: Mapped[str | None] = mapped_column(Text)
+
+
+class SystemState(Base):
+    """Single-row table (id=1) holding bot mode and the kill-switch state."""
+
+    __tablename__ = "system_state"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="singleton"),
+        CheckConstraint("mode IN ('PAPER', 'LIVE')", name="mode"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    mode: Mapped[str] = mapped_column(String(8), default="PAPER")
+    halted: Mapped[bool] = mapped_column(Boolean, default=False)
+    halted_reason: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
+class TickRun(Base):
+    """One row per cron-triggered tick; feeds /system/status (owner of the loop: WP-12)."""
+
+    __tablename__ = "tick_runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('RUNNING', 'OK', 'SKIPPED', 'FAILED')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    started_at: Mapped[datetime] = TsCol(default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = TsCol()
+    status: Mapped[str] = mapped_column(String(8), default="RUNNING")
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)

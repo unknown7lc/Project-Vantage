@@ -29,8 +29,8 @@ State: todo | doing | review | done | blocked
 | WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | doing | branch wp-01-spike; checks 1 and 2 running, see docs/spike-report.md; checks 3-19 remain |
 | WP-02 | Repo skeleton, CI, hello-world deploys | both | done | web live on Cloudflare Pages: https://project-vantage.pages.dev; bot deploy pending (O-9) |
 | WP-03 | Contract v0 (OpenAPI) + mock server | both | done | /contract/openapi.yaml v0.8.0, typed mock fixtures and UI client fully integrated |
-| WP-10 | DB schema v1 + migrations | utkrist | todo | Neon PostgreSQL tables (ticks, candles_1m, orders, positions, trades, config_registry, audit_log) + Alembic |
-| WP-11 | Control plane, config registry, audit, auth | utkrist | todo | FastAPI endpoints (/api/v1/health, /config, /status), Pydantic schemas from openapi.yaml, admin key auth |
+| WP-10 | DB schema v1 + migrations | utkrist | review | Neon PostgreSQL tables (ticks, candles_1m, orders, positions, trades, config_registry, audit_log) + Alembic 0001 migration (branch wp-10-11-bot-scaffold) |
+| WP-11 | Control plane, config registry, audit, auth | utkrist | review | FastAPI endpoints (/api/v1/health, /config, /status, /audit), Pydantic schemas from openapi.yaml v0.9.0, admin key auth, 25 tests passing |
 | WP-12 | Tick framework, locks, calendar | shaan | todo | |
 | WP-13 | Telegram skeleton (send, webhook, allowlist) | utkrist | todo | Telegram dispatcher, webhook receiver, operator allowlist, /status, /kill, /resume, 2FA drills |
 | WP-14 | Design system + app shell | utkrist | done | Direction A tokens, AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, Views merged |
@@ -98,26 +98,29 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB & BOT API - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Web frontend 100% complete (WP-02 through WP-95 merged via PR #18). Actively building backend `/bot` core: WP-10 (PostgreSQL Schema & Alembic), WP-11 (FastAPI Control Plane API & Config Registry), and WP-13 (Telegram Bot Skeleton & Webhook Dispatcher).
+- Built WP-10 (PostgreSQL Schema & Alembic) and WP-11 (FastAPI Control Plane API, Config Registry, & Audit Log) on branch `wp-10-11-bot-scaffold`. All 25 tests passing, ruff clean, and OpenAPI updated to v0.9.0.
 ### Done recently (last 5)
+- 2026-11-09 Completed WP-10 & WP-11: SQLAlchemy 2.0 models, Alembic migration 0001, seed runner, security module with scrypt password hashing, FastAPI control plane endpoints (/health, /system/status, /config, /config/schema, /config/{key}, /audit), 25 unit tests, and GitHub Actions bot-ci workflow
 - 2026-11-09 Backend work redistribution agreed with Shaan: Utkrist takes WP-10, WP-11, WP-13; Shaan focuses on WP-01 (spike/host), WP-12 (tick loop), and WP-20 (Upstox feed)
 - 2026-11-09 Merged PR #18: Institutional Workstation Redesign & Typography Overhaul (Trajan Pro 3 / Cinzel headings, Roboto Slab body & tabular nums, 0 emojis, dockable OMS drawer, persistent watchlist, Figma tokens/SVG)
 - 2026-11-09 Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (v0.8.0)
 - 2026-11-09 Merged PR #16: WP-64 Mobile Phone Responsiveness, Touch Targets, Terminal Keyboard Shortcuts (1-9, Esc, ?/h Cheat Sheet Modal), Focus Rings & a11y Tuning
-- 2026-11-08 Completed WP-83: Backtest Lab & Equity Curves, Underwater Drawdown, Monthly Heatmap Matrix, Monte Carlo 1,000-Iteration Confidence Bands, and Parameter Sensitivity Matrix (v0.7.0)
 ### Next 3 actions
-1. Scaffold `/bot` directory with Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, and Pydantic schemas generated from `contract/openapi.yaml`.
-2. Implement WP-10 database models (`ticks`, `candles_1m`, `orders`, `positions`, `trades`, `config_registry`, `audit_log`) and initial migration against Neon.
-3. Implement WP-11 FastAPI endpoints (`/api/v1/health`, `/api/v1/config`, `/api/v1/system/status`) with admin auth and audit trail logging.
+1. Open PR for branch `wp-10-11-bot-scaffold` and review with Shaan.
+2. Implement WP-13 Telegram bot skeleton & webhook dispatcher (`/status`, `/kill`, `/resume`, and sensitive config change confirmation drill).
+3. Connect live Neon PostgreSQL connection string and verify Alembic upgrade in dev environment.
 ### Known issues / tech debt
-- (none - all screens typed, tested, zero warnings)
+- (none - all tests passing, lint clean)
 ### Key files to read first
+- bot/README.md
+- bot/app/models.py
+- bot/app/api.py
 - contract/openapi.yaml
-- web/src/types/api.ts
-- web/src/views/GatewayView.tsx
+- contract/CHANGELOG.md
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-09 - [contract v0.9.0] added PUT /config/{key}, GET /audit, ConfigUpdateRequest, ConfigUpdateResponse, AuditLogEntry, adminBearer security scheme, ConfigEntry.step/options - utkrist - implemented in /bot control plane on branch wp-10-11-bot-scaffold
 - 2026-11-09 - [backend reallocation] Shaan and Utkrist agreed to divide /bot work: Utkrist takes WP-10 (DB schema & Alembic), WP-11 (FastAPI control plane & config registry), and WP-13 (Telegram webhook dispatcher); Shaan takes WP-01 (hosting & spike), WP-12 (tick loop & distributed locks), and WP-20 (Upstox data adapter) - both - enables parallel development across API and broker pipelines
 - 2026-11-08 - [contract v0.8.0] added /live/status, /live/gates, /live/token/request, /live/token/verify, /live/arm, /live/disarm, /live/reconciliation, /live/reconcile endpoints, LiveGatewayStatus, Phase9Gate, DailyTokenStatus, BrokerReconciliationRecord, LiveArmRequest, LiveArmResponse models - utkrist - ready for Shaan backend live execution gateway implementation
 - 2026-11-08 - [contract none] frontend hosting is Cloudflare Pages (https://project-vantage.pages.dev); bot host under review (O-9) - shaan - web: ALLOWED_ORIGINS on the bot will be the pages.dev address; VITE_API_BASE lives in Pages settings
@@ -184,7 +187,7 @@ Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other si
 
 ## 9. REPO MAP (keep current)
 Repo: Project-Vantage (private).
-- /bot      Python 3.12 FastAPI service (Shaan; not started)
+- /bot      Python 3.12 FastAPI service (Utkrist & Shaan; control plane and schema scaffolded)
 - /web      React + TypeScript frontend (Utkrist; screens built on mocks)
 - /contract openapi.yaml, mock config (both; changes need both approvals)
 - /infra    render.yaml, Cloudflare Worker (wrangler.toml), CI helpers; spike code in /infra/spike (hello, worker)

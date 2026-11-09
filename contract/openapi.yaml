@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.8.0
+  version: 0.9.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -58,6 +58,78 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ConfigEntry'
+
+  /config/{key}:
+    put:
+      summary: Update one config registry value (normal keys apply; sensitive keys await Telegram confirmation)
+      operationId: updateConfig
+      security:
+        - adminBearer: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "risk.max_open_positions"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigUpdateRequest'
+      responses:
+        '200':
+          description: Normal key - change applied and audited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigUpdateResponse'
+        '202':
+          description: Sensitive key - change request opened, awaiting Telegram confirmation (10 min TTL)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigUpdateResponse'
+        '401':
+          description: Missing or invalid admin credentials
+        '404':
+          description: Unknown config key
+        '409':
+          description: expected_version is stale (someone else changed the key)
+        '422':
+          description: Value fails type, min/max, step or options validation
+
+  /audit:
+    get:
+      summary: Append-only audit trail of control actions (newest first)
+      operationId: getAuditLog
+      security:
+        - adminBearer: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: target
+          in: query
+          description: Filter by target, e.g. a config key
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLogEntry'
+        '401':
+          description: Missing or invalid admin credentials
 
   /portfolio/summary:
     get:
@@ -565,6 +637,18 @@ components:
           type: number
           nullable: true
           example: 1.0
+        step:
+          type: number
+          nullable: true
+          description: Slider increment for number keys; a whole-number step marks an integer key
+          example: 0.05
+        options:
+          type: array
+          nullable: true
+          description: Allowed values when type is select
+          items:
+            type: string
+          example: null
         level:
           type: string
           enum: [normal, sensitive]
@@ -1728,3 +1812,87 @@ components:
           format: date-time
           example: "2026-11-09T15:35:00+05:30"
 
+
+    ConfigUpdateRequest:
+      type: object
+      required:
+        - value
+        - expected_version
+      properties:
+        value:
+          type: [number, string, boolean]
+          example: 5
+        expected_version:
+          type: integer
+          description: Version the client edited; the server returns 409 if the key has moved on
+          example: 1
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+          example: "Tighter exposure during results week"
+
+    ConfigUpdateResponse:
+      type: object
+      required:
+        - status
+        - entry
+      properties:
+        status:
+          type: string
+          enum: [APPLIED, PENDING_CONFIRMATION]
+          example: "APPLIED"
+        entry:
+          $ref: '#/components/schemas/ConfigEntry'
+        change_request_id:
+          type: string
+          nullable: true
+          example: null
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+
+    AuditLogEntry:
+      type: object
+      required:
+        - id
+        - ts
+        - actor
+        - action
+      properties:
+        id:
+          type: integer
+          example: 42
+        ts:
+          type: string
+          format: date-time
+          example: "2026-11-09T16:05:00Z"
+        actor:
+          type: string
+          description: web:admin, telegram:<user_id>, or system
+          example: "web:admin"
+        action:
+          type: string
+          example: "config.update"
+        target:
+          type: string
+          nullable: true
+          example: "risk.max_open_positions"
+        before:
+          nullable: true
+          example: 8
+        after:
+          nullable: true
+          example: 5
+        detail:
+          type: string
+          nullable: true
+          example: "tighter"
+
+  securitySchemes:
+    adminBearer:
+      type: http
+      scheme: bearer
+      description: Operator password checked against ADMIN_PASSWORD_HASH (scrypt)
