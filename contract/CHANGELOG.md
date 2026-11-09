@@ -5,6 +5,9 @@ Contract changes follow semantic versioning and require approval from both Bot a
 
 ## [v0.9.0] - 2026-11-09 (proposed by Utkrist; needs Shaan's approval on the PR)
 ### Added
+- Telegram Bot Webhook & Alert endpoints (WP-13):
+  - `POST /api/v1/telegram/webhook` - incoming webhook dispatcher with `X-Telegram-Bot-Api-Secret-Token` validation and operator allowlist checks. Handlers for `/status`, `/kill`, `/resume`, `/pending`, `/confirm <id>`, and `/reject <id>`.
+  - `POST /api/v1/telegram/alert` - admin-protected broadcast endpoint to notify operator channels.
 - `PUT /api/v1/config/{key}` - versioned config update. Normal keys apply (200); sensitive keys open a change request that waits for Telegram confirmation (202, 10 min TTL). Returns 409 on a stale `expected_version`, 422 on validation failure.
 - `GET /api/v1/audit` - append-only audit trail, filterable by `target`.
 - `ConfigEntry.step` (slider increment; whole-number step = integer key) and `ConfigEntry.options` (allowed values for `select`). Both optional, so existing clients are unaffected.
