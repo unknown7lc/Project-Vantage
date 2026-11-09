@@ -87,3 +87,4 @@ def make_inline_approval_keyboard(request_id: str) -> dict[str, Any]:
             ]
         ]
     }
+
