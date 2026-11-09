@@ -194,3 +194,4 @@ export function Icon({ name, size = 14, className = '', style }: IconProps) {
       return null;
   }
 }
+
