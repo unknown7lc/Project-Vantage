@@ -66,3 +66,4 @@ export function useTerminalShortcuts({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onTabChange, onToggleHelp, onEscape]);
 }
+
