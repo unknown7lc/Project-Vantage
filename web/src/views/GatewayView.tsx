@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Badge } from '../components/common/Badge';
 import { DenseTable, type Column } from '../components/common/DenseTable';
+import { Icon } from '../components/common/Icon';
 import type {
   LiveGatewayStatus,
   Phase9Gate,
@@ -291,7 +292,7 @@ export function GatewayView({
       {/* Toast Notification */}
       {toastMessage && (
         <div className="gateway-toast" role="status">
-          <span className="gateway-toast__icon">⚡</span>
+          <Icon name="zap" size={13} className="gateway-toast__icon" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -573,7 +574,8 @@ export function GatewayView({
                       className="gateway-expand-toggle"
                       aria-label="Toggle details"
                     >
-                      {isExpanded ? '▲ Hide' : '▼ Details'}
+                      <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={11} style={{ marginRight: '4px' }} />
+                      {isExpanded ? 'Hide' : 'Details'}
                     </button>
                   </div>
 
@@ -618,7 +620,7 @@ export function GatewayView({
               {/* Stepper Pipeline */}
               <div className="gateway-stepper">
                 <div className="gateway-step is-complete">
-                  <div className="gateway-step__icon">✓</div>
+                  <div className="gateway-step__icon"><Icon name="check" size={12} /></div>
                   <div className="gateway-step__label">08:30 IST</div>
                   <div className="gateway-step__desc">Telegram Morning Reminder</div>
                 </div>
@@ -659,7 +661,7 @@ export function GatewayView({
                     gatewayStatus.daily_token.state === 'ACTIVE' ? 'is-complete' : ''
                   }`}
                 >
-                  <div className="gateway-step__icon">✓</div>
+                  <div className="gateway-step__icon"><Icon name="check" size={12} /></div>
                   <div className="gateway-step__label">Session Active</div>
                   <div className="gateway-step__desc">Valid until 15:30 IST close</div>
                 </div>
@@ -905,8 +907,9 @@ export function GatewayView({
         >
           <div className="gateway-modal" onClick={(e) => e.stopPropagation()}>
             <div className="gateway-modal__header">
-              <div className="gateway-modal__title">
-                <span>⚠️ Arm Stage 1 Live Pilot (3-Step Interlock)</span>
+              <div className="gateway-modal__title flex items-center gap-2">
+                <Icon name="alert" size={15} style={{ color: 'var(--loss)' }} />
+                <span>Arm Stage 1 Live Pilot (3-Step Interlock)</span>
               </div>
               <button
                 type="button"
@@ -1010,8 +1013,9 @@ export function GatewayView({
         >
           <div className="gateway-modal gateway-modal--sm" onClick={(e) => e.stopPropagation()}>
             <div className="gateway-modal__header">
-              <div className="gateway-modal__title">
-                <span>🔐 Upstox Daily 2FA OTP</span>
+              <div className="gateway-modal__title flex items-center gap-2">
+                <Icon name="lock" size={14} style={{ color: 'var(--accent)' }} />
+                <span>Upstox Daily 2FA OTP</span>
               </div>
               <button
                 type="button"

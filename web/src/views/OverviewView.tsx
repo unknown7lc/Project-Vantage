@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { PnlDisplay } from '../components/common/PnlDisplay';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
+import { Icon } from '../components/common/Icon';
 import { paiseToInr } from '../utils/format';
 import { getMarketSessionInfo, type MarketSessionInfo } from '../utils/session';
 import type {
@@ -461,11 +462,12 @@ export function OverviewView({
 
             <button
               type="button"
-              className="activity-stream__simulate-btn"
+              className="activity-stream__simulate-btn flex items-center gap-1.5"
               onClick={triggerManualTick}
               title="Simulate a live 60-second bot tick pulse"
             >
-              ⚡ SIMULATE MINUTE TICK
+              <Icon name="zap" size={12} />
+              <span>SIMULATE MINUTE TICK</span>
             </button>
           </div>
         </div>

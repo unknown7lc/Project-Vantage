@@ -1,0 +1,311 @@
+/* ==========================================================================
+   WatchlistPane.css - Direction A Institutional NIFTY 50 Watchlist
+   ========================================================================== */
+
+.v-watchlist {
+  width: 280px;
+  min-width: 280px;
+  background-color: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.watchlist-toggle-docked {
+  width: 32px;
+  background-color: var(--bg-surface-elevated);
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 12px 0;
+  transition: all 0.12s ease;
+}
+
+.watchlist-toggle-docked:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.watchlist-toggle-docked__text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Header */
+.v-watchlist__header {
+  height: 38px;
+  padding: 0 12px;
+  background-color: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v-watchlist__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: var(--text-primary);
+}
+
+.v-watchlist__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v-watchlist__count {
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.v-watchlist__close-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-watchlist__close-btn:hover {
+  color: var(--text-primary);
+}
+
+/* Search */
+.v-watchlist__search {
+  position: relative;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  display: flex;
+  align-items: center;
+}
+
+.v-watchlist__search-icon {
+  position: absolute;
+  left: 18px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.v-watchlist__search-input {
+  width: 100%;
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 11px;
+  padding: 4px 8px 4px 26px;
+  border-radius: var(--radius-xs);
+  outline: none;
+  transition: border-color 0.12s ease;
+}
+
+.v-watchlist__search-input:focus {
+  border-color: var(--accent-border);
+}
+
+.v-watchlist__search-input::placeholder {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.v-watchlist__clear-btn {
+  position: absolute;
+  right: 18px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+/* Filter Chips */
+.v-watchlist__filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.v-watchlist__filters::-webkit-scrollbar {
+  display: none;
+}
+
+.v-watchlist__filter-chip {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.v-watchlist__filter-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.v-watchlist__filter-chip.is-active {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* List Table */
+.v-watchlist__list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  divide-y: 1px solid var(--border-subtle);
+}
+
+.v-watchlist__row {
+  padding: 7px 12px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: all 0.1s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v-watchlist__row:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.v-watchlist__row.is-selected {
+  background-color: rgba(210, 153, 34, 0.06);
+  border-left-color: var(--accent);
+}
+
+.v-watchlist__row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v-watchlist__sym-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v-watchlist__sym {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.v-watchlist__tag {
+  font-size: 8px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  line-height: 1.3;
+}
+
+.v-watchlist__tag--breakout {
+  background: rgba(210, 153, 34, 0.18);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+}
+
+.v-watchlist__tag--blackout {
+  background: rgba(248, 81, 73, 0.18);
+  color: var(--loss);
+  border: 1px solid rgba(248, 81, 73, 0.3);
+}
+
+.v-watchlist__price-box {
+  text-align: right;
+}
+
+.v-watchlist__ltp {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.v-watchlist__row-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+}
+
+.v-watchlist__name-box {
+  color: var(--text-muted);
+}
+
+.v-watchlist__sector {
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.v-watchlist__pos-pill {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--gain);
+}
+
+.v-watchlist__chg {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.text-gain {
+  color: var(--gain);
+}
+
+.text-loss {
+  color: var(--loss);
+}
+
+.v-watchlist__empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Mobile */
+@media (max-width: 900px) {
+  .v-watchlist {
+    position: fixed;
+    top: 44px;
+    bottom: 0;
+    left: 0;
+    z-index: 900;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
+  }
+}
+

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
+import { Icon } from '../components/common/Icon';
 import type { RiskMetricsResponse, RiskGateCheck } from '../types/api';
 import { mockRiskMetrics } from '../mocks/fixtures';
 import './RiskView.css';
@@ -330,10 +331,11 @@ export function RiskView({
             <div className="v-drill-actions">
               <button
                 type="button"
-                className="v-btn-drill-kill"
+                className="v-btn-drill-kill flex items-center gap-2"
                 onClick={() => setShowKillModal(true)}
               >
-                <span>⚡ DISPATCH TELEGRAM /kill HALT</span>
+                <Icon name="shield" size={13} />
+                <span>DISPATCH TELEGRAM /kill HALT</span>
                 <span className="tnum">[EMERGENCY]</span>
               </button>
 

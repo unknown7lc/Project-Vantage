@@ -3,6 +3,7 @@ import type { DecisionJournalEntry, DecisionAction, RiskGateResult } from '../ty
 import { mockDecisionJournal } from '../mocks/fixtures';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
+import { Icon } from '../components/common/Icon';
 import './JournalView.css';
 
 interface JournalViewProps {
@@ -322,10 +323,17 @@ export function JournalView({ decisions = mockDecisionJournal }: JournalViewProp
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                   type="button"
-                  className="v-btn-inspect-rationale"
+                  className="v-btn-inspect-rationale flex items-center gap-1.5"
                   onClick={handleCopyRationale}
                 >
-                  {copied ? '✓ COPIED TO CLIPBOARD' : 'COPY RATIONALE'}
+                  {copied ? (
+                    <>
+                      <Icon name="check" size={12} />
+                      <span>COPIED TO CLIPBOARD</span>
+                    </>
+                  ) : (
+                    <span>COPY RATIONALE</span>
+                  )}
                 </button>
                 <button
                   type="button"

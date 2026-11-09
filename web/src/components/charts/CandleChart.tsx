@@ -42,7 +42,7 @@ export function CandleChart({
       layout: {
         background: { type: ColorType.Solid, color: '#0c0e12' },
         textColor: '#8b949e',
-        fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
+        fontFamily: "'Roboto Slab', serif",
         fontSize: 11,
       },
       grid: {

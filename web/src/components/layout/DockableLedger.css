@@ -1,0 +1,228 @@
+/* ==========================================================================
+   DockableLedger.css - Direction A Institutional Bottom Ledger
+   ========================================================================== */
+
+.v-ledger {
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 100;
+  user-select: none;
+}
+
+.v-ledger.is-collapsed {
+  max-height: 38px;
+}
+
+.v-ledger.is-expanded {
+  max-height: 260px;
+}
+
+/* Header */
+.v-ledger__header {
+  height: 38px;
+  background-color: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v-ledger__tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v-ledger__tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 10px;
+  height: 38px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+
+.v-ledger__tab:hover {
+  color: var(--text-primary);
+}
+
+.v-ledger__tab.is-active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+}
+
+.v-ledger__tab-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.v-ledger__tab-badge.is-green {
+  color: var(--gain);
+  border-color: rgba(63, 185, 80, 0.3);
+}
+
+.v-ledger__tab-badge.is-red {
+  color: var(--loss);
+  border-color: rgba(248, 81, 73, 0.3);
+}
+
+.v-ledger__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.v-ledger__dot.is-green {
+  background-color: var(--gain);
+  box-shadow: 0 0 6px var(--gain);
+}
+
+.v-ledger__dot.is-red {
+  background-color: var(--loss);
+  box-shadow: 0 0 6px var(--loss);
+}
+
+/* Actions */
+.v-ledger__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v-ledger__flatten-btn {
+  background-color: rgba(248, 81, 73, 0.15);
+  border: 1px solid rgba(248, 81, 73, 0.35);
+  color: var(--loss);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+
+.v-ledger__flatten-btn:hover {
+  background-color: var(--loss);
+  color: #fff;
+}
+
+.v-ledger__toggle-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-ledger__toggle-btn:hover {
+  color: var(--text-primary);
+}
+
+/* Body & Table */
+.v-ledger__body {
+  height: 220px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.v-ledger__table-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.v-ledger__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.v-ledger__table thead {
+  position: sticky;
+  top: 0;
+  background-color: var(--bg-surface);
+  z-index: 10;
+}
+
+.v-ledger__table th {
+  padding: 6px 12px;
+  text-align: left;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.v-ledger__table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.v-ledger__table tr:hover td {
+  background-color: var(--bg-surface-hover);
+}
+
+.v-ledger__btn-square {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+
+.v-ledger__btn-square:hover {
+  border-color: var(--loss);
+  color: var(--loss);
+}
+
+.v-ledger__tag {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.v-ledger__tag--green {
+  background-color: rgba(63, 185, 80, 0.12);
+  border-color: rgba(63, 185, 80, 0.3);
+  color: var(--gain);
+}
+
+.v-ledger__empty {
+  text-align: center;
+  padding: 30px !important;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+

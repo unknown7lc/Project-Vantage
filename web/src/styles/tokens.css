@@ -2,31 +2,33 @@
   /* Direction A: Warm Amber Terminal Tokens */
 
   /* Surface & Background */
-  --bg-app: #0c0e12;
-  --bg-surface: #13171f;
-  --bg-surface-elevated: #1a202c;
-  --bg-surface-subtle: #171b24;
+  --bg-app: #090b0e;
+  --bg-surface: #11141a;
+  --bg-surface-elevated: #181d26;
+  --bg-surface-subtle: #141820;
   --bg-surface-active: #202736;
+  --bg-surface-hover: #1e2532;
 
   /* Borders - Hairline */
-  --border-subtle: #232936;
-  --border-strong: #323b4e;
+  --border-hairline: #1e2430;
+  --border-subtle: #1e2430;
+  --border-strong: #2c3545;
   --border-focus: #d29922;
 
   /* Typography Colors */
   --text-primary: #e6edf3;
   --text-secondary: #8b949e;
-  --text-muted: #57606a;
-  --text-inverse: #0c0e12;
+  --text-muted: #545d68;
+  --text-inverse: #090b0e;
 
   /* Trading Semantics (Accessible with sign & arrow support) */
-  --gain: #2da44e;
-  --gain-subtle: rgba(45, 164, 78, 0.12);
-  --gain-border: rgba(45, 164, 78, 0.35);
+  --gain: #3fb950;
+  --gain-subtle: rgba(63, 185, 80, 0.12);
+  --gain-border: rgba(63, 185, 80, 0.35);
 
-  --loss: #cf222e;
-  --loss-subtle: rgba(207, 34, 46, 0.12);
-  --loss-border: rgba(207, 34, 46, 0.35);
+  --loss: #f85149;
+  --loss-subtle: rgba(248, 81, 73, 0.12);
+  --loss-border: rgba(248, 81, 73, 0.35);
 
   --neutral: #8b949e;
   --warning: #d29922;
@@ -34,9 +36,10 @@
 
   /* Brand / Primary Accent - Warm Amber / Brass */
   --accent: #d29922;
-  --accent-hover: #e3a830;
+  --accent-hover: #dfa82c;
   --accent-subtle: rgba(210, 153, 34, 0.12);
   --accent-border: rgba(210, 153, 34, 0.35);
+  --accent-glow: rgba(210, 153, 34, 0.18);
 
   /* Mode Indicators */
   --mode-paper-bg: rgba(56, 189, 248, 0.12);
@@ -47,9 +50,10 @@
   --mode-live-text: #f87171;
   --mode-live-border: rgba(248, 113, 113, 0.3);
 
-  /* Font Families */
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "IBM Plex Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Font Families - Classical Institutional Pairing */
+  --font-heading: "Trajan Pro 3", "Trajan Pro", "Cinzel", "Times New Roman", serif;
+  --font-ui: "Roboto Slab", serif;
+  --font-mono: "Roboto Slab", serif;
 
   /* Type Scale */
   --font-size-xs: 10px;
@@ -90,6 +94,21 @@ body {
   font-size: var(--font-size-md);
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Headings use Trajan Pro 3 / Roman Serif */
+h1, h2, h3, h4, h5, h6,
+.heading-display,
+.v-header__brand,
+.brand-title,
+.gateway-section-title,
+.gateway-token-title,
+.backtest-title,
+.panel-title {
+  font-family: var(--font-heading);
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 /* Numerals must always use monospace with tabular figures */

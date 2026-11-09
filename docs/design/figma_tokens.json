@@ -1,0 +1,79 @@
+{
+  "project": "Project Vantage",
+  "version": "1.0.0",
+  "description": "Design tokens for Project Vantage Institutional Trading Terminal (Direction A - Warm Amber)",
+  "color": {
+    "bg": {
+      "void": { "value": "#090b0e", "type": "color", "description": "Deepest canvas background" },
+      "panel": { "value": "#11141a", "type": "color", "description": "Primary panel surface" },
+      "subtle": { "value": "#151a22", "type": "color", "description": "Subtle surface fill" },
+      "elevated": { "value": "#1b212c", "type": "color", "description": "Elevated cards and popovers" },
+      "hover": { "value": "#222936", "type": "color", "description": "Hover state fill" }
+    },
+    "border": {
+      "hairline": { "value": "#1e2430", "type": "color", "description": "Hairline 1px border" },
+      "subtle": { "value": "#293140", "type": "color", "description": "Medium contrast divider" },
+      "strong": { "value": "#3d485c", "type": "color", "description": "High contrast border" },
+      "accent": { "value": "rgba(210, 153, 34, 0.4)", "type": "color", "description": "Warm amber border" }
+    },
+    "accent": {
+      "brass": { "value": "#d29922", "type": "color", "description": "Single brand warm amber accent" },
+      "brassHover": { "value": "#dfa82c", "type": "color", "description": "Hover state for brass accent" },
+      "brassGlow": { "value": "rgba(210, 153, 34, 0.15)", "type": "color", "description": "Subtle glow for active states" }
+    },
+    "text": {
+      "primary": { "value": "#e6edf3", "type": "color", "description": "Primary legible text" },
+      "secondary": { "value": "#8b949e", "type": "color", "description": "Secondary labels and headers" },
+      "dim": { "value": "#545d68", "type": "color", "description": "Tertiary micro labels and metadata" },
+      "inverse": { "value": "#090b0e", "type": "color", "description": "Text on brass buttons" }
+    },
+    "state": {
+      "buy": { "value": "#3fb950", "type": "color", "description": "Directional long profit / buy" },
+      "buyBg": { "value": "rgba(63, 185, 80, 0.12)", "type": "color", "description": "Long badge background" },
+      "sell": { "value": "#f85149", "type": "color", "description": "Directional short loss / sell / halt" },
+      "sellBg": { "value": "rgba(248, 81, 73, 0.15)", "type": "color", "description": "Halt badge background" },
+      "info": { "value": "#58a6ff", "type": "color", "description": "Informational badges" },
+      "warning": { "value": "#d29922", "type": "color", "description": "Warning state" }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "heading": { "value": "'Trajan Pro 3', 'Trajan Pro', 'Cinzel', serif", "type": "fontFamilies", "description": "Display headings and section titles" },
+      "ui": { "value": "'Roboto Slab', serif", "type": "fontFamilies", "description": "Normal body and UI label text" },
+      "mono": { "value": "'Roboto Slab', serif", "type": "fontFamilies", "description": "Tabular figures and numbers" }
+    },
+    "fontSize": {
+      "2xs": { "value": "10px", "type": "fontSizes" },
+      "xs": { "value": "11px", "type": "fontSizes" },
+      "sm": { "value": "12px", "type": "fontSizes" },
+      "base": { "value": "13px", "type": "fontSizes" },
+      "md": { "value": "14px", "type": "fontSizes" },
+      "lg": { "value": "16px", "type": "fontSizes" },
+      "xl": { "value": "18px", "type": "fontSizes" },
+      "2xl": { "value": "22px", "type": "fontSizes" }
+    },
+    "lineHeight": {
+      "tight": { "value": "1.2", "type": "lineHeights" },
+      "normal": { "value": "1.4", "type": "lineHeights" },
+      "relaxed": { "value": "1.6", "type": "lineHeights" }
+    }
+  },
+  "borderRadius": {
+    "none": { "value": "0px", "type": "borderRadius" },
+    "xs": { "value": "2px", "type": "borderRadius" },
+    "sm": { "value": "3px", "type": "borderRadius" },
+    "md": { "value": "4px", "type": "borderRadius" },
+    "lg": { "value": "6px", "type": "borderRadius" }
+  },
+  "spacing": {
+    "0": { "value": "0px", "type": "spacing" },
+    "1": { "value": "4px", "type": "spacing" },
+    "2": { "value": "8px", "type": "spacing" },
+    "3": { "value": "12px", "type": "spacing" },
+    "4": { "value": "16px", "type": "spacing" },
+    "5": { "value": "20px", "type": "spacing" },
+    "6": { "value": "24px", "type": "spacing" },
+    "8": { "value": "32px", "type": "spacing" }
+  }
+}
+
