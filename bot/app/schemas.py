@@ -1,0 +1,78 @@
+"""Pydantic response/request models. Field names and enums match contract/openapi.yaml."""
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ConfigValue = float | int | str | bool
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok", "degraded", "halted"]
+    mode: Literal["PAPER", "LIVE"]
+    session: Literal["pre_open", "open", "closing", "closed"]
+    server_time: datetime
+    db_connected: bool
+    last_tick_time: datetime | None = None
+
+
+class FreeTierMeters(BaseModel):
+    render_hours_used: float
+    render_hours_limit: float
+    neon_cu_hours_used: float
+    neon_cu_hours_limit: float
+    llm_calls_today: int
+    llm_calls_limit: int
+
+
+class SystemStatusResponse(BaseModel):
+    tick_count_today: int
+    missed_ticks_today: int
+    last_tick_latency_ms: int
+    free_tier_meters: FreeTierMeters
+
+
+class ConfigEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    label: str
+    group: str
+    type: Literal["number", "string", "boolean", "select"]
+    unit: str | None = None
+    default: ConfigValue
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+    options: list[str] | None = None
+    level: Literal["normal", "sensitive"]
+    description: str
+    value: ConfigValue
+    version: int
+
+
+class ConfigUpdateRequest(BaseModel):
+    value: ConfigValue
+    expected_version: int = Field(description="Version the client edited; 409 if stale.")
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ConfigUpdateResponse(BaseModel):
+    status: Literal["APPLIED", "PENDING_CONFIRMATION"]
+    entry: ConfigEntry
+    change_request_id: str | None = None
+    expires_at: datetime | None = None
+
+
+class AuditLogEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ts: datetime
+    actor: str
+    action: str
+    target: str | None = None
+    before: Any | None = None
+    after: Any | None = None
+    detail: str | None = None

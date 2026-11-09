@@ -3,6 +3,16 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.9.0] - 2026-11-09 (proposed by Utkrist; needs Shaan's approval on the PR)
+### Added
+- `PUT /api/v1/config/{key}` - versioned config update. Normal keys apply (200); sensitive keys open a change request that waits for Telegram confirmation (202, 10 min TTL). Returns 409 on a stale `expected_version`, 422 on validation failure.
+- `GET /api/v1/audit` - append-only audit trail, filterable by `target`.
+- `ConfigEntry.step` (slider increment; whole-number step = integer key) and `ConfigEntry.options` (allowed values for `select`). Both optional, so existing clients are unaffected.
+- Models: `ConfigUpdateRequest`, `ConfigUpdateResponse`, `AuditLogEntry`.
+- Security scheme `adminBearer` on write endpoints (operator password checked against `ADMIN_PASSWORD_HASH`).
+### Changed
+- `execution.order_type` is now `type: select` with `options: [LIMIT, MARKET]` in the seeded registry.
+
 ## [v0.8.0] - 2026-11-08
 ### Added
 - Live Execution Gateway & Phase 9 safety endpoints:
