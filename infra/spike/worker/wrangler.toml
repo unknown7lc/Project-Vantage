@@ -5,9 +5,9 @@ compatibility_date = "2026-11-01"
 [vars]
 TARGET_URL = "https://vantage-spike-hello.onrender.com"
 
-# Dry run: every minute. Replaced by market-hours expressions for the real check 2.
+# Cron off after the Render repeat test (09 Nov). Re-arm with market-hours expressions for check 2.
 [triggers]
-crons = ["*/20 * * * *"]
+crons = []
 
 [[kv_namespaces]]
 binding = "PINGS"

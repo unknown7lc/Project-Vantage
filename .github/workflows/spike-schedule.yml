@@ -1,0 +1,17 @@
+name: spike-schedule
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record start time
+        run: date -u +"%Y-%m-%dT%H:%M:%SZ"
