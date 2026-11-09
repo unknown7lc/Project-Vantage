@@ -50,12 +50,17 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 
 ## 4. What Work is TO BE DONE — By Owner
 
-### Part A: Utkrist's Roadmap (`/web`)
+### Part A: Utkrist's Roadmap (`/web` & `/bot` API / DB)
 
-**100% OF PLANNED WEB WORK PACKAGES COMPLETED!** All screens, control surfaces, modals, charts, and Phase 9 gates specified in the Master Development Plan are fully implemented, typed, and lint-clean on the frontend. Standing by for joint verification and backend integration with Shaan.
+**100% OF PLANNED WEB WORK PACKAGES COMPLETED!** All 13 screens, control surfaces, modals, charts, and Phase 9 gates specified in the Master Development Plan are fully implemented, typed, and lint-clean on the frontend, merged to `main` via PR #18.
+
+Following the backend redistribution agreement (2026-11-09), Utkrist co-owns the `/bot` backend for Database modeling, FastAPI Control Plane endpoints, and Telegram webhook dispatching:
 
 | Priority | WP ID | Title | Target Milestone | Description & Scope to Build |
 | :---: | :--- | :--- | :---: | :--- |
+| **NEXT** | **WP-10** | **Database Schema v1 & Migrations** | Phase 1 (Week 2) | Neon PostgreSQL tables: `ticks`, `candles_1m`, `candles_5m`, `orders`, `positions`, `trades`, `config_registry`, and `audit_log` with Alembic migrations. |
+| **NEXT** | **WP-11** | **Control Plane API & Config Registry** | Phase 1 (Week 2) | FastAPI control plane endpoints (`/api/v1/config`, `/api/v1/health`, `/api/v1/system/status`), admin key auth, and config change audit logging matching OpenAPI v0.8.0. |
+| **Phase 1** | **WP-13** | **Telegram Bot Skeleton & Webhook** | Phase 1 (Week 3) | Telegram bot dispatcher: webhook receiver, operator user-id allowlist, `/status`, `/kill`, `/resume` command handlers, and 2FA challenge drills. |
 | **Completed** | **WP-95** | **Live Execution Gateway Control Screen** | Phase 8 (Weeks 24-25) | Phase 9 locked gates, daily Upstox OTP order-token authorization flow, static IP heartbeat monitor, and live broker order reconciliation view. |
 | **Completed** | **WP-64** | **UI Polish, Accessibility & Terminal Shortcuts** | Phase 5 (Weeks 15-16) | High-DPI layout optimizations, keyboard shortcut controls (`Esc` to dismiss modals, `1-9` for tab switching), mobile phone responsiveness, and dense contrast enhancements. |
 | **Completed** | **WP-83** | **Backtest Lab Screen & Equity Curves** | Phase 7 (Weeks 21-23) | Interactive backtest explorer: 2-year equity curve vs NIFTY benchmark, underwater drawdown chart, Monte Carlo distribution graphs, and parameter sensitivity heatmaps. |
@@ -65,15 +70,12 @@ Contract/Shared: [████████░░░░░░░░░░░░] 
 
 ---
 
-### Part B: Shaan's Roadmap (`/bot`)
+### Part B: Shaan's Roadmap (`/bot` Core, Feeds & Execution)
 
 | Priority | WP ID | Title | Target Milestone | Description & Scope to Build |
 | :---: | :--- | :--- | :---: | :--- |
 | **NEXT** | **WP-01** | **Free-Tier Verification Spike** | Phase 0 (Week 0) | Verify Render free web service sleep/wake behavior, Neon PostgreSQL auto-suspend timing (5 min), and Cloudflare cron minute trigger reliability. |
-| **NEXT** | **WP-10** | **Database Schema v1 & Migrations** | Phase 1 (Week 2) | Neon PostgreSQL tables: `ticks`, `candles_1m`, `candles_5m`, `orders`, `positions`, `trades`, `config_registry`, and `audit_log` with Alembic migrations. |
-| **NEXT** | **WP-11** | **Control Plane API & Config Registry** | Phase 1 (Week 2) | FastAPI control plane endpoints (`/api/v1/config`, `/api/v1/health`, `/api/v1/system/status`), admin key auth, and config change audit logging. |
 | **Phase 1** | **WP-12** | **Tick Framework, Distributed Locks & Calendar** | Phase 1 (Week 3) | The minute tick loop: NSE trading calendar gate (09:15-15:30 IST), holidays, and Postgres advisory locks to prevent overlapping cron runs. |
-| **Phase 1** | **WP-13** | **Telegram Bot Skeleton** | Phase 1 (Week 3) | Telegram bot dispatcher: webhook receiver, operator user-id allowlist, `/status`, `/kill`, and `/resume` command handlers. |
 | **Phase 1** | **WP-20** | **Upstox Data Adapter** | Phase 1 (Week 4) | Ingest live market data using read-only Upstox Analytics Token (1-year validity), rate-limit handling, quote caching, and token expiry alert. |
 | **Phase 1** | **WP-21** | **Bars, Indicators & NIFTY 50 Universe** | Phase 1 (Week 4) | In-memory 1m and 5m OHLCV bar aggregator, EMA-20, EMA-50, RSI-14, ATR-14, and ADX calculation engine for the 50 constituent stocks. |
 | **Phase 1** | **WP-22** | **Paper Broker & Accounting Engine** | Phase 1 (Week 5) | Virtual broker simulator: virtual margin tracking, limit order queue matching, STT/brokerage/exchange tax calculations, and 5 bps slippage model. |
