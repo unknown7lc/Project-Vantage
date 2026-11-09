@@ -1,7 +1,7 @@
 # PROJECT VANTAGE - PROJECT STATUS
 
 > Paste this whole file at the start of every new Claude chat. Keep it under ~250 lines.
-> Last updated by: shaan (Claude) on 2026-11-08
+> Last updated by: Utkrist (Claude) on 2026-11-09
 
 ## How Claude should use this file
 1. Treat this file as the current truth about the project. Plan details live in the Master Plan PDF (WP IDs match).
@@ -28,7 +28,7 @@ State: todo | doing | review | done | blocked
 | WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | review | Shaan's side done 2026-11-04; Utkrist's GitHub and Cloudflare Pages are in use; confirm with Utkrist, then close |
 | WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | doing | branch wp-01-spike; checks 1 and 2 running, see docs/spike-report.md; checks 3-19 remain |
 | WP-02 | Repo skeleton, CI, hello-world deploys | both | done | web live on Cloudflare Pages: https://project-vantage.pages.dev; bot deploy pending (O-9) |
-| WP-03 | Contract v0 (OpenAPI) + mock server | both | review | /contract/openapi.yaml drafted, mock fixtures and UI client integrated |
+| WP-03 | Contract v0 (OpenAPI) + mock server | both | done | /contract/openapi.yaml v0.8.0, typed mock fixtures and UI client fully integrated |
 | WP-10 | DB schema v1 + migrations | shaan | todo | |
 | WP-11 | Control plane, config registry, audit, auth | shaan | todo | |
 | WP-12 | Tick framework, locks, calendar | shaan | todo | |
@@ -72,7 +72,7 @@ State: todo | doing | review | done | blocked
 | WP-92 | Execution gateway + UpstoxBroker | shaan | todo | |
 | WP-93 | Live safety layer (caps, kill switch, reconciliation) | shaan | todo | |
 | WP-94 | Sandbox + shadow-mode testing | shaan | todo | |
-| WP-95 | Live control screens | utkrist | done | Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (OpenAPI v0.8.0) |
+| WP-95 | Live control screens | utkrist | done | Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (OpenAPI v0.8.0) merged via PR #18 |
 | WP-96 | Go-live review (gates in plan 15.5) | both | todo | |
 | WP-97 | Staged live pilot | both | todo | |
 
@@ -98,17 +98,17 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- WP-95 completed: All frontend screens in Master Development Plan are now 100% built, typed, and lint-clean. Standing by for joint verification with Shaan.
+- All 13 frontend work packages (WP-02 through WP-95) + Institutional Workstation Redesign are 100% complete, typed, and merged into `main` (PR #18). Standing by to divide backend `/bot` work with Shaan (WP-10, WP-11, WP-13).
 ### Done recently (last 5)
-- Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 institutional gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (v0.8.0)
-- Completed WP-64: Mobile Phone Responsiveness, Touch Targets, Terminal Keyboard Shortcuts (1-9, Esc, ?/h Cheat Sheet Modal), Focus Rings & a11y Tuning
-- Completed WP-83: Backtest Lab & Equity Curves, Underwater Drawdown, Monthly Heatmap Matrix, Monte Carlo 1,000-Iteration Confidence Bands, and Parameter Sensitivity Matrix (v0.7.0)
-- Completed WP-15: Overview & Health Polish, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0
-- Completed WP-53: Corporate Earnings Calendar, T-1 Pre-Announcement Blackout Tracker (RC-09), EPS Surprise History, and LLM Analysis Modal
+- 2026-11-09 Merged PR #18: Institutional Workstation Redesign & Typography Overhaul (Trajan Pro 3 / Cinzel headings, Roboto Slab body & tabular nums, 0 emojis, dockable OMS drawer, persistent watchlist, Figma tokens/SVG)
+- 2026-11-09 Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (v0.8.0)
+- 2026-11-09 Merged PR #16: WP-64 Mobile Phone Responsiveness, Touch Targets, Terminal Keyboard Shortcuts (1-9, Esc, ?/h Cheat Sheet Modal), Focus Rings & a11y Tuning
+- 2026-11-08 Completed WP-83: Backtest Lab & Equity Curves, Underwater Drawdown, Monthly Heatmap Matrix, Monte Carlo 1,000-Iteration Confidence Bands, and Parameter Sensitivity Matrix (v0.7.0)
+- 2026-11-08 Completed WP-15: Overview & Health Polish, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0
 ### Next 3 actions
-1. Joint review and verification walkthrough with Shaan.
-2. Monitor spike repeat test results with Shaan.
-3. Assist backend implementation against OpenAPI v0.8.0.
+1. Coordinate with Shaan on backend task division (propose taking WP-10 DB schema, WP-11 FastAPI control plane, and WP-13 Telegram webhook).
+2. Scaffold `/bot` directory with FastAPI, SQLAlchemy 2.0 / Alembic, and Pydantic schemas from `contract/openapi.yaml`.
+3. Joint review and end-to-end verification walkthrough with Shaan.
 ### Known issues / tech debt
 - (none - all screens typed, tested, zero warnings)
 ### Key files to read first
@@ -149,6 +149,8 @@ Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other si
 | D-011 | 2026-11-04 | Repo is private and named Project-Vantage (resolves O-4) | keeps code private; 2,000 CI min/month is enough |
 | D-012 | 2026-11-04 | Neon region: Singapore; branches main and dev | closest free region to India |
 | D-013 | 2026-11-07 | Frontend hosting: Cloudflare Pages instead of Vercel | chosen by Utkrist; no non-commercial limit; same account as the Worker |
+| D-014 | 2026-11-09 | Institutional Workstation Layout (persistent Watchlist pane, dockable OMS drawer, 38px command strip) | replaces generic cards with high-density Bloomberg-style workspace and max chart area |
+| D-015 | 2026-11-09 | Typography: Trajan Pro 3 / Cinzel for headings, Roboto Slab for body & tabular figures; 0 JetBrains Mono; 0 emojis | authentic institutional aesthetic with strictly aligned numbers |
 
 ## 6. OPEN DECISIONS / QUESTIONS
 | ID | Question | Recommendation | Owner | Due |
@@ -192,6 +194,7 @@ Repo: Project-Vantage (private).
 - /scripts  one-off tools (backfill, exports)
 
 ## 10. SESSION LOG (last 10, newest first)
+- 2026-11-09 - UI overhaul, typography standardization (Trajan Pro 3 + Roboto Slab), WP-95 Live Gateway merged into main via PR #18; WP-64 merged via PR #16; /web 100% complete, lint clean (0 errors) - claude (utkrist)
 - 2026-11-08 - WP-01 spike: report skeleton, Render hello service, Cloudflare cron Worker; Render free hung after idle from 5 networks, then woke once at 20:52 UTC; repeat test started; STATUS.md merged with Utkrist's main - claude (shaan)
 - 2026-11-04 - WP-00 setup walkthrough - Upstox token, GitHub, Neon, Render, Cloudflare, Telegram bot, 4 LLM keys, Utkrist invited - claude (shaan)
 - 2026-11-03 - planning - master plan v1.0 written; STATUS.md created - claude (shaan)
