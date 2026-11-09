@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ConfigEntry } from '../../types/api';
 import { Badge } from '../common/Badge';
+import { Icon } from '../common/Icon';
 import './SchemaField.css';
 
 interface SchemaFieldProps {
@@ -124,8 +125,9 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
       {isEditing && (
         <div className="v-schema-field__edit-actions">
           {entry.level === 'sensitive' && (
-            <div className="v-schema-field__telegram-note">
-              <span>⚠️ <strong>Sensitive Parameter:</strong> Saving will dispatch a Telegram confirmation code to the owner before applying.</span>
+            <div className="v-schema-field__telegram-note flex items-center gap-1.5">
+              <Icon name="alert" size={12} style={{ color: 'var(--accent)' }} />
+              <span><strong>Sensitive Parameter:</strong> Saving will dispatch a Telegram confirmation code to the owner before applying.</span>
             </div>
           )}
 

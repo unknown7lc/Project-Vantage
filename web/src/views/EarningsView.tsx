@@ -3,6 +3,7 @@ import type { EarningsEvent, EarningsStatus } from '../types/api';
 import { mockEarnings } from '../mocks/fixtures';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
+import { Icon } from '../components/common/Icon';
 import './EarningsView.css';
 
 interface EarningsViewProps {
@@ -157,13 +158,13 @@ export function EarningsView({ earnings = mockEarnings, onUpdateEarnings }: Earn
       align: 'center',
       render: (r) =>
         r.blackout_active ? (
-          <span className="v-blackout-badge-active">
-            <span>⛔</span>
+          <span className="v-blackout-badge-active flex items-center gap-1">
+            <Icon name="lock" size={10} />
             <span>BLACKOUT ACTIVE</span>
           </span>
         ) : (
-          <span className="v-blackout-badge-clear">
-            <span>✓</span>
+          <span className="v-blackout-badge-clear flex items-center gap-1">
+            <Icon name="check" size={10} />
             <span>CLEAR (TRADING ALLOWED)</span>
           </span>
         ),
@@ -617,10 +618,17 @@ export function EarningsView({ earnings = mockEarnings, onUpdateEarnings }: Earn
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                   type="button"
-                  className="v-btn-inspect-earnings"
+                  className="v-btn-inspect-earnings flex items-center gap-1.5"
                   onClick={handleCopyReport}
                 >
-                  {copied ? '✓ COPIED REPORT' : 'COPY REPORT'}
+                  {copied ? (
+                    <>
+                      <Icon name="check" size={12} />
+                      <span>COPIED REPORT</span>
+                    </>
+                  ) : (
+                    <span>COPY REPORT</span>
+                  )}
                 </button>
                 <button
                   type="button"

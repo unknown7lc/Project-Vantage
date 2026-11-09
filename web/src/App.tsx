@@ -17,6 +17,8 @@ import { StrategiesView } from './views/StrategiesView';
 import { EarningsView } from './views/EarningsView';
 import { BacktestView } from './views/BacktestView';
 import { GatewayView } from './views/GatewayView';
+import { WatchlistPane } from './components/watchlist/WatchlistPane';
+import { DockableLedger } from './components/layout/DockableLedger';
 import './App.css';
 
 const queryClient = new QueryClient();
@@ -24,6 +26,8 @@ const queryClient = new QueryClient();
 export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
+  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(true);
   const qc = useQueryClient();
   const stream = useVantageStream();
 
@@ -292,10 +296,25 @@ export function VantageShell() {
         openPositionsCount={positions?.length ?? 0}
         activeBlackoutsCount={activeBlackoutsCount}
         isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
+        equityPaise={portfolio?.total_equity_paise}
+        dayPnlPaise={portfolio?.day_pnl_paise}
+        dayPnlPct={portfolio?.day_pnl_pct}
       />
 
-      {/* Main Content Body */}
-      <main className="main-content">
+      {/* Institutional Split-Pane Workstation */}
+      <div className="v-workstation-body">
+        <WatchlistPane
+          selectedSymbol={selectedSymbol}
+          onSelectSymbol={(sym) => {
+            setSelectedSymbol(sym);
+            setActiveTab('charts');
+          }}
+          isOpen={isWatchlistOpen}
+          onToggle={() => setIsWatchlistOpen(!isWatchlistOpen)}
+        />
+
+        {/* Main Content Body */}
+        <main className="main-content">
         {activeTab === 'overview' && (
           <OverviewView
             portfolio={portfolio}
@@ -384,6 +403,24 @@ export function VantageShell() {
           />
         )}
       </main>
+    </div>
+
+    {/* Dockable Bottom Ledger Across All Views */}
+    <DockableLedger
+      positions={positions}
+      orders={orders}
+      reconciliation={reconciliation}
+      onSquareOff={handleSquareOffSingle}
+      onFlattenAll={() => {
+        if (window.confirm('EMERGENCY FLATTEN: Square off all open positions immediately?')) {
+          handleUpdatePositions([]);
+        }
+      }}
+      onSelectSymbol={(sym) => {
+        setSelectedSymbol(sym);
+        setActiveTab('charts');
+      }}
+    />
 
       {/* Terminal Footer */}
       <footer className="app-footer">

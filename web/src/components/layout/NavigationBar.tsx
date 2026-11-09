@@ -37,6 +37,9 @@ interface NavigationBarProps {
   openPositionsCount?: number;
   activeBlackoutsCount?: number;
   isLiveArmed?: boolean;
+  equityPaise?: number;
+  dayPnlPaise?: number;
+  dayPnlPct?: number;
 }
 
 export function NavigationBar({
@@ -45,7 +48,12 @@ export function NavigationBar({
   openPositionsCount = 0,
   activeBlackoutsCount = 0,
   isLiveArmed = false,
+  equityPaise,
+  dayPnlPaise,
+  dayPnlPct,
 }: NavigationBarProps) {
+  const isPnlPositive = (dayPnlPaise ?? 0) >= 0;
+
   return (
     <nav className="v-nav" aria-label="Main Navigation">
       <div className="v-nav__list" role="tablist">
@@ -81,6 +89,27 @@ export function NavigationBar({
           );
         })}
       </div>
+
+      {equityPaise !== undefined && (
+        <div className="v-nav__kpi font-mono">
+          <div className="v-nav__kpi-item">
+            <span className="v-nav__kpi-label">EQUITY:</span>
+            <span className="v-nav__kpi-val tnum font-bold">
+              ₹{(equityPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </span>
+          </div>
+
+          {dayPnlPaise !== undefined && (
+            <div className="v-nav__kpi-item">
+              <span className="v-nav__kpi-label">DAY P&amp;L:</span>
+              <span className={`v-nav__kpi-val tnum font-bold ${isPnlPositive ? 'text-gain' : 'text-loss'}`}>
+                {isPnlPositive ? '+' : ''}₹{(dayPnlPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                {dayPnlPct !== undefined && ` (${isPnlPositive ? '+' : ''}${dayPnlPct.toFixed(2)}%)`}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </nav>
   );
 }
