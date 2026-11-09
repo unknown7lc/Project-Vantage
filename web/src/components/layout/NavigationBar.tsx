@@ -44,8 +44,8 @@ export function NavigationBar({
 }: NavigationBarProps) {
   return (
     <nav className="v-nav" aria-label="Main Navigation">
-      <div className="v-nav__list">
-        {TABS.map((tab) => {
+      <div className="v-nav__list" role="tablist">
+        {TABS.map((tab, idx) => {
           const isActive = activeTab === tab.id;
           const badgeCount =
             tab.id === 'positions' && openPositionsCount > 0
@@ -53,14 +53,20 @@ export function NavigationBar({
               : tab.id === 'earnings' && activeBlackoutsCount > 0
               ? activeBlackoutsCount
               : tab.badge;
+          const hotkeyNum = idx + 1;
 
           return (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               className={`v-nav__tab ${isActive ? 'is-active' : ''}`}
               onClick={() => onTabChange(tab.id)}
             >
+              <span className="v-nav__hotkey" title={`Press ${hotkeyNum} to open`}>
+                {hotkeyNum}
+              </span>
               <span>{tab.label}</span>
               {badgeCount !== undefined && (
                 <span className="v-nav__badge tnum">{badgeCount}</span>
@@ -72,4 +78,3 @@ export function NavigationBar({
     </nav>
   );
 }
-

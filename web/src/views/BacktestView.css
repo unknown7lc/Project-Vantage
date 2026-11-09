@@ -612,3 +612,66 @@
   }
 }
 
+
+@media (max-width: 640px) {
+  .backtest-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .backtest-actions {
+    width: 100%;
+  }
+
+  .backtest-run-btn {
+    width: 100%;
+    text-align: center;
+    padding: 8px 12px;
+  }
+
+  .backtest-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .backtest-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .backtest-tab-btn {
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .chart-legend {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .svg-chart-container {
+    height: 200px;
+  }
+
+  .trades-filter-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .trades-filter-input {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .scorecard-grid {
+    grid-template-columns: 1fr;
+  }
+}
