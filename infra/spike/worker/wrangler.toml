@@ -1,0 +1,14 @@
+name = "vantage-spike-cron"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+TARGET_URL = "https://vantage-spike-hello.onrender.com"
+
+# Cron off after the Render repeat test (09 Nov). Re-arm with market-hours expressions for check 2.
+[triggers]
+crons = []
+
+[[kv_namespaces]]
+binding = "PINGS"
+id = "737e45081f504df5b03e0ae7830eda8e"
