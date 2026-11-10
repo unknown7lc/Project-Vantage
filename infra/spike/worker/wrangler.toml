@@ -3,11 +3,11 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-TARGET_URL = "https://vantage-spike-hello.onrender.com"
+TARGET_URL = "https://project-vantage-hello.up.railway.app"
 
-# Cron off after the Render repeat test (09 Nov). Re-arm with market-hours expressions for check 2.
+# Railway hello test (10 Nov), every 20 minutes. Set crons = [] when done.
 [triggers]
-crons = []
+crons = ["*/20 * * * *"]
 
 [[kv_namespaces]]
 binding = "PINGS"
