@@ -76,3 +76,15 @@ class AuditLogEntry(BaseModel):
     before: Any | None = None
     after: Any | None = None
     detail: str | None = None
+
+
+class ProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    starting_capital_paise: int
+    mode: Literal["PAPER", "LIVE"]
+    is_active: bool
+    description: str | None = None
+    created_at: datetime

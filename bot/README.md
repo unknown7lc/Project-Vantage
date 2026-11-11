@@ -29,7 +29,18 @@ Point the web app at it with `VITE_API_BASE=http://localhost:8000` in `web/.env.
 The bot handles two-way communications with the operator via Telegram (@Project_Vantage_Bot):
 
 - **Webhook endpoint**: `POST /api/v1/telegram/webhook` (validated against `TELEGRAM_WEBHOOK_SECRET`).
-- **Access control**: Only Telegram user IDs in `TELEGRAM_ALLOWED_USER_IDS` / `TELEGRAM_CHAT_ID` may issue commands.
+- **Webhook setup CLI**:
+  ```bash
+  # Register public webhook (automatically sends TELEGRAM_WEBHOOK_SECRET):
+  uv run python -m app.telegram_setup set-webhook https://<bot-url>/api/v1/telegram/webhook
+
+  # Inspect active webhook status:
+  uv run python -m app.telegram_setup get-info
+
+  # Delete webhook:
+  uv run python -m app.telegram_setup delete-webhook
+  ```
+- **Access control**: Only Telegram user IDs in `TELEGRAM_ALLOWED_USER_IDS` / `TELEGRAM_CHAT_ID` may issue commands. In `BOT_ENV=prod`, an empty allowlist denies all commands.
 - **Commands**:
   - `/status` — Live IST market session, mode (`PAPER`/`LIVE`), kill-switch status, and tick count.
   - `/kill <reason>` — 🚨 Instant emergency halt (sets `SystemState.halted = True`, writes audit log).

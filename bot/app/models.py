@@ -91,6 +91,23 @@ class Candle5m(_CandleMixin, Base):
 # --------------------------------------------------------------------------- trading ledger
 
 
+class Profile(Base):
+    """Trading profile (paper portfolio or live staging account)."""
+
+    __tablename__ = "profiles"
+    __table_args__ = (
+        CheckConstraint("mode IN ('PAPER', 'LIVE')", name="mode"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    starting_capital_paise: Mapped[int] = mapped_column(BigInteger)
+    mode: Mapped[str] = mapped_column(String(8), default="PAPER")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
 class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
@@ -100,10 +117,14 @@ class Order(Base):
             "status IN ('PENDING', 'FILLED', 'CANCELLED', 'REJECTED')", name="status"
         ),
         CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("horizon IN ('INTRADAY', 'SWING')", name="horizon"),
         Index("ix_orders_status_placed_at", "status", "placed_at"),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    profile_id: Mapped[str] = mapped_column(
+        ForeignKey("profiles.id"), default="default", index=True
+    )
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     side: Mapped[str] = mapped_column(String(4))
     order_type: Mapped[str] = mapped_column(String(12))
@@ -112,6 +133,7 @@ class Order(Base):
     trigger_price: Mapped[Decimal | None] = mapped_column(Price)
     status: Mapped[str] = mapped_column(String(12), default="PENDING")
     strategy: Mapped[str] = mapped_column(String(64))
+    horizon: Mapped[str] = mapped_column(String(12), default="INTRADAY")
     mode: Mapped[str] = mapped_column(String(8), default="PAPER")
     placed_at: Mapped[datetime] = TsCol(default=utcnow)
     filled_at: Mapped[datetime | None] = TsCol()
@@ -129,9 +151,13 @@ class Position(Base):
     __table_args__ = (
         CheckConstraint("side IN ('BUY', 'SELL')", name="side"),
         CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("horizon IN ('INTRADAY', 'SWING')", name="horizon"),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    profile_id: Mapped[str] = mapped_column(
+        ForeignKey("profiles.id"), default="default", index=True
+    )
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     side: Mapped[str] = mapped_column(String(4))
     quantity: Mapped[int] = mapped_column(Integer)
@@ -139,6 +165,7 @@ class Position(Base):
     stop_loss: Mapped[Decimal] = mapped_column(Price)
     target: Mapped[Decimal] = mapped_column(Price)
     strategy: Mapped[str] = mapped_column(String(64))
+    horizon: Mapped[str] = mapped_column(String(12), default="INTRADAY")
     mode: Mapped[str] = mapped_column(String(8), default="PAPER")
     opened_at: Mapped[datetime] = TsCol(default=utcnow)
 
@@ -149,13 +176,20 @@ class Trade(Base):
     __tablename__ = "trades"
     __table_args__ = (
         CheckConstraint("side IN ('BUY', 'SELL')", name="side"),
+        CheckConstraint("horizon IN ('INTRADAY', 'SWING')", name="horizon"),
         CheckConstraint(
-            "exit_reason IN ('TARGET_HIT', 'STOP_LOSS', 'MANUAL_SQUAREOFF', 'EOD_SQUAREOFF')",
+            "exit_reason IN ("
+            "'TARGET_HIT', 'STOP_LOSS', 'MANUAL_SQUAREOFF', "
+            "'EOD_SQUAREOFF', 'TIME_STOP', 'MAX_HOLD'"
+            ")",
             name="exit_reason",
         ),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    profile_id: Mapped[str] = mapped_column(
+        ForeignKey("profiles.id"), default="default", index=True
+    )
     position_id: Mapped[str] = mapped_column(String(40), index=True)
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     side: Mapped[str] = mapped_column(String(4))
@@ -166,6 +200,7 @@ class Trade(Base):
     fees_paise: Mapped[int] = mapped_column(BigInteger, default=0)
     r_multiple: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     strategy: Mapped[str] = mapped_column(String(64))
+    horizon: Mapped[str] = mapped_column(String(12), default="INTRADAY")
     mode: Mapped[str] = mapped_column(String(8), default="PAPER")
     exit_reason: Mapped[str] = mapped_column(String(20))
     opened_at: Mapped[datetime] = TsCol()

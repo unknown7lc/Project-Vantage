@@ -59,3 +59,17 @@ def test_expected_ticks():
     # 08:55-16:00 inclusive = 426 ticks; capped after the window closes
     assert expected_ticks_so_far(monday.replace(hour=23, minute=0)) == 426
 
+
+def test_get_profiles(client):
+    res = client.get("/api/v1/profiles")
+    assert res.status_code == 200
+    profiles = res.json()
+    assert len(profiles) >= 2
+    ids = [p["id"] for p in profiles]
+    assert "default" in ids
+    assert "live_pilot" in ids
+    default_p = next(p for p in profiles if p["id"] == "default")
+    assert default_p["starting_capital_paise"] == 10000000
+    assert default_p["mode"] == "PAPER"
+
+

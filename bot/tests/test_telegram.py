@@ -64,6 +64,39 @@ def test_webhook_secret_token_verification(client):
     assert r.json() == {"ok": True}
 
 
+def test_missing_webhook_secret_in_prod_returns_503(client):
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://",
+        bot_env="prod",
+        telegram_webhook_secret=None,
+        telegram_chat_id=str(TEST_CHAT_ID),
+        telegram_allowed_user_ids=str(OPERATOR_USER_ID),
+    )
+    r = client.post("/api/v1/telegram/webhook", json=_make_msg("/status"))
+    assert r.status_code == 503
+    assert "not configured in production" in r.text
+
+
+def test_empty_allowlist_in_prod_denies_everyone(client):
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://",
+        bot_env="prod",
+        telegram_webhook_secret=SECRET_TOKEN,
+        telegram_chat_id=None,
+        telegram_allowed_user_ids="",
+    )
+    with patch("app.api.send_telegram_message") as mock_send:
+        r = client.post(
+            "/api/v1/telegram/webhook",
+            json=_make_msg("/status", user_id=OPERATOR_USER_ID),
+            headers={"X-Telegram-Bot-Api-Secret-Token": SECRET_TOKEN},
+        )
+        assert r.status_code == 200
+        assert mock_send.called
+        sent_text = mock_send.call_args[0][0]
+        assert "ACCESS DENIED" in sent_text
+
+
 def test_operator_allowlist_authorization(client):
     client.app.dependency_overrides[get_settings] = lambda: Settings(
         database_url="sqlite://",
@@ -272,3 +305,37 @@ def test_telegram_alert_broadcast_endpoint(client, admin):
         assert r.status_code == 200
         assert r.json() == {"ok": True, "sent": True}
         assert mock_send.called
+
+
+def test_telegram_setup_cli_helpers():
+    from app.telegram_setup import delete_webhook, get_webhook_info, set_webhook
+
+    mock_resp = patch("httpx.Client.post").start()
+    mock_get = patch("httpx.Client.get").start()
+
+    try:
+        mock_resp.return_value.status_code = 200
+        mock_resp.return_value.json.return_value = {"ok": True, "result": True}
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {
+            "ok": True,
+            "result": {"url": "https://test/webhook"},
+        }
+
+        with patch("app.telegram_setup.get_settings") as mock_settings:
+            mock_settings.return_value = Settings(
+                telegram_bot_token="test-token",
+                telegram_webhook_secret="test-secret",
+            )
+            res = set_webhook("https://example.com/api/v1/telegram/webhook")
+            assert res["ok"] is True
+            assert mock_resp.called
+
+            info = get_webhook_info()
+            assert info["ok"] is True
+            assert mock_get.called
+
+            deleted = delete_webhook()
+            assert deleted["ok"] is True
+    finally:
+        patch.stopall()

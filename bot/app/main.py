@@ -1,10 +1,16 @@
 """FastAPI entrypoint. Run locally: uv run uvicorn app.main:app --reload"""
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
 from app.settings import get_settings
+
+# Prevent sensitive Telegram bot token URLs from leaking into INFO logs in production
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 def create_app() -> FastAPI:

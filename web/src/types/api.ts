@@ -1,8 +1,9 @@
 /**
- * TypeScript API definitions generated from /contract/openapi.yaml (v0.6.0)
+ * TypeScript API definitions generated from /contract/openapi.yaml (v0.10.0)
  */
 
 export type Mode = 'PAPER' | 'LIVE';
+export type Horizon = 'INTRADAY' | 'SWING';
 export type SessionState = 'pre_open' | 'open' | 'closing' | 'closed';
 export type HealthStatus = 'ok' | 'degraded' | 'halted';
 export type OrderSide = 'BUY' | 'SELL';
@@ -68,10 +69,22 @@ export interface PortfolioSummary {
   open_positions_count: number;
 }
 
+export interface Profile {
+  id: string;
+  name: string;
+  starting_capital_paise: number;
+  mode: Mode;
+  is_active: boolean;
+  description?: string | null;
+  created_at: string;
+}
+
 export interface Position {
   id: string;
+  profile_id?: string;
   symbol: string;
   side: OrderSide;
+  horizon?: Horizon;
   quantity: number;
   /** Decimal string to prevent floating point drift */
   entry_price: string;
@@ -86,12 +99,14 @@ export interface Position {
 
 export type OrderStatus = 'PENDING' | 'FILLED' | 'CANCELLED' | 'REJECTED';
 export type OrderType = 'LIMIT' | 'MARKET' | 'STOP_LOSS';
-export type ExitReason = 'TARGET_HIT' | 'STOP_LOSS' | 'MANUAL_SQUAREOFF' | 'EOD_SQUAREOFF';
+export type ExitReason = 'TARGET_HIT' | 'STOP_LOSS' | 'MANUAL_SQUAREOFF' | 'EOD_SQUAREOFF' | 'TIME_STOP' | 'MAX_HOLD';
 
 export interface Order {
   id: string;
+  profile_id?: string;
   symbol: string;
   side: OrderSide;
+  horizon?: Horizon;
   order_type: OrderType;
   quantity: number;
   price: string;
@@ -106,8 +121,10 @@ export interface Order {
 
 export interface ClosedPosition {
   id: string;
+  profile_id?: string;
   symbol: string;
   side: OrderSide;
+  horizon?: Horizon;
   quantity: number;
   entry_price: string;
   exit_price: string;

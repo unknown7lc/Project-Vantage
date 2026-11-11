@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.9.0
+  version: 0.10.0
 servers:
   - url: /api/v1
     description: Base API path
@@ -203,10 +203,32 @@ paths:
         '401':
           description: Missing or invalid admin credentials
 
+  /profiles:
+    get:
+      summary: List trading profiles (paper and live staged portfolios)
+      operationId: getProfiles
+      responses:
+        '200':
+          description: List of trading profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Profile'
+
   /portfolio/summary:
     get:
       summary: Current portfolio valuation and account summary
       operationId: getPortfolioSummary
+      parameters:
+        - name: profile_id
+          in: query
+          required: false
+          schema:
+            type: string
+            default: "default"
+          description: Target profile identifier
       responses:
         '200':
           description: Portfolio summary
@@ -219,6 +241,13 @@ paths:
     get:
       summary: List of open positions
       operationId: getPositions
+      parameters:
+        - name: profile_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional filter by trading profile
       responses:
         '200':
           description: Active positions
@@ -258,6 +287,13 @@ paths:
     get:
       summary: List all working and filled orders
       operationId: getOrders
+      parameters:
+        - name: profile_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional filter by trading profile
       responses:
         '200':
           description: Orders list
@@ -295,6 +331,13 @@ paths:
     get:
       summary: Closed trades log and realized PnL
       operationId: getTradeHistory
+      parameters:
+        - name: profile_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional filter by trading profile
       responses:
         '200':
           description: Closed trades
@@ -735,6 +778,42 @@ components:
           type: integer
           example: 1
 
+    Profile:
+      type: object
+      required:
+        - id
+        - name
+        - starting_capital_paise
+        - mode
+        - is_active
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "default"
+        name:
+          type: string
+          example: "Default Paper Profile"
+        starting_capital_paise:
+          type: integer
+          description: Initial portfolio capital in integer paise (₹1,00,000 = 10000000)
+          example: 10000000
+        mode:
+          type: string
+          enum: [PAPER, LIVE]
+          example: "PAPER"
+        is_active:
+          type: boolean
+          example: true
+        description:
+          type: string
+          nullable: true
+          example: "Primary INR 1 Lakh paper trading portfolio"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-11-09T00:00:00Z"
+
     PortfolioSummary:
       type: object
       required:
@@ -792,6 +871,9 @@ components:
         id:
           type: string
           example: "pos_rel_01"
+        profile_id:
+          type: string
+          example: "default"
         symbol:
           type: string
           example: "RELIANCE"
@@ -799,6 +881,10 @@ components:
           type: string
           enum: [BUY, SELL]
           example: "BUY"
+        horizon:
+          type: string
+          enum: [INTRADAY, SWING]
+          example: "INTRADAY"
         quantity:
           type: integer
           example: 42
@@ -845,6 +931,9 @@ components:
         id:
           type: string
           example: "ord_01"
+        profile_id:
+          type: string
+          example: "default"
         symbol:
           type: string
           example: "TCS"
@@ -852,6 +941,10 @@ components:
           type: string
           enum: [BUY, SELL]
           example: "BUY"
+        horizon:
+          type: string
+          enum: [INTRADAY, SWING]
+          example: "INTRADAY"
         order_type:
           type: string
           enum: [LIMIT, MARKET, STOP_LOSS]
@@ -911,6 +1004,9 @@ components:
         id:
           type: string
           example: "trade_c01"
+        profile_id:
+          type: string
+          example: "default"
         symbol:
           type: string
           example: "HDFCBANK"
@@ -918,6 +1014,10 @@ components:
           type: string
           enum: [BUY, SELL]
           example: "BUY"
+        horizon:
+          type: string
+          enum: [INTRADAY, SWING]
+          example: "INTRADAY"
         quantity:
           type: integer
           example: 50
@@ -946,7 +1046,7 @@ components:
           example: "2026-11-06T11:15:00+05:30"
         exit_reason:
           type: string
-          enum: [TARGET_HIT, STOP_LOSS, MANUAL_SQUAREOFF, EOD_SQUAREOFF]
+          enum: [TARGET_HIT, STOP_LOSS, MANUAL_SQUAREOFF, EOD_SQUAREOFF, TIME_STOP, MAX_HOLD]
           example: "TARGET_HIT"
         r_multiple:
           type: number

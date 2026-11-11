@@ -19,7 +19,7 @@ from app.market_clock import (
     now_ist,
     session_phase,
 )
-from app.models import AuditLog, SystemState, TickRun
+from app.models import AuditLog, Profile, SystemState, TickRun
 from app.schemas import (
     AuditLogEntry,
     ConfigEntry,
@@ -27,6 +27,7 @@ from app.schemas import (
     ConfigUpdateResponse,
     FreeTierMeters,
     HealthResponse,
+    ProfileResponse,
     SystemStatusResponse,
 )
 from app.security import require_admin
@@ -107,6 +108,13 @@ def get_system_status(
             llm_calls_today=0, llm_calls_limit=settings.llm_calls_limit,
         ),
     )
+
+
+@router.get("/profiles", response_model=list[ProfileResponse], tags=["trading"])
+def get_profiles(session: Session = Depends(get_session)) -> list[ProfileResponse]:
+    """List available trading profiles (e.g. default paper ₹1L, live staged pilot)."""
+    profiles = list(session.scalars(select(Profile).order_by(Profile.id)))
+    return [ProfileResponse.model_validate(p) for p in profiles]
 
 
 @router.get("/config/schema", tags=["config"])
@@ -195,7 +203,13 @@ def post_telegram_webhook(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, bool]:
     """Receives incoming updates from Telegram Bot Webhook."""
-    if settings.telegram_webhook_secret:
+    if not settings.telegram_webhook_secret:
+        if settings.bot_env == "prod":
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Telegram webhook secret not configured in production",
+            )
+    else:
         token = request.headers.get("X-Telegram-Bot-Api-Secret-Token")
         if not token or not hmac.compare_digest(token, settings.telegram_webhook_secret):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid webhook secret token")
