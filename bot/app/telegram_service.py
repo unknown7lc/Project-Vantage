@@ -45,7 +45,18 @@ class TelegramAuthError(Exception):
 def verify_user_authorization(user_id: int | None, settings: Settings) -> None:
     """Verifies that the sender user_id is allowed to issue bot commands."""
     allowed = settings.allowed_telegram_users
-    if allowed and (user_id is None or user_id not in allowed):
+    if not allowed:
+        if settings.bot_env == "prod":
+            logger.error("Rejecting Telegram command: allowlist is empty in prod environment")
+            raise TelegramAuthError(
+                "Operator allowlist is empty in production; all commands denied"
+            )
+        logger.warning(
+            "Empty Telegram allowlist in dev environment; permitting user_id=%s", user_id
+        )
+        return
+
+    if user_id is None or user_id not in allowed:
         logger.warning("Unauthorized Telegram access attempt from user_id=%s", user_id)
         raise TelegramAuthError(f"User ID {user_id} is not on the operator allowlist")
 

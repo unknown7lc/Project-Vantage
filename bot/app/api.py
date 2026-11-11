@@ -195,7 +195,13 @@ def post_telegram_webhook(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, bool]:
     """Receives incoming updates from Telegram Bot Webhook."""
-    if settings.telegram_webhook_secret:
+    if not settings.telegram_webhook_secret:
+        if settings.bot_env == "prod":
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Telegram webhook secret not configured in production",
+            )
+    else:
         token = request.headers.get("X-Telegram-Bot-Api-Secret-Token")
         if not token or not hmac.compare_digest(token, settings.telegram_webhook_secret):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid webhook secret token")

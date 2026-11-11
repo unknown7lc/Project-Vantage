@@ -172,7 +172,7 @@ Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other si
 - O-9 (bot host) may block the bot side of WP-02; it does not block the remaining WP-01 desk checks.
 
 ## 8. ENVIRONMENT AND CONFIG FACTS (no secrets)
-- Env var names used: DATABASE_URL, TICK_HMAC_SECRET, APPROVAL_HMAC_SECRET, SESSION_SECRET, ADMIN_PASSWORD_HASH, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_WEBHOOK_SECRET, UPSTOX_ANALYTICS_TOKEN, UPSTOX_TOKEN_EXPIRY, GEMINI_API_KEY, GROQ_API_KEY, CF_AI_TOKEN, OPENROUTER_API_KEY, ALLOWED_ORIGINS, VITE_API_BASE (Phase 9 only: UPSTOX_API_KEY, UPSTOX_API_SECRET, UPSTOX_REDIRECT_URI, GATEWAY_URL, GATEWAY_HMAC_SECRET, LIVE_BUILD_ENABLED=false)
+- Env var names used: DATABASE_URL, TICK_HMAC_SECRET, APPROVAL_HMAC_SECRET, SESSION_SECRET, ADMIN_PASSWORD_HASH, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_ALLOWED_USER_IDS, UPSTOX_ANALYTICS_TOKEN, UPSTOX_TOKEN_EXPIRY, GEMINI_API_KEY, GROQ_API_KEY, CF_AI_TOKEN, OPENROUTER_API_KEY, ALLOWED_ORIGINS, VITE_API_BASE (Phase 9 only: UPSTOX_API_KEY, UPSTOX_API_SECRET, UPSTOX_REDIRECT_URI, GATEWAY_URL, GATEWAY_HMAC_SECRET, LIVE_BUILD_ENABLED=false)
 - Neon: project "Project Vantage", region Singapore, branches main (prod) and dev
 - Telegram bot username: Project_Vantage_Bot
 - Render: Google-login account; GitHub access limited to Project-Vantage; throwaway service vantage-spike-hello (Docker, root infra/spike/hello, branch wp-01-spike); wake-after-idle under repeat test
