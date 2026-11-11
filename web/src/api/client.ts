@@ -1,6 +1,7 @@
 import type {
   HealthResponse,
   SystemStatusResponse,
+  Profile,
   PortfolioSummary,
   Position,
   ConfigEntry,
@@ -22,6 +23,7 @@ import type {
 import {
   mockHealth,
   mockSystemStatus,
+  mockProfiles,
   mockPortfolioSummary,
   mockPositions,
   mockConfig,
@@ -122,18 +124,39 @@ async function request<T>(endpoint: string, fallbackMock: T): Promise<T> {
 export const api = {
   getHealth: () => request<HealthResponse>('/api/v1/health', mockHealth),
   getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', mockSystemStatus),
-  getPortfolioSummary: () => request<PortfolioSummary>('/api/v1/portfolio/summary', mockPortfolioSummary),
-  getPositions: () => request<Position[]>('/api/v1/positions', loadFromStorage('positions', mockPositions)),
+  getProfiles: () => request<Profile[]>('/api/v1/profiles', loadFromStorage('profiles', mockProfiles)),
+  saveProfiles: (data: Profile[]) => {
+    saveToStorage('profiles', data);
+    return Promise.resolve(data);
+  },
+  getPortfolioSummary: (profileId?: string | unknown) => {
+    const pid = typeof profileId === 'string' ? profileId : undefined;
+    const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
+    return request<PortfolioSummary>(`/api/v1/portfolio/summary${qs}`, mockPortfolioSummary);
+  },
+  getPositions: (profileId?: string | unknown) => {
+    const pid = typeof profileId === 'string' ? profileId : undefined;
+    const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
+    return request<Position[]>(`/api/v1/positions${qs}`, loadFromStorage('positions', mockPositions));
+  },
   savePositions: (data: Position[]) => {
     saveToStorage('positions', data);
     return Promise.resolve(data);
   },
-  getOrders: () => request<Order[]>('/api/v1/orders', loadFromStorage('orders', mockOrders)),
+  getOrders: (profileId?: string | unknown) => {
+    const pid = typeof profileId === 'string' ? profileId : undefined;
+    const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
+    return request<Order[]>(`/api/v1/orders${qs}`, loadFromStorage('orders', mockOrders));
+  },
   saveOrders: (data: Order[]) => {
     saveToStorage('orders', data);
     return Promise.resolve(data);
   },
-  getTradeHistory: () => request<ClosedPosition[]>('/api/v1/trades/history', loadFromStorage('trade_history', mockClosedPositions)),
+  getTradeHistory: (profileId?: string | unknown) => {
+    const pid = typeof profileId === 'string' ? profileId : undefined;
+    const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
+    return request<ClosedPosition[]>(`/api/v1/trades/history${qs}`, loadFromStorage('trade_history', mockClosedPositions));
+  },
   saveTradeHistory: (data: ClosedPosition[]) => {
     saveToStorage('trade_history', data);
     return Promise.resolve(data);

@@ -1,6 +1,7 @@
 import type {
   HealthResponse,
   SystemStatusResponse,
+  Profile,
   PortfolioSummary,
   Position,
   ConfigEntry,
@@ -53,11 +54,34 @@ export const mockPortfolioSummary: PortfolioSummary = {
   open_positions_count: 2,
 };
 
+export const mockProfiles: Profile[] = [
+  {
+    id: 'default',
+    name: 'Default Paper Profile',
+    starting_capital_paise: 10000000, // ₹1,00,000.00
+    mode: 'PAPER',
+    is_active: true,
+    description: 'Primary INR 1 Lakh paper trading portfolio',
+    created_at: '2026-11-09T00:00:00Z',
+  },
+  {
+    id: 'live_pilot',
+    name: 'Live Pilot Staged',
+    starting_capital_paise: 2500000, // ₹25,000.00
+    mode: 'PAPER',
+    is_active: true,
+    description: 'Staged shadow paper profile matching planned live capital',
+    created_at: '2026-11-09T00:00:00Z',
+  },
+];
+
 export const mockPositions: Position[] = [
   {
     id: 'pos_rel_01',
+    profile_id: 'default',
     symbol: 'RELIANCE',
     side: 'BUY',
+    horizon: 'INTRADAY',
     quantity: 42,
     entry_price: '2918.40',
     current_price: '2945.10',
@@ -70,8 +94,10 @@ export const mockPositions: Position[] = [
   },
   {
     id: 'pos_infy_02',
+    profile_id: 'default',
     symbol: 'INFY',
     side: 'BUY',
+    horizon: 'INTRADAY',
     quantity: 75,
     entry_price: '1840.50',
     current_price: '1858.20',
@@ -87,8 +113,10 @@ export const mockPositions: Position[] = [
 export const mockOrders: Order[] = [
   {
     id: 'ord_tcs_01',
+    profile_id: 'default',
     symbol: 'TCS',
     side: 'BUY',
+    horizon: 'INTRADAY',
     order_type: 'LIMIT',
     quantity: 20,
     price: '4132.00',
@@ -99,8 +127,10 @@ export const mockOrders: Order[] = [
   },
   {
     id: 'ord_hdfc_02',
+    profile_id: 'default',
     symbol: 'HDFCBANK',
     side: 'BUY',
+    horizon: 'INTRADAY',
     order_type: 'LIMIT',
     quantity: 50,
     price: '1722.00',
@@ -111,8 +141,10 @@ export const mockOrders: Order[] = [
   },
   {
     id: 'ord_rel_03',
+    profile_id: 'default',
     symbol: 'RELIANCE',
     side: 'BUY',
+    horizon: 'INTRADAY',
     order_type: 'LIMIT',
     quantity: 42,
     price: '2918.40',
@@ -125,8 +157,10 @@ export const mockOrders: Order[] = [
   },
   {
     id: 'ord_infy_04',
+    profile_id: 'default',
     symbol: 'INFY',
     side: 'BUY',
+    horizon: 'INTRADAY',
     order_type: 'LIMIT',
     quantity: 75,
     price: '1840.50',
@@ -139,8 +173,10 @@ export const mockOrders: Order[] = [
   },
   {
     id: 'ord_icici_05',
+    profile_id: 'default',
     symbol: 'ICICIBANK',
     side: 'BUY',
+    horizon: 'INTRADAY',
     order_type: 'LIMIT',
     quantity: 60,
     price: '1250.00',
@@ -153,8 +189,10 @@ export const mockOrders: Order[] = [
 export const mockClosedPositions: ClosedPosition[] = [
   {
     id: 'trade_c01',
+    profile_id: 'default',
     symbol: 'TATAMOTORS',
     side: 'BUY',
+    horizon: 'INTRADAY',
     quantity: 100,
     entry_price: '985.20',
     exit_price: '1004.80',
@@ -168,8 +206,10 @@ export const mockClosedPositions: ClosedPosition[] = [
   },
   {
     id: 'trade_c02',
+    profile_id: 'default',
     symbol: 'SBIN',
     side: 'BUY',
+    horizon: 'INTRADAY',
     quantity: 120,
     entry_price: '812.00',
     exit_price: '804.50',
@@ -183,8 +223,10 @@ export const mockClosedPositions: ClosedPosition[] = [
   },
   {
     id: 'trade_c03',
+    profile_id: 'default',
     symbol: 'LT',
     side: 'BUY',
+    horizon: 'SWING',
     quantity: 25,
     entry_price: '3620.00',
     exit_price: '3685.00',
@@ -193,7 +235,7 @@ export const mockClosedPositions: ClosedPosition[] = [
     strategy: 'trend_breakout',
     opened_at: '2026-11-06T10:00:00+05:30',
     closed_at: '2026-11-06T11:20:00+05:30',
-    exit_reason: 'TARGET_HIT',
+    exit_reason: 'TIME_STOP',
     r_multiple: 1.9,
   },
 ];
@@ -370,6 +412,50 @@ export const mockConfig: ConfigEntry[] = [
     value: 72,
     version: 1,
   },
+  {
+    key: 'strategy.decision_timeframe',
+    label: 'Decision Evaluation Timeframe',
+    group: 'strategy',
+    type: 'select',
+    unit: 'bar interval',
+    default: '5m',
+    min: null,
+    max: null,
+    options: ['1m', '5m'],
+    level: 'normal',
+    description: 'Timeframe for strategy entry signal evaluation (5m default, 1m alternate).',
+    value: '5m',
+    version: 1,
+  },
+  {
+    key: 'swing.enabled',
+    label: 'Swing Trading Engine',
+    group: 'strategy',
+    type: 'boolean',
+    unit: null,
+    default: false,
+    min: null,
+    max: null,
+    level: 'sensitive',
+    description: 'Toggle multi-day swing holding strategy (disabled until intraday runs clean).',
+    value: false,
+    version: 1,
+  },
+  {
+    key: 'swing.max_hold_days',
+    label: 'Swing Max Hold Duration',
+    group: 'strategy',
+    type: 'number',
+    unit: 'trading days',
+    default: 10,
+    min: 1,
+    max: 10,
+    step: 1,
+    level: 'normal',
+    description: 'Maximum holding duration for swing positions before forced exit.',
+    value: 10,
+    version: 1,
+  },
 
   // 3. UNIVERSE & SECTORS
   {
@@ -432,7 +518,7 @@ export const mockConfig: ConfigEntry[] = [
   },
   {
     key: 'execution.intraday_squareoff_time',
-    label: 'Intraday Auto-Squareoff Time',
+    label: 'Intraday Auto-Squareoff Time (Legacy)',
     group: 'execution',
     type: 'string',
     unit: 'IST time',
@@ -442,6 +528,34 @@ export const mockConfig: ConfigEntry[] = [
     level: 'sensitive',
     description: 'Mandatory session time to close all intraday paper positions.',
     value: '15:15',
+    version: 1,
+  },
+  {
+    key: 'intraday.squareoff_time',
+    label: 'Intraday Mandatory Square-Off Time',
+    group: 'execution',
+    type: 'string',
+    unit: 'IST time',
+    default: '15:10',
+    min: null,
+    max: null,
+    level: 'sensitive',
+    description: 'Mandatory session time to close all intraday positions (overrides 15:15 default).',
+    value: '15:10',
+    version: 1,
+  },
+  {
+    key: 'intraday.carry_to_swing_enabled',
+    label: 'Intraday Carry-to-Swing Promotion',
+    group: 'execution',
+    type: 'boolean',
+    unit: null,
+    default: false,
+    min: null,
+    max: null,
+    level: 'sensitive',
+    description: 'Allow qualifying intraday breakout winners to transition into swing positions.',
+    value: false,
     version: 1,
   },
 ];

@@ -3,6 +3,21 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.0] - 2026-11-11
+### Added
+- Multi-profile and horizon architecture (Alembic 0002 / WP-01 outcomes):
+  - `GET /api/v1/profiles` - list paper profiles and staged live portfolios.
+  - `profile_id` query selector parameter on `/portfolio/summary`, `/positions`, `/orders`, and `/trades/history`.
+  - Schema `Profile` (`id`, `name`, `starting_capital_paise`, `mode`, `is_active`, `description`, `created_at`).
+  - Added `profile_id` and `horizon` (`INTRADAY` | `SWING`) fields to `Position`, `Order`, and `ClosedPosition` schemas.
+  - Expanded `ClosedPosition.exit_reason` enum with `TIME_STOP` and `MAX_HOLD`.
+  - Added 5 new configuration registry keys:
+    - `swing.enabled` (boolean, default false)
+    - `swing.max_hold_days` (number, default 10, max 10)
+    - `intraday.squareoff_time` (string, default "15:10" IST)
+    - `intraday.carry_to_swing_enabled` (boolean, default false)
+    - `strategy.decision_timeframe` (select, options: ["1m", "5m"], default "5m")
+
 ## [v0.9.0] - 2026-11-09 (proposed by Utkrist; needs Shaan's approval on the PR)
 ### Added
 - Telegram Bot Webhook & Alert endpoints (WP-13):
