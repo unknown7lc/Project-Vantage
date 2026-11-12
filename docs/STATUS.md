@@ -46,7 +46,7 @@ State: todo | doing | review | done | blocked
 | WP-31 | Trade alerts, digests, commands | utkrist | done | Interactive commands (/positions, /orders, /pnl, /risk, /digest), Appendix B trade entry alert, exit alert with all exit reasons, multi-profile daily digest, API endpoints, 45 tests merged via PR #25 |
 | WP-32 | Risk console screen | utkrist | done | Risk budget gauges, sector 30% concentration, 11 gates table, kill-switch drill merged |
 | WP-33 | Strategy controls (schema-driven) | utkrist | done | SchemaField controls, human-friendly labels, key badges, category filtering, audit trail view, sensitive 2FA warnings merged |
-| WP-40 | LLM gateway | utkrist | doing | Multi-provider (Gemini Flash Lite primary, Groq fallback), <60 calls/day quota tracker, Pydantic schema validation, cache |
+| WP-40 | LLM gateway | utkrist | done | Provider chain (Gemini Flash Lite, Groq, OpenRouter), <60 calls/day quota tracker, circuit breaker, JSON repair, SHA256 cache, Alembic 0003, 57 tests merged via PR #26 |
 | WP-41 | News ingestion, dedupe, entity link, archive | shaan | todo | archive from day one |
 | WP-42 | News scoring + event classification | shaan | todo | |
 | WP-43 | Signal fusion v2 + news-shock breaker | shaan | todo | |
@@ -101,28 +101,29 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB & BOT API - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Completed WP-10, WP-11, WP-13, WP-31 and Schema 0002 / Contract v0.10.0 (all merged to main). Implementing WP-40 (LLM gateway with Gemini Flash Lite, Groq fallback, <60 calls/day quota tracking) while standing by for the WP-22 persistence adapter.
+- Completed WP-10, WP-11, WP-13, WP-31, WP-40 and Schemas 0001-0003 / Contract v0.10.0 (all merged to main). Standing by for the WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
 ### Done recently (last 5)
+- 2026-11-12 Merged PR #26: WP-40 LLM gateway, Gemini Flash Lite primary, Groq fallback, daily quota tracker (<60 calls/day), circuit breaker, JSON repair, cache table (Alembic 0003), and 57 passing tests
 - 2026-11-12 Merged PR #25: WP-31 Telegram trade entry/exit alerts, multi-profile daily digests, operator query commands (/positions, /orders, /pnl, /risk, /digest), API endpoints, and 45 passing tests
 - 2026-11-12 Merged PR #24: Multi-profile paper accounts (O-3 default ₹1L, live_pilot ₹25K), horizon column (INTRADAY/SWING), exit reasons (TIME_STOP, MAX_HOLD), Alembic 0002, 5 new config keys, OpenAPI v0.10.0, and web client sync
 - 2026-11-12 Merged PR #23: WP-13 Telegram bot webhook dispatcher, fail-closed allowlist, enforced webhook secret, setup CLI tool, silenced httpx token logs, and 38 passing tests
 - 2026-11-09 Merged PR #19: WP-10 PostgreSQL Schema v1 & WP-11 FastAPI Control Plane into main (31 files, 25 tests, GitHub Actions CI)
-- 2026-11-09 Merged PR #18: Institutional Workstation Redesign & Typography Overhaul (Trajan Pro 3 / Cinzel headings, Roboto Slab body & tabular nums, 0 emojis, dockable OMS drawer, persistent watchlist, Figma tokens/SVG)
 ### Next 3 actions
-1. Build WP-40: LLM gateway with provider abstraction (Gemini Flash Lite primary, Groq Llama 3.3 fallback), per-day quota tracker (<60 calls/day), structured JSON extraction with Pydantic validation, and SQLite caching.
-2. Build WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
+1. Build WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
+2. Stand by for news scoring (WP-42) and earnings extraction (WP-51) integration into the LLM gateway.
 3. Verify live Neon PostgreSQL connection string and Railway container deployment.
 ### Known issues / tech debt
-- (none - all 45 tests passing, ruff lint clean, frontend build and lint clean)
+- (none - all 57 tests passing, ruff lint clean, frontend build and lint clean)
 ### Key files to read first
-- bot/app/models.py (Profile, Position, Order, Trade with profile_id and horizon)
-- bot/alembic/versions/0002_add_profiles_and_horizon.py
+- bot/app/models.py (Profile, Position, Order, Trade, LLMCall, LLMCache)
+- bot/alembic/versions/0003_add_llm_tables.py
+- bot/app/llm/gateway.py
 - bot/app/telegram_service.py
 - contract/openapi.yaml (v0.10.0)
-- bot/README.md
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-12 - [contract none] WP-40 merged (PR #26): LLM gateway with priority fallback chain (Gemini Flash Lite, Groq, OpenRouter), daily quota tracker (<60 calls/day), per-provider circuit breaker, SHA256 cache, Alembic 0003, and live /system/status llm_calls_today meter - utkrist - ready for news scoring (WP-42) and earnings extraction (WP-51)
 - 2026-11-12 - [contract none] WP-31 merged (PR #25): trade entry/exit alerts, multi-profile daily digest, operator commands (/positions, /orders, /pnl, /risk, /digest), and endpoints POST /telegram/alert/trade, /exit, /digest - utkrist - ready for tick engine integration (WP-12) and decision journal alerts (WP-32/WP-40)
 - 2026-11-12 - [workload redistribution proposed] Utkrist proposed taking over WP-31 (trade alerts, daily digests, query commands building on WP-13) and WP-40 (LLM gateway with quota management) to balance load with Shaan - utkrist - enables parallel progress while Shaan implements WP-12 tick loop and WP-20 Upstox adapter
 - 2026-11-12 - [contract v0.10.0] multi-profile and horizon architecture merged (PR #24): Alembic 0002, profiles table, profile_id and horizon (INTRADAY/SWING) on orders, positions, trades; TIME_STOP/MAX_HOLD exit reasons; GET /profiles and profile_id query filters; 5 new config keys - utkrist - bot/web: ready for WP-12 tick loop and WP-22 paper accounting
