@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     telegram_webhook_secret: str | None = None
     telegram_allowed_user_ids: str = ""
 
+    # LLM Gateway settings (WP-40).
+    gemini_api_key: str | None = None
+    groq_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    cf_ai_token: str | None = None
+    cf_account_id: str | None = None
+    llm_default_provider: str = "gemini"
+    llm_cache_enabled: bool = True
+
     @property
     def allowed_telegram_users(self) -> set[int]:
         ids: set[int] = set()
