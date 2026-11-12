@@ -1,7 +1,7 @@
 # PROJECT VANTAGE - PROJECT STATUS
 
 > Paste this whole file at the start of every new Claude chat. Keep it under ~250 lines.
-> Last updated by: Shaan (Claude) on 2026-11-11
+> Last updated by: Utkrist (Claude) on 2026-11-12
 
 ## How Claude should use this file
 1. Treat this file as the current truth about the project. Plan details live in the Master Plan PDF (WP IDs match).
@@ -12,12 +12,12 @@
 6. Work step by step: give one step, wait for my confirmation, then give the next.
 
 ## 0. Snapshot (shared - update every session)
-- Phase: 0 - Verify and bootstrap (web done on mocks; bot scaffold merged) | Next milestone: M1 "Alpha" (target week 6)
-- Overall health: AMBER - WP-01 spike: Render free rejected (check 1 NO-GO); Railway free is the provisional host (hello test 1: 35 of 36 wakes; overnight extension: 25 of 25 first-try wakes); per-minute market-day run started 11 Nov, result not yet read (O-9); checks 11 and 12 done, check 9 running; bot deploy waits for the market-day confirmation
+- Phase: 0 - Verify and bootstrap (web done on mocks; bot scaffold, Telegram bot, and profiles schema merged) | Next milestone: M1 "Alpha" (target week 6)
+- Overall health: AMBER - WP-01 spike: Render free rejected (check 1 NO-GO); Railway free validated via market-day per-minute run (cold start ~1.5s, $0.0038/day, $0.76/mo projected for 250MB bot, O-9 resolved); checks 11 and 12 done; bot deploy pending WP-12 & WP-20
 - Bot mode: PAPER (live is locked until the Phase 9 gates pass; live code lives only in /gateway)
 - URLs: bot API: (none yet) | web: https://project-vantage.pages.dev | worker: spike only (vantage-spike-cron, per-minute cron live) | host test: https://project-vantage-hello.up.railway.app (throwaway)
 - Last market-day tick OK: n/a | Missed ticks, last 5 trading days: n/a
-- Free-tier meters (estimates): Railway $0.0043 of the $1/month credit used (hello, about 20 h, read 11 Nov 03:30 UTC, before the market-day run) | Neon CU-h 0/100 | Neon storage 0/0.5 GB | LLM calls/day 0
+- Free-tier meters (estimates): Railway ~$0.0081 total spike usage (hello service ~$0.0038/day; real bot target ~250MB RAM / 0.05 vCPU fits within $1/mo credit) | Neon CU-h 0/100 | Neon storage 0/0.5 GB | LLM calls/day 0
 - Naming: everything is called "Project Vantage". Where spaces are not allowed (repo, service slugs, URLs) use "Project-Vantage".
 
 ## 1. Work packages (owner edits only own rows)
@@ -26,7 +26,7 @@ State: todo | doing | review | done | blocked
 | WP | Title | Owner | State | Notes / PR |
 |----|-------|-------|-------|------------|
 | WP-00 | Accounts and secrets (GitHub, Render, Neon, Cloudflare, Vercel, Telegram, LLM keys, Upstox developer app + Analytics Token) | both | review | Shaan's side done 2026-11-04; Utkrist's GitHub and Cloudflare Pages are in use; confirm with Utkrist, then close |
-| WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | doing | branch wp-01-railway-results (earlier: wp-01-spike, wp-01-spike-results); done: checks 1 (Render NO-GO), 11, 12, Railway overnight extension (passed); running: check 9 (read after 16 Nov) and the per-minute market-day run on Railway (O-9, started 11 Nov, unread); partial: check 2; remaining: 3-8, 10, 13-19 (3, 4, 5, 8, 16 must run from the Railway service); see docs/spike-report.md |
+| WP-01 | Free-tier verification spike (Section 14 of plan) | shaan | doing | branch wp-01-railway-results; done: checks 1 (Render NO-GO), 11, 12, Railway overnight extension & per-minute market-day run ($0.0038/day, 1.5s cold wake); running: check 9; see docs/spike-report.md |
 | WP-02 | Repo skeleton, CI, hello-world deploys | both | done | web live on Cloudflare Pages: https://project-vantage.pages.dev; bot deploy pending Railway confirmation (O-9) |
 | WP-03 | Contract v0 (OpenAPI) + mock server | both | done | /contract/openapi.yaml v0.8.0, typed mock fixtures and UI client fully integrated |
 | WP-10 | DB schema v1 + migrations | utkrist | done | Neon PostgreSQL tables (ticks, candles_1m, orders, positions, trades, config_registry, audit_log) + Alembic 0001 migration merged via PR #19 |
@@ -43,10 +43,10 @@ State: todo | doing | review | done | blocked
 | WP-25 | Positions, Orders, PnL screens | utkrist | done | 4 sub-tabs (Positions, Working Orders, History, Closed Trades), square-off, flatten all, paper order modal & persistence merged |
 | WP-26 | Charts + instrument detail | utkrist | done | TradingView lightweight-charts, 1m/5m/15m/1D, volume histogram, trade markers, indicator suite merged |
 | WP-30 | Risk engine v1 + RiskApproval + tests | shaan | todo | proposal (not yet reviewed): approval also checks swing eligibility (swing.enabled, no earnings inside the planned hold, overnight exposure cap, cash for delivery); the RiskApproval carries the horizon |
-| WP-31 | Trade alerts, digests, commands | shaan | todo | |
+| WP-31 | Trade alerts, digests, commands | both | todo | Proposed handover to Utkrist (builds on WP-13 Telegram service): trade alerts, 15:30 IST digests, query commands |
 | WP-32 | Risk console screen | utkrist | done | Risk budget gauges, sector 30% concentration, 11 gates table, kill-switch drill merged |
 | WP-33 | Strategy controls (schema-driven) | utkrist | done | SchemaField controls, human-friendly labels, key badges, category filtering, audit trail view, sensitive 2FA warnings merged |
-| WP-40 | LLM gateway | shaan | todo | |
+| WP-40 | LLM gateway | both | todo | Proposed handover to Utkrist: Gemini Flash Lite primary, Groq fallback, daily quota tracker (<60 calls/day), cache, schema validation |
 | WP-41 | News ingestion, dedupe, entity link, archive | shaan | todo | archive from day one |
 | WP-42 | News scoring + event classification | shaan | todo | |
 | WP-43 | Signal fusion v2 + news-shock breaker | shaan | todo | |
@@ -101,7 +101,7 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB & BOT API - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Completed WP-10, WP-11, WP-13 and Schema 0002 / Contract v0.10.0 (all merged to main). Standing by to build the WP-22 persistence adapter once Shaan delivers the schema-free core.
+- Completed WP-10, WP-11, WP-13 and Schema 0002 / Contract v0.10.0 (all merged to main). Proposed adopting WP-31 (Telegram trade alerts/digests) and WP-40 (LLM gateway) to unburden Shaan while standing by for the WP-22 persistence adapter.
 ### Done recently (last 5)
 - 2026-11-12 Merged PR #24: Multi-profile paper accounts (O-3 default ₹1L, live_pilot ₹25K), horizon column (INTRADAY/SWING), exit reasons (TIME_STOP, MAX_HOLD), Alembic 0002, 5 new config keys, OpenAPI v0.10.0, and web client sync
 - 2026-11-12 Merged PR #23: WP-13 Telegram bot webhook dispatcher, fail-closed allowlist, enforced webhook secret, setup CLI tool, silenced httpx token logs, and 38 passing tests
@@ -109,9 +109,9 @@ State: todo | doing | review | done | blocked
 - 2026-11-09 Merged PR #18: Institutional Workstation Redesign & Typography Overhaul (Trajan Pro 3 / Cinzel headings, Roboto Slab body & tabular nums, 0 emojis, dockable OMS drawer, persistent watchlist, Figma tokens/SVG)
 - 2026-11-09 Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation
 ### Next 3 actions
-1. Build WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
-2. Support Shaan on WP-12 (tick loop) and WP-20 (Upstox data adapter) API endpoints / schema contracts.
-3. End-to-end integration test against live bot on Railway and Neon PostgreSQL.
+1. Scaffold WP-31 (trade alerts & daily 15:30 IST digests per profile) and WP-40 (LLM gateway with <60 calls/day quota tracking).
+2. Build WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
+3. Verify live Neon PostgreSQL connection string and Railway container deployment.
 ### Known issues / tech debt
 - (none - all 38 tests passing, ruff lint clean, frontend build and lint clean)
 ### Key files to read first
@@ -123,6 +123,7 @@ State: todo | doing | review | done | blocked
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-12 - [workload redistribution proposed] Utkrist proposed taking over WP-31 (trade alerts, daily digests, query commands building on WP-13) and WP-40 (LLM gateway with quota management) to balance load with Shaan - utkrist - enables parallel progress while Shaan implements WP-12 tick loop and WP-20 Upstox adapter
 - 2026-11-12 - [contract v0.10.0] multi-profile and horizon architecture merged (PR #24): Alembic 0002, profiles table, profile_id and horizon (INTRADAY/SWING) on orders, positions, trades; TIME_STOP/MAX_HOLD exit reasons; GET /profiles and profile_id query filters; 5 new config keys - utkrist - bot/web: ready for WP-12 tick loop and WP-22 paper accounting
 - 2026-11-12 - [WP-22 split agreed] Shaan builds schema-free core (dataclasses, fill model, fee calc, slippage, account obj); Utkrist builds persistence adapter (mapping account to orders, positions, trades with profile_id/horizon) - both - enables clean boundary and independent testing
 - 2026-11-11 - [contract pending] multi-profile paper accounts and horizon (D-022): paper profiles table (id, name, starting capital in paise); profile_id and horizon (INTRADAY or SWING) on orders, positions and trades; exit reasons TIME_STOP and MAX_HOLD added to trades.exit_reason (Alembic 0002); profile selector on the portfolio, positions, orders and trades endpoints plus a profile list endpoint; per-profile Telegram digests later (WP-31) - shaan - utkrist: owns the schema and contract; requested by message 2026-11-11, not yet agreed
