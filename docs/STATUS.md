@@ -32,12 +32,12 @@ State: todo | doing | review | done | blocked
 | WP-10 | DB schema v1 + migrations | utkrist | done | Neon PostgreSQL tables (ticks, candles_1m, orders, positions, trades, config_registry, audit_log) + Alembic 0001 migration merged via PR #19 |
 | WP-11 | Control plane, config registry, audit, auth | utkrist | done | FastAPI endpoints (/api/v1/health, /config, /status, /audit), Pydantic schemas from openapi.yaml v0.9.0, admin key auth merged via PR #19 |
 | WP-12 | Tick framework, locks, calendar | shaan | todo | tick every minute, decisions on 5-minute closes (D-021); coordinate with Utkrist on TickRun and SystemState.halted; keep RAM lean (target about 250 MB, D-019) |
-| WP-13 | Telegram skeleton (send, webhook, allowlist) | utkrist | review | Telegram dispatcher, webhook receiver, operator allowlist, /status, /kill, /resume, 2FA drills (branch wp-13-telegram-bot) |
+| WP-13 | Telegram skeleton (send, webhook, allowlist) | utkrist | done | Webhook receiver, fail-closed allowlist, secret check, /kill, /resume, 2FA drills, setup CLI merged via PR #23 |
 | WP-14 | Design system + app shell | utkrist | done | Direction A tokens, AppHeader, NavigationBar, DenseTable, StatCard, PnlDisplay, Views merged |
 | WP-15 | Overview + Health screens (mock data) | utkrist | done | Executive KPIs, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0 |
 | WP-20 | Data adapter (Upstox Analytics Token), rate limits, expiry warning | shaan | todo | |
 | WP-21 | Bars, indicators, NIFTY50 universe | shaan | todo | |
-| WP-22 | Paper broker, fees, slippage, accounting | shaan | todo | proposed handover to Utkrist (he owns the schema), pending his answer; must support several paper profiles (D-022): each with its own capital, sizing, positions, orders, trades; fee model from upstox.com/chargeslist |
+| WP-22 | Paper broker, fees, slippage, accounting | both | todo | Split agreed: Shaan builds schema-free core (dataclasses, fill model, fee calc, slippage, account obj); Utkrist builds persistence adapter (orders, positions, trades mapping with profile_id and horizon) |
 | WP-23 | Strategy engine v1 + decision journal | shaan | todo | proposal (not yet reviewed): each signal carries a horizon tag INTRADAY or SWING from fixed rules, no LLM |
 | WP-24 | Historical backfill + backtest data archive | shaan | todo | start early; chunks of 30 days or less, keys NSE_EQ\|ISIN (check 12) |
 | WP-25 | Positions, Orders, PnL screens | utkrist | done | 4 sub-tabs (Positions, Working Orders, History, Closed Trades), square-off, flatten all, paper order modal & persistence merged |
@@ -101,28 +101,30 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB & BOT API - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Completed WP-10 & WP-11 (merged to main via PR #19). Completed WP-13 (Telegram Bot Skeleton & Webhook Dispatcher) on branch `wp-13-telegram-bot` with 34 tests passing and 0 warnings.
+- Completed WP-10, WP-11, WP-13 and Schema 0002 / Contract v0.10.0 (all merged to main). Standing by to build the WP-22 persistence adapter once Shaan delivers the schema-free core.
 ### Done recently (last 5)
-- 2026-11-09 Completed WP-13: Telegram webhook receiver (/api/v1/telegram/webhook), secret token verification, operator user-id allowlist, /status, /kill emergency circuit breaker, /resume, /pending, /confirm 2FA approval drill, inline keyboard buttons, and 9 unit tests
+- 2026-11-12 Merged PR #24: Multi-profile paper accounts (O-3 default ₹1L, live_pilot ₹25K), horizon column (INTRADAY/SWING), exit reasons (TIME_STOP, MAX_HOLD), Alembic 0002, 5 new config keys, OpenAPI v0.10.0, and web client sync
+- 2026-11-12 Merged PR #23: WP-13 Telegram bot webhook dispatcher, fail-closed allowlist, enforced webhook secret, setup CLI tool, silenced httpx token logs, and 38 passing tests
 - 2026-11-09 Merged PR #19: WP-10 PostgreSQL Schema v1 & WP-11 FastAPI Control Plane into main (31 files, 25 tests, GitHub Actions CI)
-- 2026-11-09 Backend work redistribution agreed with Shaan: Utkrist takes WP-10, WP-11, WP-13; Shaan focuses on WP-01 (spike/host), WP-12 (tick loop), and WP-20 (Upstox feed)
 - 2026-11-09 Merged PR #18: Institutional Workstation Redesign & Typography Overhaul (Trajan Pro 3 / Cinzel headings, Roboto Slab body & tabular nums, 0 emojis, dockable OMS drawer, persistent watchlist, Figma tokens/SVG)
-- 2026-11-09 Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation, and 3-step armed switch (v0.8.0)
+- 2026-11-09 Completed WP-95: Live Execution Gateway Control Screen, Phase 9 locked gates strip (10 gates), daily Upstox 2FA order token flow, static IP heartbeat (203.0.113.42), 3-way broker OMS reconciliation
 ### Next 3 actions
-1. Open PR for branch `wp-13-telegram-bot` and review with Shaan.
-2. Coordinate with Shaan on WP-12 (tick loop) integration with `TickRun` and `SystemState.halted` checks.
-3. Test against live Neon PostgreSQL connection string and register Upstox developer redirect URI.
+1. Build WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
+2. Support Shaan on WP-12 (tick loop) and WP-20 (Upstox data adapter) API endpoints / schema contracts.
+3. End-to-end integration test against live bot on Railway and Neon PostgreSQL.
 ### Known issues / tech debt
-- (none - all 34 tests passing, ruff lint clean)
+- (none - all 38 tests passing, ruff lint clean, frontend build and lint clean)
 ### Key files to read first
+- bot/app/models.py (Profile, Position, Order, Trade with profile_id and horizon)
+- bot/alembic/versions/0002_add_profiles_and_horizon.py
 - bot/app/telegram_service.py
-- bot/app/telegram_client.py
-- bot/tests/test_telegram.py
-- contract/openapi.yaml
+- contract/openapi.yaml (v0.10.0)
 - bot/README.md
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-12 - [contract v0.10.0] multi-profile and horizon architecture merged (PR #24): Alembic 0002, profiles table, profile_id and horizon (INTRADAY/SWING) on orders, positions, trades; TIME_STOP/MAX_HOLD exit reasons; GET /profiles and profile_id query filters; 5 new config keys - utkrist - bot/web: ready for WP-12 tick loop and WP-22 paper accounting
+- 2026-11-12 - [WP-22 split agreed] Shaan builds schema-free core (dataclasses, fill model, fee calc, slippage, account obj); Utkrist builds persistence adapter (mapping account to orders, positions, trades with profile_id/horizon) - both - enables clean boundary and independent testing
 - 2026-11-11 - [contract pending] multi-profile paper accounts and horizon (D-022): paper profiles table (id, name, starting capital in paise); profile_id and horizon (INTRADAY or SWING) on orders, positions and trades; exit reasons TIME_STOP and MAX_HOLD added to trades.exit_reason (Alembic 0002); profile selector on the portfolio, positions, orders and trades endpoints plus a profile list endpoint; per-profile Telegram digests later (WP-31) - shaan - utkrist: owns the schema and contract; requested by message 2026-11-11, not yet agreed
 - 2026-11-11 - [contract none] new config registry keys requested: swing.enabled (false), swing.max_hold_days (10, max 10), intraday.squareoff_time (default 15:10 IST, editable), intraday.carry_to_swing_enabled (false), strategy.decision_timeframe (1m or 5m, default 5m); starting capital lives on the paper profile (default INR 1,00,000), not as a single key - shaan - utkrist: add to config_registry and the mock config
 - 2026-11-11 - [contract none] bot host (O-9): Railway free passed the hello test (35 of 36 wakes, median 1.4 s) and the overnight extension (25 of 25), and is the provisional host; it sleeps after about 6 to 10 minutes idle and wakes on the next request, and dashboard or Telegram traffic wakes it too (cost). The $1 monthly credit means the bot should stay around 250 MB RAM or less. A stateless redesign is needed only if Railway fails and Vercel is chosen - shaan - bot/web: do not assume a long-lived process between ticks; avoid polling the bot from the dashboard when the market is closed
