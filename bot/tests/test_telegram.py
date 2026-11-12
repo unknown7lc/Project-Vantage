@@ -1,7 +1,17 @@
+from datetime import UTC, datetime
+from decimal import Decimal
 from unittest.mock import patch
 
-from app.models import AuditLog, ConfigRegistry, SystemState
+from app.models import (
+    AuditLog,
+    ConfigRegistry,
+    Order,
+    Position,
+    SystemState,
+    Trade,
+)
 from app.settings import Settings, get_settings
+from app.telegram_service import format_exit_alert, format_trade_alert
 from tests.conftest import ADMIN_HASH
 
 TEST_CHAT_ID = 123456789
@@ -339,3 +349,293 @@ def test_telegram_setup_cli_helpers():
             assert deleted["ok"] is True
     finally:
         patch.stopall()
+
+
+def test_positions_command(client, session):
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://",
+        telegram_chat_id=str(TEST_CHAT_ID),
+        telegram_allowed_user_ids=str(OPERATOR_USER_ID),
+    )
+
+    # 1. No open positions
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/positions"))
+        assert mock_send.called
+        assert "No open positions" in mock_send.call_args[0][0]
+
+    # 2. Add open position
+    pos = Position(
+        id="pos_rel_1",
+        profile_id="default",
+        symbol="RELIANCE",
+        side="BUY",
+        quantity=10,
+        entry_price=Decimal("2500.00"),
+        stop_loss=Decimal("2450.00"),
+        target=Decimal("2600.00"),
+        strategy="trend_breakout",
+        horizon="INTRADAY",
+        mode="PAPER",
+        opened_at=datetime.now(UTC),
+    )
+    session.add(pos)
+    session.commit()
+
+    # 3. Query all positions
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/positions"))
+        assert mock_send.called
+        sent = mock_send.call_args[0][0]
+        assert "OPEN POSITIONS" in sent
+        assert "RELIANCE" in sent
+        assert "BUY x 10" in sent
+        assert "₹2,500.00" in sent
+
+    # 4. Filter by profile
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/positions live_pilot"))
+        assert mock_send.called
+        assert "No open positions for profile 'live_pilot'" in mock_send.call_args[0][0]
+
+
+def test_orders_command(client, session):
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://",
+        telegram_chat_id=str(TEST_CHAT_ID),
+        telegram_allowed_user_ids=str(OPERATOR_USER_ID),
+    )
+
+    # 1. No orders today
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/orders"))
+        assert mock_send.called
+        assert "No orders placed today" in mock_send.call_args[0][0]
+
+    # 2. Add an order
+    ord1 = Order(
+        id="ord_tcs_1",
+        profile_id="default",
+        symbol="TCS",
+        side="BUY",
+        order_type="LIMIT",
+        quantity=5,
+        price=Decimal("3500.00"),
+        status="PENDING",
+        strategy="trend_pullback",
+        horizon="INTRADAY",
+        mode="PAPER",
+        placed_at=datetime.now(UTC),
+    )
+    session.add(ord1)
+    session.commit()
+
+    # 3. Query orders
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/orders"))
+        assert mock_send.called
+        sent = mock_send.call_args[0][0]
+        assert "TODAY'S ORDERS" in sent
+        assert "TCS" in sent
+        assert "PENDING" in sent
+        assert "₹3,500.00" in sent
+
+
+def test_pnl_command(client, session):
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://",
+        telegram_chat_id=str(TEST_CHAT_ID),
+        telegram_allowed_user_ids=str(OPERATOR_USER_ID),
+    )
+
+    # 1. Add trade
+    trade = Trade(
+        id="trd_infy_1",
+        profile_id="default",
+        position_id="pos_infy_1",
+        symbol="INFY",
+        side="BUY",
+        quantity=20,
+        entry_price=Decimal("1500.00"),
+        exit_price=Decimal("1550.00"),
+        realized_pnl_paise=100000,  # ₹1,000.00
+        fees_paise=4000,            # ₹40.00
+        r_multiple=Decimal("2.0"),
+        strategy="gap_continuation",
+        horizon="INTRADAY",
+        mode="PAPER",
+        exit_reason="TARGET_HIT",
+        opened_at=datetime.now(UTC),
+        closed_at=datetime.now(UTC),
+    )
+    session.add(trade)
+    session.commit()
+
+    # 2. Check /pnl
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/pnl"))
+        assert mock_send.called
+        sent = mock_send.call_args[0][0]
+        assert "PNL SUMMARY" in sent
+        assert "Default Paper Profile" in sent
+        assert "+₹1,000.00" in sent
+        assert "1W / 0L" in sent
+        assert "100% win rate" in sent
+
+    # 3. Check /pnl with unknown profile
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/pnl unknown_profile"))
+        assert mock_send.called
+        assert "Profile not found" in mock_send.call_args[0][0]
+
+
+def test_risk_and_digest_commands(client, session):
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite://",
+        telegram_chat_id=str(TEST_CHAT_ID),
+        telegram_allowed_user_ids=str(OPERATOR_USER_ID),
+    )
+
+    # Test /risk
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/risk"))
+        assert mock_send.called
+        sent = mock_send.call_args[0][0]
+        assert "RISK ENGINE & CIRCUIT BREAKER CONSOLE" in sent
+        assert "System State" in sent
+        assert "Open Positions:" in sent
+        assert "Daily Loss Circuit Breaker:" in sent
+
+    # Test /digest
+    with patch("app.api.send_telegram_message") as mock_send:
+        client.post("/api/v1/telegram/webhook", json=_make_msg("/digest"))
+        assert mock_send.called
+        sent = mock_send.call_args[0][0]
+        assert "PROJECT VANTAGE DAILY DIGEST" in sent
+        assert "default" in sent
+        assert "System Telemetry & Risk" in sent
+
+
+def test_trade_alert_formatter_and_endpoint(client, admin):
+    # Unit test formatter
+    msg = format_trade_alert(
+        symbol="RELIANCE",
+        side="BUY",
+        quantity=42,
+        horizon="INTRADAY",
+        profile_id="default",
+        entry_price=2918.40,
+        stop_loss=2884.10,
+        target=2986.00,
+        risk_paise=144100,
+        risk_pct=0.14,
+        size_pct=12.3,
+        strategy="trend_breakout",
+        confidence=0.71,
+        reasons=[
+            "Closed above 20-day high on 1.9x average volume",
+            "News: refinery margin upgrade, score +0.62 (materiality high)",
+            "Sector (Energy) exposure after trade: 17% / cap 30%",
+        ],
+        risk_gate_status="APPROVED (all 11 checks passed)",
+        journal_id="dec_01J9",
+        tick_time="10:20 IST",
+        mode="PAPER",
+    )
+    assert "[PAPER] <b>BUY RELIANCE x 42 [INTRADAY]</b>" in msg
+    assert "Profile: <code>default</code>" in msg
+    assert "Entry: ₹2,918.40" in msg
+    assert "Risk: ₹1,441.00 (0.14% of equity)" in msg
+    assert "Confidence: 0.71" in msg
+    assert "1. Closed above 20-day high" in msg
+    assert "Risk gate: <b>APPROVED (all 11 checks passed)</b>" in msg
+    assert "Journal: <code>/decisions/dec_01J9</code>" in msg
+
+    # API Endpoint test
+    with patch("app.telegram_service.send_telegram_message", return_value=True) as mock_send:
+        payload = {
+            "symbol": "RELIANCE",
+            "side": "BUY",
+            "quantity": 42,
+            "horizon": "INTRADAY",
+            "profile_id": "default",
+            "entry_price": 2918.40,
+            "stop_loss": 2884.10,
+            "target": 2986.00,
+            "risk_paise": 144100,
+            "risk_pct": 0.14,
+            "size_pct": 12.3,
+            "strategy": "trend_breakout",
+            "confidence": 0.71,
+            "reasons": ["Breakout above resistance"],
+            "risk_gate_status": "APPROVED",
+        }
+        r = client.post("/api/v1/telegram/alert/trade", json=payload, headers=admin)
+        assert r.status_code == 200
+        assert r.json() == {"ok": True, "sent": True}
+        assert mock_send.called
+        assert "BUY RELIANCE x 42" in mock_send.call_args[0][0]
+
+
+def test_exit_alert_formatter_and_endpoint(client, admin):
+    # Unit test formatter
+    msg = format_exit_alert(
+        symbol="RELIANCE",
+        side="BUY",
+        quantity=42,
+        horizon="INTRADAY",
+        profile_id="default",
+        entry_price=2918.40,
+        exit_price=2986.00,
+        realized_pnl_paise=283920,
+        realized_pnl_pct=2.32,
+        r_multiple=2.0,
+        exit_reason="TARGET_HIT",
+        strategy="trend_breakout",
+        holding_time="45m",
+        mode="PAPER",
+    )
+    assert "[PAPER] <b>EXIT RELIANCE x 42 [INTRADAY]</b>" in msg
+    assert "Profile: <code>default</code>" in msg
+    assert "Exit: ₹2,986.00 (Entry: ₹2,918.40)" in msg
+    assert "Realized PnL: 🟢 +₹2,839.20 (+2.32%) | R-Multiple: +2.0R" in msg
+    assert "Reason: <b>TARGET_HIT</b>" in msg
+    assert "Holding Time: 45m" in msg
+
+    # API Endpoint test
+    with patch("app.telegram_service.send_telegram_message", return_value=True) as mock_send:
+        payload = {
+            "symbol": "RELIANCE",
+            "side": "BUY",
+            "quantity": 42,
+            "horizon": "INTRADAY",
+            "profile_id": "default",
+            "entry_price": 2918.40,
+            "exit_price": 2986.00,
+            "realized_pnl_paise": 283920,
+            "realized_pnl_pct": 2.32,
+            "r_multiple": 2.0,
+            "exit_reason": "TARGET_HIT",
+            "strategy": "trend_breakout",
+            "holding_time": "45m",
+        }
+        r = client.post("/api/v1/telegram/alert/exit", json=payload, headers=admin)
+        assert r.status_code == 200
+        assert r.json() == {"ok": True, "sent": True}
+        assert mock_send.called
+        assert "EXIT RELIANCE x 42" in mock_send.call_args[0][0]
+
+
+def test_daily_digest_api_endpoint(client, admin):
+    with patch("app.telegram_service.send_telegram_message", return_value=True) as mock_send:
+        r = client.post(
+            "/api/v1/telegram/digest",
+            json={},
+            headers=admin,
+        )
+        assert r.status_code == 200
+        res = r.json()
+        assert res["ok"] is True
+        assert res["sent"] is True
+        assert "PROJECT VANTAGE DAILY DIGEST" in res["digest"]
+        assert mock_send.called

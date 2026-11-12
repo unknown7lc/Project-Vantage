@@ -25,15 +25,24 @@ from app.schemas import (
     ConfigEntry,
     ConfigUpdateRequest,
     ConfigUpdateResponse,
+    DailyDigestRequest,
+    ExitAlertRequest,
     FreeTierMeters,
     HealthResponse,
     ProfileResponse,
     SystemStatusResponse,
+    TradeAlertRequest,
 )
 from app.security import require_admin
 from app.settings import Settings, get_settings
 from app.telegram_client import make_inline_approval_keyboard, send_telegram_message
-from app.telegram_service import process_telegram_update
+from app.telegram_service import (
+    format_daily_digest,
+    process_telegram_update,
+    send_daily_digest,
+    send_exit_alert,
+    send_trade_alert,
+)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -229,4 +238,73 @@ def post_telegram_alert(
     """Broadcast an alert message to the primary Telegram operator channel."""
     sent = send_telegram_message(body.text, chat_id=body.chat_id)
     return {"ok": True, "sent": sent}
+
+
+@router.post("/telegram/alert/trade", tags=["telegram"])
+def post_telegram_trade_alert(
+    body: TradeAlertRequest,
+    _: str = Depends(require_admin),
+) -> dict[str, Any]:
+    """Broadcast an entry trade alert to the operator Telegram channel."""
+    sent = send_trade_alert(
+        symbol=body.symbol,
+        side=body.side,
+        quantity=body.quantity,
+        entry_price=body.entry_price,
+        stop_loss=body.stop_loss,
+        target=body.target,
+        risk_paise=body.risk_paise,
+        risk_pct=body.risk_pct,
+        size_pct=body.size_pct,
+        strategy=body.strategy,
+        confidence=body.confidence,
+        reasons=body.reasons,
+        risk_gate_status=body.risk_gate_status,
+        journal_id=body.journal_id,
+        tick_time=body.tick_time,
+        profile_id=body.profile_id,
+        horizon=body.horizon,
+        mode=body.mode,
+    )
+    return {"ok": True, "sent": sent}
+
+
+@router.post("/telegram/alert/exit", tags=["telegram"])
+def post_telegram_exit_alert(
+    body: ExitAlertRequest,
+    _: str = Depends(require_admin),
+) -> dict[str, Any]:
+    """Broadcast an exit / square-off alert to the operator Telegram channel."""
+    sent = send_exit_alert(
+        symbol=body.symbol,
+        side=body.side,
+        quantity=body.quantity,
+        entry_price=body.entry_price,
+        exit_price=body.exit_price,
+        realized_pnl_paise=body.realized_pnl_paise,
+        realized_pnl_pct=body.realized_pnl_pct,
+        exit_reason=body.exit_reason,
+        strategy=body.strategy,
+        r_multiple=body.r_multiple,
+        holding_time=body.holding_time,
+        profile_id=body.profile_id,
+        horizon=body.horizon,
+        mode=body.mode,
+    )
+    return {"ok": True, "sent": sent}
+
+
+@router.post("/telegram/digest", tags=["telegram"])
+def post_telegram_daily_digest(
+    body: DailyDigestRequest | None = None,
+    session: Session = Depends(get_session),
+    _: str = Depends(require_admin),
+) -> dict[str, Any]:
+    """Generate and broadcast the daily market performance digest."""
+    target_d = None
+    if body and body.target_date:
+        target_d = datetime.strptime(body.target_date, "%Y-%m-%d").date()
+    sent = send_daily_digest(session, target_date=target_d)
+    digest_text = format_daily_digest(session, target_date=target_d)
+    return {"ok": True, "sent": sent, "digest": digest_text}
 

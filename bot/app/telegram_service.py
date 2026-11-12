@@ -1,4 +1,4 @@
-"""WP-13: Telegram command handlers and update dispatcher.
+"""WP-13 & WP-31: Telegram command handlers, update dispatcher and trade alert reporting.
 
 Processes incoming Telegram updates (messages and inline callback queries).
 Guards commands with the operator user-id allowlist and executes control operations:
@@ -8,10 +8,15 @@ Guards commands with the operator user-id allowlist and executes control operati
 - /pending: Lists pending sensitive config change requests
 - /confirm <id>: Applies a pending sensitive change (WP-11 2FA drill)
 - /reject <id>: Rejects a pending sensitive change
+- /positions [profile]: Open positions per profile
+- /orders [profile]: Today's working and filled orders
+- /pnl [profile]: Realized PnL, win rate, and equity per profile
+- /risk: Risk budgets, circuit breaker limits, sector caps
+- /digest: End-of-day market performance digest
 """
 
 import logging
-from datetime import UTC
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -19,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app import config_service as cfg
 from app.market_clock import (
+    IST,
     expected_ticks_so_far,
     ist_midnight,
     now_ist,
@@ -27,13 +33,20 @@ from app.market_clock import (
 from app.models import (
     AuditLog,
     ConfigChangeRequest,
+    Order,
     Position,
+    Profile,
     SystemState,
     TickRun,
+    Trade,
     utcnow,
 )
 from app.settings import Settings
-from app.telegram_client import answer_callback_query, make_inline_approval_keyboard
+from app.telegram_client import (
+    answer_callback_query,
+    make_inline_approval_keyboard,
+    send_telegram_message,
+)
 
 logger = logging.getLogger("telegram_service")
 
@@ -64,13 +77,19 @@ def verify_user_authorization(user_id: int | None, settings: Settings) -> None:
 def format_help_message() -> str:
     return (
         "⚡ <b>PROJECT VANTAGE CONTROL BOT</b>\n\n"
-        "<b>Available Commands:</b>\n"
+        "<b>Control Commands:</b>\n"
         "• /status — System mode, session phase, kill-switch & tick health\n"
         "• /kill &lt;reason&gt; — 🚨 Emergency halt (blocks all new trading)\n"
         "• /resume — Resume normal trading after emergency halt\n"
         "• /pending — View pending sensitive config change requests\n"
         "• /confirm &lt;id&gt; — Approve sensitive change (2FA drill)\n"
-        "• /reject &lt;id&gt; — Reject sensitive change\n"
+        "• /reject &lt;id&gt; — Reject sensitive change\n\n"
+        "<b>Portfolio & Risk Commands (WP-31):</b>\n"
+        "• /positions [profile] — View active open positions\n"
+        "• /orders [profile] — View today's working & filled orders\n"
+        "• /pnl [profile] — View realized PnL & win rate breakdown\n"
+        "• /risk — View risk budget, leverage caps & circuit breakers\n"
+        "• /digest — Generate end-of-day market digest\n\n"
         "• /help — Show this message"
     )
 
@@ -242,6 +261,382 @@ def handle_reject(session: Session, actor: str, request_id: str) -> str:
         return f"❌ <b>Rejection Failed:</b> {exc}"
 
 
+def handle_positions(session: Session, profile_id: str | None = None) -> str:
+    query = select(Position).order_by(Position.opened_at.desc())
+    if profile_id:
+        query = query.where(Position.profile_id == profile_id.strip())
+    positions = list(session.scalars(query))
+    if not positions:
+        target = f" for profile '{profile_id.strip()}'" if profile_id else ""
+        return f"ℹ️ <b>No open positions{target}.</b>"
+
+    lines = ["📊 <b>OPEN POSITIONS:</b>\n"]
+    for p in positions:
+        entry = float(p.entry_price)
+        stop = float(p.stop_loss)
+        target = float(p.target)
+        lines.append(
+            f"• <b>{p.symbol}</b> {p.side} x {p.quantity} [<code>{p.horizon}</code>]\n"
+            f"  <b>Profile:</b> <code>{p.profile_id}</code>\n"
+            f"  <b>Entry:</b> ₹{entry:,.2f} | <b>Stop:</b> ₹{stop:,.2f} | "
+            f"<b>Target:</b> ₹{target:,.2f}\n"
+            f"  <b>Strategy:</b> <code>{p.strategy}</code>\n"
+        )
+    return "\n".join(lines)
+
+
+def handle_orders(session: Session, profile_id: str | None = None) -> str:
+    now = now_ist()
+    since = ist_midnight(now).astimezone(UTC)
+    query = select(Order).where(Order.placed_at >= since).order_by(Order.placed_at.desc())
+    if profile_id:
+        query = query.where(Order.profile_id == profile_id.strip())
+    orders = list(session.scalars(query))
+    if not orders:
+        target = f" for profile '{profile_id.strip()}'" if profile_id else ""
+        return f"ℹ️ <b>No orders placed today{target}.</b>"
+
+    lines = ["📝 <b>TODAY'S ORDERS:</b>\n"]
+    for o in orders:
+        status_icon = "⏳" if o.status == "PENDING" else ("✅" if o.status == "FILLED" else "❌")
+        price = float(o.price)
+        lines.append(
+            f"• {status_icon} <b>{o.symbol}</b> {o.side} {o.order_type} x {o.quantity} "
+            f"@ ₹{price:,.2f}\n"
+            f"  <b>Status:</b> <code>{o.status}</code> | "
+            f"<b>Profile:</b> <code>{o.profile_id}</code> [<code>{o.horizon}</code>]\n"
+            f"  <b>Strategy:</b> <code>{o.strategy}</code>\n"
+        )
+    return "\n".join(lines)
+
+
+def handle_pnl(session: Session, profile_id: str | None = None) -> str:
+    now = now_ist()
+    since = ist_midnight(now).astimezone(UTC)
+
+    profiles_query = (
+        select(Profile).where(Profile.is_active == True).order_by(Profile.id)  # noqa: E712
+    )
+    if profile_id:
+        profiles_query = profiles_query.where(Profile.id == profile_id.strip())
+    profiles = list(session.scalars(profiles_query))
+    if not profiles:
+        return f"❌ <b>Profile not found:</b> <code>{profile_id}</code>"
+
+    lines = [f"📈 <b>PNL SUMMARY — {now.strftime('%d %b %Y')}</b>\n"]
+
+    for prof in profiles:
+        trades = list(session.scalars(
+            select(Trade).where(Trade.profile_id == prof.id, Trade.closed_at >= since)
+        ))
+        open_pos = list(session.scalars(
+            select(Position).where(Position.profile_id == prof.id)
+        ))
+
+        realized_paise = sum(t.realized_pnl_paise for t in trades)
+        fees_paise = sum(t.fees_paise for t in trades)
+        wins = sum(1 for t in trades if t.realized_pnl_paise > 0)
+        losses = sum(1 for t in trades if t.realized_pnl_paise < 0)
+        total_closed = len(trades)
+        win_rate = (wins / total_closed * 100.0) if total_closed > 0 else 0.0
+
+        capital_inr = prof.starting_capital_paise / 100.0
+        realized_inr = realized_paise / 100.0
+        pnl_pct = (
+            (realized_paise / prof.starting_capital_paise * 100.0)
+            if prof.starting_capital_paise > 0
+            else 0.0
+        )
+        pnl_sign = "+" if realized_inr >= 0 else ""
+        icon = "🟢" if realized_inr >= 0 else "🔴"
+
+        lines.append(
+            f"👤 <b>{prof.name} (<code>{prof.id}</code>):</b>\n"
+            f"• <b>Starting Capital:</b> ₹{capital_inr:,.2f}\n"
+            f"• <b>Realized Day PnL:</b> {icon} {pnl_sign}₹{realized_inr:,.2f} "
+            f"({pnl_sign}{pnl_pct:.2f}%)\n"
+            f"• <b>Trades:</b> {total_closed} ({wins}W / {losses}L, {win_rate:.0f}% win rate)\n"
+            f"• <b>Open Positions:</b> {len(open_pos)}\n"
+            f"• <b>Fees Today:</b> ₹{fees_paise / 100.0:,.2f}\n"
+        )
+    return "\n".join(lines)
+
+
+def handle_risk(session: Session) -> str:
+    state = session.get(SystemState, 1)
+    halted = state.halted if state else False
+    status_str = (
+        f"🔴 <b>HALTED: {state.halted_reason or 'Manual kill'}</b>"
+        if halted
+        else "🟢 <b>ACTIVE / NORMAL</b>"
+    )
+
+    entries = {e.key: e.value for e in cfg.list_entries(session)}
+    daily_loss_limit = float(entries.get("risk.daily_loss_limit_pct", 2.0))
+    max_dd_limit = float(entries.get("risk.max_drawdown_limit_pct", 8.0))
+    max_open_pos = int(entries.get("risk.max_open_positions", 8))
+    per_trade_risk = float(entries.get("risk.per_trade_risk_pct", 0.5))
+    max_pos_size = float(entries.get("risk.max_position_size_pct", 10.0))
+    freshness = int(entries.get("risk.quote_freshness_sec", 90))
+    sector_cap = float(entries.get("universe.sector_cap_pct", 30.0))
+
+    open_positions_count = session.scalar(select(func.count()).select_from(Position)) or 0
+
+    return (
+        "🛡️ <b>RISK ENGINE & CIRCUIT BREAKER CONSOLE</b>\n\n"
+        f"• <b>System State:</b> {status_str}\n"
+        f"• <b>Open Positions:</b> {open_positions_count} / {max_open_pos} max\n"
+        f"• <b>Per-Trade Risk Cap:</b> {per_trade_risk}% of equity\n"
+        f"• <b>Max Single Position:</b> {max_pos_size}% of equity\n"
+        f"• <b>Daily Loss Circuit Breaker:</b> {daily_loss_limit}%\n"
+        f"• <b>Max Drawdown Circuit Breaker:</b> {max_dd_limit}%\n"
+        f"• <b>Sector Concentration Cap:</b> {sector_cap}%\n"
+        f"• <b>Quote Freshness Limit:</b> {freshness}s\n\n"
+        "<i>All autonomous safety gates active. Use /kill to manually halt.</i>"
+    )
+
+
+def format_trade_alert(
+    symbol: str,
+    side: str,
+    quantity: int,
+    entry_price: str | float,
+    stop_loss: str | float,
+    target: str | float,
+    risk_paise: int,
+    risk_pct: float,
+    size_pct: float,
+    strategy: str,
+    confidence: float = 1.0,
+    reasons: list[str] | None = None,
+    risk_gate_status: str = "APPROVED (all 11 checks passed)",
+    journal_id: str | None = None,
+    tick_time: str | None = None,
+    profile_id: str = "default",
+    horizon: str = "INTRADAY",
+    mode: str = "PAPER",
+) -> str:
+    risk_inr = risk_paise / 100.0
+    tick_str = tick_time or now_ist().strftime("%H:%M IST")
+    journal_str = f"/decisions/{journal_id}" if journal_id else "/journal"
+
+    why_section = ""
+    if reasons:
+        why_section = "\n<b>Why:</b>\n" + "\n".join(f" {i+1}. {r}" for i, r in enumerate(reasons))
+
+    entry_f = float(entry_price)
+    stop_f = float(stop_loss)
+    target_f = float(target)
+
+    return (
+        f"[{mode.upper()}] <b>{side.upper()} {symbol} x {quantity} [{horizon.upper()}]</b>\n"
+        f"Profile: <code>{profile_id}</code>\n"
+        f"Entry: ₹{entry_f:,.2f}   Stop: ₹{stop_f:,.2f}   Target: ₹{target_f:,.2f}\n"
+        f"Risk: ₹{risk_inr:,.2f} ({risk_pct:.2f}% of equity)   Size: {size_pct:.1f}% of equity\n"
+        f"Strategy: <code>{strategy}</code>   Confidence: {confidence:.2f}"
+        f"{why_section}\n"
+        f"Risk gate: <b>{risk_gate_status}</b>\n"
+        f"Journal: <code>{journal_str}</code>   Tick: {tick_str}"
+    )
+
+
+def format_exit_alert(
+    symbol: str,
+    side: str,
+    quantity: int,
+    entry_price: str | float,
+    exit_price: str | float,
+    realized_pnl_paise: int,
+    realized_pnl_pct: float,
+    exit_reason: str,
+    strategy: str,
+    r_multiple: float | None = None,
+    holding_time: str | None = None,
+    profile_id: str = "default",
+    horizon: str = "INTRADAY",
+    mode: str = "PAPER",
+) -> str:
+    pnl_inr = realized_pnl_paise / 100.0
+    pnl_sign = "+" if pnl_inr >= 0 else ""
+    icon = "🟢" if pnl_inr >= 0 else "🔴"
+    r_str = f" | R-Multiple: {pnl_sign}{r_multiple:.1f}R" if r_multiple is not None else ""
+    hold_str = f"\nHolding Time: {holding_time}" if holding_time else ""
+
+    entry_f = float(entry_price)
+    exit_f = float(exit_price)
+
+    return (
+        f"[{mode.upper()}] <b>EXIT {symbol} x {quantity} [{horizon.upper()}]</b>\n"
+        f"Profile: <code>{profile_id}</code>\n"
+        f"Exit: ₹{exit_f:,.2f} (Entry: ₹{entry_f:,.2f})\n"
+        f"Realized PnL: {icon} {pnl_sign}₹{pnl_inr:,.2f} "
+        f"({pnl_sign}{realized_pnl_pct:.2f}%){r_str}\n"
+        f"Reason: <b>{exit_reason}</b>\n"
+        f"Strategy: <code>{strategy}</code>"
+        f"{hold_str}"
+    )
+
+
+def format_daily_digest(session: Session, target_date: date | None = None) -> str:
+    now = now_ist()
+    d = target_date or now.date()
+    midnight = datetime(d.year, d.month, d.day, tzinfo=IST)
+    since = midnight.astimezone(UTC)
+    until = (midnight + timedelta(days=1)).astimezone(UTC)
+
+    profiles = list(
+        session.scalars(
+            select(Profile).where(Profile.is_active == True).order_by(Profile.id)  # noqa: E712
+        )
+    )
+
+    ok_ticks = session.scalar(
+        select(func.count()).select_from(TickRun)
+        .where(TickRun.started_at >= since, TickRun.started_at < until, TickRun.status == "OK")
+    ) or 0
+    missed_ticks = max(0, expected_ticks_so_far(now) - ok_ticks) if d == now.date() else 0
+
+    state = session.get(SystemState, 1)
+    status_icon = "🔴 HALTED" if state and state.halted else "🟢 NORMAL"
+
+    lines = [
+        f"📅 <b>PROJECT VANTAGE DAILY DIGEST — {d.strftime('%d %b %Y')}</b>\n"
+        f"Market Phase: <b>{session_phase(now).upper()}</b> ({now.strftime('%H:%M IST')})\n"
+    ]
+
+    for prof in profiles:
+        trades = list(session.scalars(
+            select(Trade).where(
+                Trade.profile_id == prof.id, Trade.closed_at >= since, Trade.closed_at < until
+            )
+        ))
+        open_pos = list(session.scalars(
+            select(Position).where(Position.profile_id == prof.id)
+        ))
+
+        realized_paise = sum(t.realized_pnl_paise for t in trades)
+        fees_paise = sum(t.fees_paise for t in trades)
+        wins = sum(1 for t in trades if t.realized_pnl_paise > 0)
+        losses = sum(1 for t in trades if t.realized_pnl_paise < 0)
+        total_closed = len(trades)
+        win_rate = (wins / total_closed * 100.0) if total_closed > 0 else 0.0
+
+        pnl_inr = realized_paise / 100.0
+        pnl_sign = "+" if pnl_inr >= 0 else ""
+        icon = "🟢" if pnl_inr >= 0 else "🔴"
+        pnl_pct = (
+            (realized_paise / prof.starting_capital_paise * 100.0)
+            if prof.starting_capital_paise > 0
+            else 0.0
+        )
+
+        lines.append(
+            f"📊 <b>Profile: {prof.name} (<code>{prof.id}</code>)</b>\n"
+            f"• <b>Capital:</b> ₹{prof.starting_capital_paise / 100.0:,.2f}\n"
+            f"• <b>Day PnL:</b> {icon} {pnl_sign}₹{pnl_inr:,.2f} ({pnl_sign}{pnl_pct:.2f}%)\n"
+            f"• <b>Trades:</b> {total_closed} ({wins}W / {losses}L, {win_rate:.0f}% win rate)\n"
+            f"• <b>Open Positions:</b> {len(open_pos)}\n"
+            f"• <b>Fees Paid:</b> ₹{fees_paise / 100.0:,.2f}\n"
+        )
+
+    lines.append(
+        "🛡️ <b>System Telemetry & Risk:</b>\n"
+        f"• <b>Ticks Today:</b> {ok_ticks} OK / {missed_ticks} Missed\n"
+        f"• <b>Circuit Breaker:</b> {status_icon}"
+    )
+
+    return "\n".join(lines)
+
+
+def send_trade_alert(
+    symbol: str,
+    side: str,
+    quantity: int,
+    entry_price: str | float,
+    stop_loss: str | float,
+    target: str | float,
+    risk_paise: int,
+    risk_pct: float,
+    size_pct: float,
+    strategy: str,
+    confidence: float = 1.0,
+    reasons: list[str] | None = None,
+    risk_gate_status: str = "APPROVED (all 11 checks passed)",
+    journal_id: str | None = None,
+    tick_time: str | None = None,
+    profile_id: str = "default",
+    horizon: str = "INTRADAY",
+    mode: str = "PAPER",
+    chat_id: str | int | None = None,
+) -> bool:
+    msg = format_trade_alert(
+        symbol=symbol,
+        side=side,
+        quantity=quantity,
+        entry_price=entry_price,
+        stop_loss=stop_loss,
+        target=target,
+        risk_paise=risk_paise,
+        risk_pct=risk_pct,
+        size_pct=size_pct,
+        strategy=strategy,
+        confidence=confidence,
+        reasons=reasons,
+        risk_gate_status=risk_gate_status,
+        journal_id=journal_id,
+        tick_time=tick_time,
+        profile_id=profile_id,
+        horizon=horizon,
+        mode=mode,
+    )
+    return send_telegram_message(msg, chat_id=chat_id)
+
+
+def send_exit_alert(
+    symbol: str,
+    side: str,
+    quantity: int,
+    entry_price: str | float,
+    exit_price: str | float,
+    realized_pnl_paise: int,
+    realized_pnl_pct: float,
+    exit_reason: str,
+    strategy: str,
+    r_multiple: float | None = None,
+    holding_time: str | None = None,
+    profile_id: str = "default",
+    horizon: str = "INTRADAY",
+    mode: str = "PAPER",
+    chat_id: str | int | None = None,
+) -> bool:
+    msg = format_exit_alert(
+        symbol=symbol,
+        side=side,
+        quantity=quantity,
+        entry_price=entry_price,
+        exit_price=exit_price,
+        realized_pnl_paise=realized_pnl_paise,
+        realized_pnl_pct=realized_pnl_pct,
+        exit_reason=exit_reason,
+        strategy=strategy,
+        r_multiple=r_multiple,
+        holding_time=holding_time,
+        profile_id=profile_id,
+        horizon=horizon,
+        mode=mode,
+    )
+    return send_telegram_message(msg, chat_id=chat_id)
+
+
+def send_daily_digest(
+    session: Session,
+    target_date: date | None = None,
+    chat_id: str | int | None = None,
+) -> bool:
+    msg = format_daily_digest(session, target_date=target_date)
+    return send_telegram_message(msg, chat_id=chat_id)
+
+
 def parse_and_execute_command(
     text: str, session: Session, actor: str
 ) -> tuple[str, dict[str, Any] | None]:
@@ -289,6 +684,21 @@ def parse_and_execute_command(
     if command_name.startswith("/reject_"):
         req_id = command_name[len("/reject_") :]
         return handle_reject(session, actor, req_id), None
+
+    if command_name == "/positions":
+        return handle_positions(session, arg or None), None
+
+    if command_name == "/orders":
+        return handle_orders(session, arg or None), None
+
+    if command_name == "/pnl":
+        return handle_pnl(session, arg or None), None
+
+    if command_name == "/risk":
+        return handle_risk(session), None
+
+    if command_name == "/digest":
+        return format_daily_digest(session), None
 
     return f"❓ Unknown command <code>{command_name}</code>.\n\n" + format_help_message(), None
 

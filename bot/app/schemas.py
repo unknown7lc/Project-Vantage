@@ -88,3 +88,47 @@ class ProfileResponse(BaseModel):
     is_active: bool
     description: str | None = None
     created_at: datetime
+
+
+class TradeAlertRequest(BaseModel):
+    symbol: str
+    side: Literal["BUY", "SELL"]
+    quantity: int
+    entry_price: str | float
+    stop_loss: str | float
+    target: str | float
+    risk_paise: int
+    risk_pct: float
+    size_pct: float
+    strategy: str
+    confidence: float = 1.0
+    reasons: list[str] = Field(default_factory=list)
+    risk_gate_status: str = "APPROVED (all 11 checks passed)"
+    journal_id: str | None = None
+    tick_time: str | None = None
+    profile_id: str = "default"
+    horizon: Literal["INTRADAY", "SWING"] = "INTRADAY"
+    mode: Literal["PAPER", "LIVE"] = "PAPER"
+
+
+class ExitAlertRequest(BaseModel):
+    symbol: str
+    side: Literal["BUY", "SELL"]
+    quantity: int
+    entry_price: str | float
+    exit_price: str | float
+    realized_pnl_paise: int
+    realized_pnl_pct: float
+    exit_reason: str
+    strategy: str
+    r_multiple: float | None = None
+    holding_time: str | None = None
+    profile_id: str = "default"
+    horizon: Literal["INTRADAY", "SWING"] = "INTRADAY"
+    mode: Literal["PAPER", "LIVE"] = "PAPER"
+
+
+class DailyDigestRequest(BaseModel):
+    target_date: str | None = Field(
+        default=None, description="Optional ISO date string YYYY-MM-DD; defaults to today"
+    )
