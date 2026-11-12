@@ -306,3 +306,48 @@ class TickRun(Base):
     status: Mapped[str] = mapped_column(String(8), default="RUNNING")
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+# --------------------------------------------------------------------------- llm gateway
+
+
+class LLMCall(Base):
+    """Audit log of every LLM request across providers, latencies, tokens and quota."""
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('SUCCESS', 'FAILED', 'CACHE_HIT', 'QUOTA_EXCEEDED')", name="status"
+        ),
+        Index("ix_llm_calls_created_at_status", "created_at", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    prompt_name: Mapped[str] = mapped_column(String(64), index=True)
+    prompt_version: Mapped[str] = mapped_column(String(16), default="v1")
+    provider: Mapped[str] = mapped_column(String(32), index=True)
+    model: Mapped[str] = mapped_column(String(64))
+    prompt_hash: Mapped[str] = mapped_column(String(64), index=True)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(8, 6), default=Decimal("0.0"))
+    status: Mapped[str] = mapped_column(String(16))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = TsCol(default=utcnow, index=True)
+
+
+class LLMCache(Base):
+    """Content-hash keyed response cache to eliminate redundant LLM calls and preserve quota."""
+
+    __tablename__ = "llm_cache"
+
+    prompt_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    prompt_name: Mapped[str] = mapped_column(String(64), index=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(64))
+    response_json: Mapped[str] = mapped_column(Text)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+    expires_at: Mapped[datetime | None] = TsCol(index=True)
+

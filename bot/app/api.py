@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import config_service as cfg
 from app.db import get_session
+from app.llm import get_calls_today
 from app.market_clock import (
     IST,
     expected_ticks_so_far,
@@ -114,7 +115,7 @@ def get_system_status(
         free_tier_meters=FreeTierMeters(
             render_hours_used=0, render_hours_limit=settings.render_hours_limit,
             neon_cu_hours_used=0, neon_cu_hours_limit=settings.neon_cu_hours_limit,
-            llm_calls_today=0, llm_calls_limit=settings.llm_calls_limit,
+            llm_calls_today=get_calls_today(session), llm_calls_limit=settings.llm_calls_limit,
         ),
     )
 

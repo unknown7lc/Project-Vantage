@@ -96,4 +96,18 @@ CONFIG_SEED: list[dict[str, Any]] = [
          group="execution", type="boolean", unit=None, default=False, level="sensitive",
          description="Allow qualifying intraday breakout winners to transition into "
                      "swing positions."),
+    # 5. llm
+    dict(key="llm.daily_call_cap", label="Daily LLM Call Quota Cap", group="llm",
+         type="number", unit="calls/day", default=60, min=10, max=100, step=5,
+         level="sensitive",
+         description="Hard daily cap for LLM provider API calls across all features."),
+    dict(key="llm.provider_priority", label="Provider Priority Chain", group="llm",
+         type="string", unit=None, default="gemini,groq,openrouter", level="normal",
+         description="Comma-separated ordered fallback chain of LLM providers."),
+    dict(key="llm.cache_enabled", label="Response Cache Enabled", group="llm",
+         type="boolean", unit=None, default=True, level="normal",
+         description="Cache structured LLM responses by content hash to conserve daily quota."),
+    dict(key="llm.temperature", label="Sampling Temperature", group="llm",
+         type="number", unit="float", default=0.1, min=0.0, max=1.0, step=0.05, level="normal",
+         description="Sampling temperature for deterministic structured reasoning."),
 ]
