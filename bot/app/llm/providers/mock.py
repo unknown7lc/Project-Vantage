@@ -66,3 +66,4 @@ class MockLLMProvider(BaseLLMProvider):
             latency_ms=12,
             cost_usd=0.0,
         )
+

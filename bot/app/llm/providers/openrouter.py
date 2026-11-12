@@ -104,3 +104,4 @@ class OpenRouterProvider(BaseLLMProvider):
             latency_ms=latency_ms,
             cost_usd=0.0,
         )
+

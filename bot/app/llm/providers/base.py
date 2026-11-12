@@ -33,3 +33,4 @@ class BaseLLMProvider(ABC):
         model: str | None = None,
     ) -> ProviderResult:
         """Synchronously generates text from the LLM provider."""
+

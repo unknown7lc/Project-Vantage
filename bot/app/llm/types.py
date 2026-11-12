@@ -47,3 +47,4 @@ class LLMResponse:
     cached: bool = False
     cost_usd: float = 0.0
     prompt_hash: str = ""
+

@@ -82,3 +82,4 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f("ix_llm_calls_created_at_status"))
         batch_op.drop_index(batch_op.f("ix_llm_calls_created_at"))
     op.drop_table("llm_calls")
+

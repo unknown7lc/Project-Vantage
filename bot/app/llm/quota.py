@@ -97,3 +97,4 @@ def assert_quota_available(session: Session, daily_cap: int) -> int:
         logger.warning(msg)
         raise QuotaExceededError(msg)
     return count
+
