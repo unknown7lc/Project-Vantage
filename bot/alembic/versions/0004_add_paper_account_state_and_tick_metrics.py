@@ -45,3 +45,4 @@ def downgrade() -> None:
         batch_op.drop_column("rss_mb")
 
     op.drop_table("paper_account_state")
+

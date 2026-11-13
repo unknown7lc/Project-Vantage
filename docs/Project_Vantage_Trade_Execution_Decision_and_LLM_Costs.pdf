@@ -1,0 +1,451 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R] /Count 3 >>
+endobj
+5 0 obj
+<< /Length 13384 >>
+stream
+0.75 w 0.070 0.120 0.220 rg 42.00 720.00 511.00 80.00 re f
+0.75 w 0.060 0.450 0.440 rg 42.00 720.00 6.00 80.00 re f
+BT /F2 8.40 Tf 0.550 0.800 0.960 rg 1 0 0 1 58.00 777.00 Tm (PROJECT VANTAGE  |  OPERATIONAL ARCHITECTURE BRIEF) Tj ET
+BT /F2 17.50 Tf 1.000 1.000 1.000 rg 1 0 0 1 58.00 756.00 Tm (Trade Execution, Decision Authority & LLM Costs) Tj ET
+BT /F1 9.50 Tf 0.840 0.890 0.950 rg 1 0 0 1 58.00 737.00 Tm (How every 1-minute tick executes, who holds trade authority, and how AI stays at $0.00/mo.) Tj ET
+0.75 w 0.110 0.380 0.720 rg 42.00 700.00 56.00 17.00 re f
+BT /F2 8.30 Tf 1.000 1.000 1.000 rg 1 0 0 1 49.00 705.20 Tm (PART 1) Tj ET
+BT /F2 13.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 107.00 704.50 Tm (How the Bot Executes a Trade \(End-to-End Lifecycle\)) Tj ET
+1.20 w 0.110 0.380 0.720 RG 42.00 694.00 m 553.00 694.00 l S
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 680.00 Tm (Project Vantage runs on Railway Serverless \(Singapore\) with Neon PostgreSQL. Rather than holding live state in memory) Tj ET
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 667.40 Tm (24/7, the bot wakes per 1-minute market tick, loads each profile snapshot cleanly, steps the deterministic PaperAccount) Tj ET
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 654.80 Tm (core forward by one bar, and commits both snapshot state and relational ledger rows atomically.) Tj ET
+1.00 w 0.920 0.960 1.000 rg 0.070 0.120 0.220 RG 42.00 593.20 78.00 44.00 re B
+0.75 w 0.070 0.120 0.220 rg 42.00 623.20 78.00 14.00 re f
+BT /F2 7.60 Tf 1.000 1.000 1.000 rg 1 0 0 1 47.00 627.20 Tm (1. Cron Wake) Tj ET
+BT /F1 7.30 Tf 0.070 0.120 0.220 rg 1 0 0 1 47.00 611.20 Tm (Cloudflare 1m) Tj ET
+BT /F1 7.30 Tf 0.240 0.270 0.330 rg 1 0 0 1 47.00 600.70 Tm (08:55-16:00 IST) Tj ET
+1.20 w 0.070 0.120 0.220 RG 121.00 615.20 m 128.50 615.20 l S
+0.070 0.120 0.220 rg 128.50 615.20 m 124.00 618.20 l 124.00 612.20 l h f
+1.00 w 1.000 1.000 1.000 rg 0.110 0.380 0.720 RG 130.00 593.20 78.00 44.00 re B
+0.75 w 0.110 0.380 0.720 rg 130.00 623.20 78.00 14.00 re f
+BT /F2 7.60 Tf 1.000 1.000 1.000 rg 1 0 0 1 135.00 627.20 Tm (2. Load State) Tj ET
+BT /F1 7.30 Tf 0.070 0.120 0.220 rg 1 0 0 1 135.00 611.20 Tm (PostgresAccount) Tj ET
+BT /F1 7.30 Tf 0.240 0.270 0.330 rg 1 0 0 1 135.00 600.70 Tm (Store.load\(id\)) Tj ET
+1.20 w 0.110 0.380 0.720 RG 209.00 615.20 m 216.50 615.20 l S
+0.110 0.380 0.720 rg 216.50 615.20 m 212.00 618.20 l 212.00 612.20 l h f
+1.00 w 0.920 0.960 1.000 rg 0.060 0.450 0.440 RG 218.00 593.20 78.00 44.00 re B
+0.75 w 0.060 0.450 0.440 rg 218.00 623.20 78.00 14.00 re f
+BT /F2 7.60 Tf 1.000 1.000 1.000 rg 1 0 0 1 223.00 627.20 Tm (3. Signal Bar) Tj ET
+BT /F1 7.30 Tf 0.070 0.120 0.220 rg 1 0 0 1 223.00 611.20 Tm (5m Close Decide) Tj ET
+BT /F1 7.30 Tf 0.240 0.270 0.330 rg 1 0 0 1 223.00 600.70 Tm (1m Risk Check) Tj ET
+1.20 w 0.060 0.450 0.440 RG 297.00 615.20 m 304.50 615.20 l S
+0.060 0.450 0.440 rg 304.50 615.20 m 300.00 618.20 l 300.00 612.20 l h f
+1.00 w 1.000 1.000 1.000 rg 0.110 0.380 0.720 RG 306.00 593.20 78.00 44.00 re B
+0.75 w 0.110 0.380 0.720 rg 306.00 623.20 78.00 14.00 re f
+BT /F2 7.60 Tf 1.000 1.000 1.000 rg 1 0 0 1 311.00 627.20 Tm (4. Paper Fill) Tj ET
+BT /F1 7.30 Tf 0.070 0.120 0.220 rg 1 0 0 1 311.00 611.20 Tm (on_bar\(\) Order) Tj ET
+BT /F1 7.30 Tf 0.240 0.270 0.330 rg 1 0 0 1 311.00 600.70 Tm (Slippage + Fees) Tj ET
+1.20 w 0.110 0.380 0.720 RG 385.00 615.20 m 392.50 615.20 l S
+0.110 0.380 0.720 rg 392.50 615.20 m 388.00 618.20 l 388.00 612.20 l h f
+1.00 w 0.920 0.960 1.000 rg 0.160 0.220 0.340 RG 394.00 593.20 78.00 44.00 re B
+0.75 w 0.160 0.220 0.340 rg 394.00 623.20 78.00 14.00 re f
+BT /F2 7.60 Tf 1.000 1.000 1.000 rg 1 0 0 1 399.00 627.20 Tm (5. ACID Save) Tj ET
+BT /F1 7.30 Tf 0.070 0.120 0.220 rg 1 0 0 1 399.00 611.20 Tm (Snapshot + Rows) Tj ET
+BT /F1 7.30 Tf 0.240 0.270 0.330 rg 1 0 0 1 399.00 600.70 Tm (in 1 DB Commit) Tj ET
+1.20 w 0.160 0.220 0.340 RG 473.00 615.20 m 480.50 615.20 l S
+0.160 0.220 0.340 rg 480.50 615.20 m 476.00 618.20 l 476.00 612.20 l h f
+1.00 w 1.000 1.000 1.000 rg 0.680 0.400 0.040 RG 482.00 593.20 78.00 44.00 re B
+0.75 w 0.680 0.400 0.040 rg 482.00 623.20 78.00 14.00 re f
+BT /F2 7.60 Tf 1.000 1.000 1.000 rg 1 0 0 1 487.00 627.20 Tm (6. Push Alert) Tj ET
+BT /F1 7.30 Tf 0.070 0.120 0.220 rg 1 0 0 1 487.00 611.20 Tm (Telegram HTML) Tj ET
+BT /F1 7.30 Tf 0.240 0.270 0.330 rg 1 0 0 1 487.00 600.70 Tm (Dry-Run or Bot) Tj ET
+BT /F2 10.30 Tf 0.160 0.220 0.340 rg 1 0 0 1 42.00 579.20 Tm (Zero-Lookahead Order Queueing & 3-Phase Intrabar Execution \(bot/app/paper/account.py\)) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 565.70 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 565.70 Tm (No Lookahead Bias:) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 151.34 565.70 Tm (Strategy signals computed on a 5-minute close \(strategy.decision_timeframe = '5m'\) call) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 553.50 Tm (submit_entry\(\) or request_exit\(\) to queue pending orders. Queued orders only execute on the NEXT 1-minute bar or later) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 541.30 Tm (-- never on the bar that generated the signal.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 527.10 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 527.10 Tm (Phase 1 - Queued Exits First:) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 193.97 527.10 Tm (Any pending manual, EOD square-off, or kill-switch exits execute immediately at bar.open) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 514.90 Tm (with adverse slippage before new entries consume cash or touch stops.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 500.70 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 500.70 Tm (Phase 2 - Queued Entries:) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 178.93 500.70 Tm (Market orders fill at bar.open plus adverse slippage \(SlippageModel default: 5 bps = 0.05%,) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 488.50 Tm (snapped outward to NSE tick size Rs. 0.05 via ceil_to_tick for BUY / floor_to_tick for SELL\). Limit orders carry 0 bps) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 476.30 Tm (slippage but must trade 1 tick \(Rs. 0.05\) past limit_price -- or gap open through it \(price improvement\). Cash check) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 464.10 Tm (verifies turnover + fees <= cash_paise, or marks the order REJECTED.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 449.90 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 449.90 Tm (Phase 3 - Bracket Stops & Targets:) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 221.20 449.90 Tm (Open positions are tested against stop_loss and target on every 1-minute bar.) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 437.70 Tm (Newly limit-filled positions skip bracket checks on the fill bar \(waiting 1 bar\). If a single bar touches BOTH stop and) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 425.50 Tm (target, evaluate_bracket pessimistically assumes STOP_LOSS hit first -- unless the bar gapped open past target and) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 413.30 Tm (never touched stop.) Tj ET
+BT /F2 10.30 Tf 0.160 0.220 0.340 rg 1 0 0 1 42.00 395.10 Tm (Exact Integer Accounting, Upstox Fee Schedule & Atomic Persistence \(fees.py + paper_store.py\)) Tj ET
+0.75 w 0.070 0.120 0.220 rg 42.00 361.60 511.00 20.00 re f
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 48.00 368.10 Tm (Component) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 156.00 368.10 Tm (Intraday Rule) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 290.00 368.10 Tm (Swing / Delivery Rule) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 430.00 368.10 Tm (Code / Storage Rule) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 329.40 511.00 32.20 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 348.20 Tm (Money Precision) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 361.60 m 150.00 329.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 348.20 Tm (Integer paise \(100 paise = Rs. 1\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 284.00 361.60 m 284.00 329.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 348.20 Tm (Integer paise \(zero IEEE float\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 424.00 361.60 m 424.00 329.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 348.20 Tm (PAISE_PER_RUPEE = 100;) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 337.60 Tm (Numeric\(12,2\)) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 307.80 511.00 21.60 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 316.00 Tm (Brokerage) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 329.40 m 150.00 307.80 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 316.00 Tm (min\(Rs. 20, 0.1% of turnover\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 284.00 329.40 m 284.00 307.80 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 316.00 Tm (Flat Rs. 20 \(2000 paise\) / order) Tj ET
+0.50 w 0.820 0.850 0.900 RG 424.00 329.40 m 424.00 307.80 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 316.00 Tm (compute_fees\(\) in fees.py) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 286.20 511.00 21.60 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 294.40 Tm (STT \(Tax\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 307.80 m 150.00 286.20 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 294.40 Tm (0.025% on SELL side only) Tj ET
+0.50 w 0.820 0.850 0.900 RG 284.00 307.80 m 284.00 286.20 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 294.40 Tm (0.1% on both BUY and SELL) Tj ET
+0.50 w 0.820 0.850 0.900 RG 424.00 307.80 m 424.00 286.20 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 294.40 Tm (Rounded half-up per order) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 254.00 511.00 32.20 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 272.80 Tm (Exchange / IPFT /) Tj ET
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 262.20 Tm (SEBI) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 286.20 m 150.00 254.00 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 272.80 Tm (0.00307% NSE + 0.0001% +) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 262.20 Tm (0.0001%) Tj ET
+0.50 w 0.820 0.850 0.900 RG 284.00 286.20 m 284.00 254.00 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 272.80 Tm (0.00307% NSE + 0.0001% +) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 262.20 Tm (0.0001%) Tj ET
+0.50 w 0.820 0.850 0.900 RG 424.00 286.20 m 424.00 254.00 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 272.80 Tm (Applied on all executed orders) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 221.80 511.00 32.20 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 240.60 Tm (Stamp Duty & DP) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 254.00 m 150.00 221.80 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 240.60 Tm (0.003% BUY only; DP = Rs. 0) Tj ET
+0.50 w 0.820 0.850 0.900 RG 284.00 254.00 m 284.00 221.80 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 240.60 Tm (0.015% BUY; Rs. 20 DP 1st) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 230.00 Tm (sell/day) Tj ET
+0.50 w 0.820 0.850 0.900 RG 424.00 254.00 m 424.00 221.80 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 240.60 Tm (dp_charged tracked per) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 230.00 Tm (symbol/day) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 189.60 511.00 32.20 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 208.40 Tm (GST & Net Realized) Tj ET
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 197.80 Tm (PnL) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 221.80 m 150.00 189.60 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 208.40 Tm (18% on \(brokerage+exch+ipft+dp\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 284.00 221.80 m 284.00 189.60 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 290.00 208.40 Tm (18% on \(brokerage+exch+ipft+dp\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 424.00 221.80 m 424.00 189.60 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 208.40 Tm (realized_pnl_paise is NET of) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 430.00 197.80 Tm (fees) Tj ET
+0.60 w 0.910 0.970 0.960 rg 0.820 0.850 0.900 RG 42.00 120.20 511.00 59.40 re B
+0.75 w 0.060 0.450 0.440 rg 42.00 120.20 4.00 59.40 re f
+BT /F2 9.20 Tf 0.060 0.450 0.440 rg 1 0 0 1 54.00 165.60 Tm (Single-Transaction Guarantee \(WP-22b PostgresAccountStore\)) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 152.10 Tm (PostgresAccountStore.save\(profile_id, state, result\) opens ONE SQLAlchemy transaction to upsert the opaque) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 140.30 Tm (paper_account_state JSONB snapshot while inserting Orders, updating/closing Positions \(detaching orders.position_id) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 128.50 Tm (before close\), and recording net-of-fees Trades -- ensuring PaperAccount and Neon tables can never drift out of sync.) Tj ET
+0.60 w 0.820 0.850 0.900 RG 42.00 34.00 m 553.00 34.00 l S
+BT /F1 7.80 Tf 0.450 0.490 0.560 rg 1 0 0 1 42.00 22.00 Tm (Project Vantage | Autonomous NSE Paper Trading Architecture \(main @ f03a262\)) Tj ET
+BT /F1 7.80 Tf 0.450 0.490 0.560 rg 1 0 0 1 512.28 22.00 Tm (Page 1 of 3) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 11551 >>
+stream
+0.75 w 0.060 0.450 0.440 rg 42.00 796.00 56.00 17.00 re f
+BT /F2 8.30 Tf 1.000 1.000 1.000 rg 1 0 0 1 49.00 801.20 Tm (PART 2) Tj ET
+BT /F2 13.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 107.00 800.50 Tm (Who Takes the Decision? \(Authority & Governance Matrix\)) Tj ET
+1.20 w 0.060 0.450 0.440 RG 42.00 790.00 m 553.00 790.00 l S
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 776.00 Tm (A core safety invariant of Project Vantage is strict separation between quantitative execution, AI context enrichment, and) Tj ET
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 763.40 Tm (human operational control. No LLM prompt can place, resize, or cancel a trade.) Tj ET
+0.75 w 0.160 0.220 0.340 rg 42.00 724.80 511.00 20.00 re f
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 48.00 731.30 Tm (Actor / Layer) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 156.00 731.30 Tm (Exact Decision Scope) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 351.00 731.30 Tm (What It CANNOT Do) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 479.00 731.30 Tm (Authority) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 629.00 511.00 95.80 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 711.40 Tm (1. Deterministic Strategy) Tj ET
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 700.80 Tm (& Risk Engine) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 724.80 m 150.00 629.00 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 711.40 Tm (Evaluates 5m bar closes & 1m stops; picks) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 700.80 Tm (direction, entry, stop, target; calculates share) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 690.20 Tm (quantity from risk.max_risk_per_trade_pct \(0.75%\);) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 679.60 Tm (blocks trades exceeding max_daily_loss_pct) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 669.00 Tm (\(2.0%\), max_concurrent_positions \(5\),) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 658.40 Tm (max_sector_exposure_pct \(30%\),) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 647.80 Tm (consec_loss_halt_count \(3\), or Rs. 50,000 order) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 637.20 Tm (cap; enforces 15:10 IST square-off.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 345.00 724.80 m 345.00 629.00 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 711.40 Tm (Cannot bypass pre-trade risk) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 700.80 Tm (gates, override /kill halt state,) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 690.20 Tm (or ignore fee/cash limits.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 473.00 724.80 m 473.00 629.00 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 711.40 Tm (100% Trade) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 700.80 Tm (Authority) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 554.40 511.00 74.60 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 615.60 Tm (2. Paper Engine Core) Tj ET
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 605.00 Tm (\(bot/app/paper/\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 629.00 m 150.00 554.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 615.60 Tm (Executes queued entries/exits cleanly on bar) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 605.00 Tm (opens/triggers, computes exact slippage &) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 594.40 Tm (statutory Upstox charges, enforces cash) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 583.80 Tm (sufficiency, and closes brackets \(STOP_LOSS,) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 573.20 Tm (TARGET_HIT, EOD_SQUAREOFF, TIME_STOP,) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 562.60 Tm (MAX_HOLD\).) Tj ET
+0.50 w 0.820 0.850 0.900 RG 345.00 629.00 m 345.00 554.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 615.60 Tm (Cannot invent signals, fetch) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 605.00 Tm (external APIs, or hold hidden) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 594.40 Tm (off-ledger capital.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 473.00 629.00 m 473.00 554.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 615.60 Tm (Execution Physics) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 605.00 Tm (& Ledger) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 490.40 511.00 64.00 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 541.00 Tm (3. AI / LLM Gateway) Tj ET
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 530.40 Tm (\(bot/app/llm/\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 554.40 m 150.00 490.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 541.00 Tm (Scores news sentiment \(-1.0 to +1.0, materiality,) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 530.40 Tm (event_type, confidence\) via news_sentiment.py) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 519.80 Tm (and extracts quarterly earnings figures) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 509.20 Tm (\(revenue_cr, ebitda_cr, pat_cr, headline_surprise\)) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 498.60 Tm (via earnings_extraction.py.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 345.00 554.40 m 345.00 490.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 541.00 Tm (0% direct trade power. Cannot) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 530.40 Tm (call submit_entry\(\), modify) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 519.80 Tm (stops, or touch risk keys. Bot) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 509.20 Tm (trades normally if LLMs are) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 498.60 Tm (offline.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 473.00 554.40 m 473.00 490.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 541.00 Tm (Advisory Context) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 530.40 Tm (Only \(0% Trade\)) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 426.40 511.00 64.00 re B
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 477.00 Tm (4. Human Operator \(Web) Tj ET
+BT /F2 7.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 466.40 Tm (UI + Telegram\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 150.00 490.40 m 150.00 426.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 477.00 Tm (Edits normal config_registry keys \(with optimistic) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 466.40 Tm (concurrency expected_version\); approves/rejects) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 455.80 Tm (sensitive keys via Telegram 2FA \(/confirm <id>\);) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 445.20 Tm (invokes emergency /kill or /resume; views) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 156.00 434.60 Tm (/positions, /orders, /pnl, /risk, /digest.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 345.00 490.40 m 345.00 426.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 477.00 Tm (Cannot execute manual market) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 466.40 Tm (orders during paused/halted) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 455.80 Tm (checks without audit trail;) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 445.20 Tm (sensitive config edits fail) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 351.00 434.60 Tm (without 2FA.) Tj ET
+0.50 w 0.820 0.850 0.900 RG 473.00 490.40 m 473.00 426.40 l S
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 477.00 Tm (Policy &) Tj ET
+BT /F1 7.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 479.00 466.40 Tm (Kill-Switch) Tj ET
+BT /F2 10.30 Tf 0.160 0.220 0.340 rg 1 0 0 1 42.00 416.40 Tm (How Sensitive Decisions & Emergency Halts Are Protected in Code) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 402.90 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 402.90 Tm (Two-Factor Config Approvals \(WP-11 + WP-13\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 275.13 402.90 Tm (Normal config edits update immediately with AuditLog attribution and) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 390.70 Tm (Optimistic Concurrency Control \(HTTP 409 on stale expected_version\). Sensitive config edits create a PENDING) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 378.50 Tm (ConfigChangeRequest \(10-minute TTL, HTTP 202\) that only applies after an allowlisted operator confirms via Telegram) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 366.30 Tm (/confirm or inline button.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 352.10 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 352.10 Tm (Telegram Production Hardening:) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 201.89 352.10 Tm (In BOT_ENV=prod, missing TELEGRAM_WEBHOOK_SECRET returns HTTP 503) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 339.90 Tm (\(constant-time hmac.compare_digest on X-Telegram-Bot-Api-Secret-Token\), empty TELEGRAM_ALLOWED_USER_IDS) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 327.70 Tm (fails closed, and httpx/httpcore loggers are silenced to WARNING so bot tokens in URLs never leak.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 313.50 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 313.50 Tm (What /kill Does \(Protection Over Blind Freezing\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 274.87 313.50 Tm (Invoking /kill sets SystemState.halted = True: it immediately blocks all) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 301.30 Tm (new entries and cancels pending entry orders, while KEEPING stops, targets, and 15:10 IST EOD square-off running so) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 289.10 Tm (open positions remain protected instead of trapped unmonitored.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 274.90 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 274.90 Tm (Isolated Multi-Profile Accounting \(WP-01 / 0002\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 278.96 274.90 Tm (Each paper profile \('default' at Rs. 1,00,000; 'live_pilot' at live capital\)) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 262.70 Tm (has independent cash, horizon support \(INTRADAY vs disabled-by-default SWING\), PaperAccountState snapshot, and) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 250.50 Tm (prefixed ledger keys \('profile_id:raw_id'\).) Tj ET
+0.60 w 0.990 0.960 0.890 rg 0.820 0.850 0.900 RG 42.00 172.90 511.00 59.40 re B
+0.75 w 0.680 0.400 0.040 rg 42.00 172.90 4.00 59.40 re f
+BT /F2 9.20 Tf 0.680 0.400 0.040 rg 1 0 0 1 54.00 218.30 Tm (Decision Fail-Safe Principle: Graceful Degradation) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 204.80 Tm (If all free LLM APIs rate-limit, return malformed JSON, or exhaust the daily quota cap, LLMGateway either serves cached) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 193.00 Tm (SHA256 results or raises a contained error without touching the 1-minute execution loop. Price, volume, stop-loss, and risk) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 181.20 Tm (budgets stay 100% deterministic.) Tj ET
+0.60 w 0.820 0.850 0.900 RG 42.00 34.00 m 553.00 34.00 l S
+BT /F1 7.80 Tf 0.450 0.490 0.560 rg 1 0 0 1 42.00 22.00 Tm (Project Vantage | Autonomous NSE Paper Trading Architecture \(main @ f03a262\)) Tj ET
+BT /F1 7.80 Tf 0.450 0.490 0.560 rg 1 0 0 1 512.28 22.00 Tm (Page 2 of 3) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 12534 >>
+stream
+0.75 w 0.680 0.400 0.040 rg 42.00 796.00 56.00 17.00 re f
+BT /F2 8.30 Tf 1.000 1.000 1.000 rg 1 0 0 1 49.00 801.20 Tm (PART 3) Tj ET
+BT /F2 13.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 107.00 800.50 Tm (How Many LLM Calls & What Does It Cost?) Tj ET
+1.20 w 0.680 0.400 0.040 RG 42.00 790.00 m 553.00 790.00 l S
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 776.00 Tm (Project Vantage achieves $0.00/month LLM cost by combining a 3-provider free-tier failover chain, aggressive SHA256) Tj ET
+BT /F1 9.10 Tf 0.240 0.270 0.330 rg 1 0 0 1 42.00 763.40 Tm (caching in PostgreSQL, strict daily quota caps reset at midnight IST, and compact JSON schemas.) Tj ET
+BT /F2 10.30 Tf 0.160 0.220 0.340 rg 1 0 0 1 42.00 744.80 Tm (Provider Failover Chain & Monthly Cost Breakdown) Tj ET
+0.75 w 0.070 0.120 0.220 rg 42.00 711.30 511.00 20.00 re f
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 48.00 717.80 Tm (Priority) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 122.00 717.80 Tm (Provider & Model \(Code Default\)) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 300.00 717.80 Tm (Tier / Billing Rate) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 402.00 717.80 Tm (Role & Fallback Trigger) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 679.10 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 697.80 Tm (1st Choice) Tj ET
+0.50 w 0.820 0.850 0.900 RG 116.00 711.30 m 116.00 679.10 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 122.00 697.80 Tm (Gemini \(gemini-2.0-flash-lite\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 294.00 711.30 m 294.00 679.10 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 300.00 697.80 Tm (Free Tier \($0.00\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 396.00 711.30 m 396.00 679.10 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 697.80 Tm (Primary fast JSON classifier via) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 687.20 Tm (generativelanguage API) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 646.90 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 665.60 Tm (2nd Choice) Tj ET
+0.50 w 0.820 0.850 0.900 RG 116.00 679.10 m 116.00 646.90 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 122.00 665.60 Tm (Groq \(llama-3.3-70b-versatile\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 294.00 679.10 m 294.00 646.90 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 300.00 665.60 Tm (Free Tier \($0.00\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 396.00 679.10 m 396.00 646.90 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 665.60 Tm (Ultra-low-latency OpenAI-compatible) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 655.00 Tm (fallback if Gemini fails) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 614.70 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 633.40 Tm (3rd Choice) Tj ET
+0.50 w 0.820 0.850 0.900 RG 116.00 646.90 m 116.00 614.70 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 122.00 633.40 Tm (OpenRouter \(llama-3.3-70b-instruct:free\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 294.00 646.90 m 294.00 614.70 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 300.00 633.40 Tm (Free Tier \($0.00\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 396.00 646.90 m 396.00 614.70 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 633.40 Tm (Tertiary free endpoint if both Gemini &) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 622.80 Tm (Groq are cooling down) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 582.50 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 601.20 Tm (4th \(Dev/Test\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 116.00 614.70 m 116.00 582.50 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 122.00 601.20 Tm (MockLLMProvider \(mock-v1\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 294.00 614.70 m 294.00 582.50 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 300.00 601.20 Tm (Local \($0.00\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 396.00 614.70 m 396.00 582.50 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 601.20 Tm (Deterministic test/offline responder) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 402.00 590.60 Tm (when no keys configured) Tj ET
+BT /F2 10.30 Tf 0.160 0.220 0.340 rg 1 0 0 1 42.00 572.50 Tm (Call Volume, Quota Caps & Token Math \(bot/app/llm/quota.py & gateway.py\)) Tj ET
+0.75 w 0.060 0.450 0.440 rg 42.00 539.00 511.00 20.00 re f
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 48.00 545.50 Tm (Metric / Config Parameter) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 213.00 545.50 Tm (Configured Limit) Tj ET
+BT /F2 8.40 Tf 1.000 1.000 1.000 rg 1 0 0 1 343.00 545.50 Tm (Technical & Cost Behavior) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 506.80 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 525.50 Tm (Daily Budget \(llm.daily_call_cap\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 539.00 m 207.00 506.80 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 525.50 Tm (40 calls / day default \(1..58\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 539.00 m 337.00 506.80 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 525.50 Tm (Operator-editable config key; caps daily news/earnings) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 514.90 Tm (calls.) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 474.60 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 493.30 Tm (Hard Safety Ceiling \(llm_calls_limit\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 506.80 m 207.00 474.60 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 493.30 Tm (60 calls / day max) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 506.80 m 337.00 474.60 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 493.30 Tm (Hard ceiling in settings.py; gateway takes) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 482.70 Tm (min\(config_cap, 60\).) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 442.40 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 461.10 Tm (Quota Reset Window) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 474.60 m 207.00 442.40 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 461.10 Tm (00:00 IST \(ist_midnight\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 474.60 m 337.00 442.40 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 461.10 Tm (Counts only live calls \(status IN \('SUCCESS',) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 450.50 Tm ('FAILED'\)\); cache hits = 0.) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 410.20 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 428.90 Tm (News Prompt Footprint) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 442.40 m 207.00 410.20 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 428.90 Tm (~450 in + ~150 out tokens) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 442.40 m 337.00 410.20 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 428.90 Tm (news_sentiment.py truncates body to 1,500 chars;) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 418.30 Tm (max_output_tokens = 1024.) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 378.00 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 396.70 Tm (Earnings Prompt Footprint) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 410.20 m 207.00 378.00 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 396.70 Tm (~1,100 in + ~250 out tokens) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 410.20 m 337.00 378.00 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 396.70 Tm (earnings_extraction.py truncates filing text to 4,000) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 386.10 Tm (chars.) Tj ET
+0.50 w 0.960 0.970 0.990 rg 0.820 0.850 0.900 RG 42.00 345.80 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 364.50 Tm (Monthly Volume \(22 trading days\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 378.00 m 207.00 345.80 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 364.50 Tm (<= 880 calls/mo \(at 40/day\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 378.00 m 337.00 345.80 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 364.50 Tm (~550K to 700K total tokens/month across all cached &) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 353.90 Tm (live queries.) Tj ET
+0.50 w 1.000 1.000 1.000 rg 0.820 0.850 0.900 RG 42.00 313.60 511.00 32.20 re B
+BT /F2 8.00 Tf 0.070 0.120 0.220 rg 1 0 0 1 48.00 332.30 Tm (Actual Monthly LLM Spend) Tj ET
+0.50 w 0.820 0.850 0.900 RG 207.00 345.80 m 207.00 313.60 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 213.00 332.30 Tm ($0.00 / month \(Rs. 0\)) Tj ET
+0.50 w 0.820 0.850 0.900 RG 337.00 345.80 m 337.00 313.60 l S
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 332.30 Tm (Covered 100% by free tiers \(paid Flash-Lite ref: only) Tj ET
+BT /F1 8.00 Tf 0.240 0.270 0.330 rg 1 0 0 1 343.00 321.70 Tm (~$0.07/mo!\).) Tj ET
+BT /F2 10.30 Tf 0.160 0.220 0.340 rg 1 0 0 1 42.00 303.60 Tm (4 Built-In Mechanisms Preventing Cost Overruns & Quota Waste) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 290.10 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 290.10 Tm (1. PostgreSQL SHA256 Content Cache \(bot/app/llm/cache.py\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 338.95 290.10 Tm (Computes SHA256\(schema_name :: system_prompt ::) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 277.90 Tm (prompt\) and checks table llm_cache \(24-hour TTL\) before calling any API. Repeated news across ticks returns) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 265.70 Tm (CACHE_HIT with 0 external calls and 0 quota deducted.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 251.50 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 251.50 Tm (2. Pre-Call Hard Quota Gate \(assert_quota_available\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 295.69 251.50 Tm (Queries today's live call count in llm_calls since IST midnight) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 239.30 Tm (BEFORE opening any HTTP request. Once today's count reaches daily_cap, QuotaExceededError triggers immediately) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 227.10 Tm (with zero billable leakage.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 212.90 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 212.90 Tm (3. Per-Provider Circuit Breaker \(ProviderCircuitBreaker\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 305.66 212.90 Tm (If any provider records 2 consecutive failures) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 200.70 Tm (\(CONSECUTIVE_FAILURE_THRESHOLD = 2\), its circuit trips OPEN for 180 seconds -- preventing retry storms on) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 188.50 Tm (Railway timeouts and jumping directly to Groq or OpenRouter.) Tj ET
+BT /F2 8.90 Tf 0.110 0.380 0.720 rg 1 0 0 1 52.00 174.30 Tm (-) Tj ET
+BT /F2 8.90 Tf 0.070 0.120 0.220 rg 1 0 0 1 61.00 174.30 Tm (4. Local JSON Repair + Pydantic Validation \(repair_json_content\):) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 349.36 174.30 Tm (Strips accidental markdown code fences, slices to the) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 162.10 Tm (outer JSON braces, strips trailing commas, and validates against NewsSentimentResult or EarningsExtractionResult) Tj ET
+BT /F1 8.90 Tf 0.240 0.270 0.330 rg 1 0 0 1 61.00 149.90 Tm (locally -- avoiding expensive retry prompts for minor formatting glitches.) Tj ET
+0.60 w 0.990 0.930 0.930 rg 0.820 0.850 0.900 RG 42.00 72.30 511.00 59.40 re B
+0.75 w 0.720 0.140 0.140 rg 42.00 72.30 4.00 59.40 re f
+BT /F2 9.20 Tf 0.720 0.140 0.140 rg 1 0 0 1 54.00 117.70 Tm (Total Project Infrastructure vs LLM Cost Context) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 104.20 Tm (All LLM inference costs $0.00/mo inside free tiers \(even un-discounted paid rates for 880 calls/mo would be ~$0.07/mo\).) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 92.40 Tm (Meanwhile, Railway Serverless hosting stays ~$0.08/mo at light probe load and is budgeted around $0.76 of the $1.00) Tj ET
+BT /F1 8.70 Tf 0.240 0.270 0.330 rg 1 0 0 1 54.00 80.60 Tm (monthly credit once full bot RSS \(~250 MB\) runs 09:15-15:30 IST without off-hours dashboard polling.) Tj ET
+0.60 w 0.820 0.850 0.900 RG 42.00 34.00 m 553.00 34.00 l S
+BT /F1 7.80 Tf 0.450 0.490 0.560 rg 1 0 0 1 42.00 22.00 Tm (Project Vantage | Autonomous NSE Paper Trading Architecture \(main @ f03a262\)) Tj ET
+BT /F1 7.80 Tf 0.450 0.490 0.560 rg 1 0 0 1 512.28 22.00 Tm (Page 3 of 3) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Type /Catalog /Pages 4 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000112 00000 n 
+0000000214 00000 n 
+0000000309 00000 n 
+0000000379 00000 n 
+0000013816 00000 n 
+0000013962 00000 n 
+0000025566 00000 n 
+0000025712 00000 n 
+0000038299 00000 n 
+0000038446 00000 n 
+trailer
+<< /Size 12 /Root 11 0 R >>
+startxref
+38496
+%%EOF
