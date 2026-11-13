@@ -37,7 +37,7 @@ State: todo | doing | review | done | blocked
 | WP-15 | Overview + Health screens (mock data) | utkrist | done | Executive KPIs, IST Session Timeline, Quick Square-off, Free-Tier Quota Grid, and Live SSE Telemetry Stream (/api/v1/stream) v0.6.0 |
 | WP-20 | Data adapter (Upstox Analytics Token), rate limits, expiry warning | shaan | todo | |
 | WP-21 | Bars, indicators, NIFTY50 universe | shaan | todo | stays with Shaan (agreed 2026-11-12); the Bar dataclass in bot/app/paper/fills.py is the shape the paper broker consumes (tz-aware open time, OHLC as Decimal, integer volume) |
-| WP-22 | Paper broker, fees, slippage, accounting | both | doing | Split agreed. Shaan's schema-free core built and tested 2026-11-12 in bot/app/paper (fee calculator verified against upstox.com/brokerage-charges, slippage, fills, accounting, per-profile PaperAccount with snapshot and restore; pure Python, no DB or FastAPI imports; PR pending); Utkrist builds the persistence adapter (WP-22b) from the handoff notes in section 4 |
+| WP-22 | Paper broker, fees, slippage, accounting | both | done | Core merged (PR #27); WP-22b PostgresAccountStore + Alembic 0004 (paper_account_state, tick_runs.rss_mb/cold_start) + legacy squareoff key removal merged |
 | WP-23 | Strategy engine v1 + decision journal | shaan | todo | proposal (not yet reviewed): each signal carries a horizon tag INTRADAY or SWING from fixed rules, no LLM |
 | WP-24 | Historical backfill + backtest data archive | shaan | todo | start early; chunks of 30 days or less, keys NSE_EQ\|ISIN (check 12) |
 | WP-25 | Positions, Orders, PnL screens | utkrist | done | 4 sub-tabs (Positions, Working Orders, History, Closed Trades), square-off, flatten all, paper order modal & persistence merged |
@@ -102,28 +102,29 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB & BOT API - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Completed WP-10, WP-11, WP-13, WP-31, WP-40 and Schemas 0001-0003 / Contract v0.10.0 (all merged to main). Standing by for the WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
+- Completed WP-10, WP-11, WP-13, WP-22b (PostgresAccountStore + Alembic 0004), WP-31, WP-40 and Schemas 0001-0004 / Contract v0.10.0. Ready for Shaan's WP-12 tick engine integration (`app/engine/ports.py`).
 ### Done recently (last 5)
+- 2026-11-13 Completed WP-22b: PostgresAccountStore (`load`/`save` in one transaction), Alembic 0004 (`paper_account_state`, `tick_runs.rss_mb`/`cold_start`), removed legacy `execution.intraday_squareoff_time`, 146 passing tests
 - 2026-11-12 Merged PR #26: WP-40 LLM gateway, Gemini Flash Lite primary, Groq fallback, daily quota tracker (<60 calls/day), circuit breaker, JSON repair, cache table (Alembic 0003), and 57 passing tests
 - 2026-11-12 Merged PR #25: WP-31 Telegram trade entry/exit alerts, multi-profile daily digests, operator query commands (/positions, /orders, /pnl, /risk, /digest), API endpoints, and 45 passing tests
 - 2026-11-12 Merged PR #24: Multi-profile paper accounts (O-3 default ₹1L, live_pilot ₹25K), horizon column (INTRADAY/SWING), exit reasons (TIME_STOP, MAX_HOLD), Alembic 0002, 5 new config keys, OpenAPI v0.10.0, and web client sync
 - 2026-11-12 Merged PR #23: WP-13 Telegram bot webhook dispatcher, fail-closed allowlist, enforced webhook secret, setup CLI tool, silenced httpx token logs, and 38 passing tests
-- 2026-11-09 Merged PR #19: WP-10 PostgreSQL Schema v1 & WP-11 FastAPI Control Plane into main (31 files, 25 tests, GitHub Actions CI)
 ### Next 3 actions
-1. Build WP-22 persistence adapter once Shaan delivers the schema-free paper broker core.
+1. Verify `PostgresAccountStore` against Shaan's `app/engine/ports.py` once pushed.
 2. Stand by for news scoring (WP-42) and earnings extraction (WP-51) integration into the LLM gateway.
 3. Verify live Neon PostgreSQL connection string and Railway container deployment.
 ### Known issues / tech debt
-- (none - all 57 tests passing, ruff lint clean, frontend build and lint clean)
+- (none - all 146 bot tests passing, ruff lint clean, frontend build and lint clean)
 ### Key files to read first
-- bot/app/models.py (Profile, Position, Order, Trade, LLMCall, LLMCache)
-- bot/alembic/versions/0003_add_llm_tables.py
+- bot/app/models.py (Profile, Position, Order, Trade, PaperAccountState, TickRun, LLMCall, LLMCache)
+- bot/alembic/versions/0004_add_paper_account_state_and_tick_metrics.py
+- bot/app/paper_store.py
 - bot/app/llm/gateway.py
-- bot/app/telegram_service.py
 - contract/openapi.yaml (v0.10.0)
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-13 - [contract none] WP-22b reply & delivery: (1) Confirmed `trades.realized_pnl_paise` = net of fees and `paper_account_state` as engine source of truth; (2) Alembic 0004 (`paper_account_state`, `tick_runs.rss_mb`/`cold_start`, deletes legacy `execution.intraday_squareoff_time` row); (3) `PostgresAccountStore` (`bot/app/paper_store.py`) implements `load(profile_id)` & atomic `save(profile_id, state, result)` detaching `orders.position_id` on full position close; (4) Removed `execution.intraday_squareoff_time` from `config_seed.py` & `web/src/mocks/fixtures.ts` (UI Session Timeline stays on `market_clock`); (5) `/kill` currently sets `SystemState.halted = True` only (does not flatten), matching Shaan's WP-12 design - utkrist - ready for `app/engine/ports.py` integration
 - 2026-11-12 - [contract none] WP-22 core delivered (bot/app/paper, pure Python, no DB or FastAPI imports). Handoff notes for the persistence adapter (WP-22b) - shaan - utkrist: build WP-22b from these notes and reply here if any mapping is wrong
   1. API: PaperAccount(profile_id, starting_capital_paise, fill_model=None, fee_schedule=None). submit_entry(EntryOrder) and request_exit(position_id, ExitReason, quantity=None) queue orders; on_bar(symbol, Bar) returns a list of OrderEvent (fills and rejections; exits carry a ClosedTrade); cancel_pending_entries(symbol=None); equity_paise(marks), unrealized_paise(marks), cash_paise, realized_net_pnl_paise, total_fees_paise. Squareoff, time stop and max hold are engine jobs (WP-12): at the configured time the engine calls request_exit with the reason; the core never reads config.
   2. State: snapshot() returns JSON-safe data and PaperAccount.from_snapshot(data, fill_model=, fee_schedule=) rebuilds it (fee and slippage settings are not stored). Railway sleeps between ticks, so the loop is restore, run the tick's bars, snapshot, save once. The positions table has no initial_stop_loss and no unattributed entry fees (needed for R-multiples and fee splits on partial closes). Proposal: Alembic 0004 table paper_account_state (profile_id PK, snapshot JSONB, updated_at) as the engine's source of truth, with orders, positions and trades written as the ledger for the API, alerts and digests.

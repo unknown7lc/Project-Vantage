@@ -305,7 +305,21 @@ class TickRun(Base):
     finished_at: Mapped[datetime | None] = TsCol()
     status: Mapped[str] = mapped_column(String(8), default="RUNNING")
     latency_ms: Mapped[int | None] = mapped_column(Integer)
+    rss_mb: Mapped[int | None] = mapped_column(Integer)
+    cold_start: Mapped[bool | None] = mapped_column(Boolean)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class PaperAccountState(Base):
+    """Opaque engine source-of-truth snapshot per trading profile (WP-22b)."""
+
+    __tablename__ = "paper_account_state"
+
+    profile_id: Mapped[str] = mapped_column(
+        ForeignKey("profiles.id"), primary_key=True
+    )
+    snapshot: Mapped[Any] = mapped_column(JsonType)
+    updated_at: Mapped[datetime] = TsCol(default=utcnow, onupdate=utcnow)
 
 
 # --------------------------------------------------------------------------- llm gateway

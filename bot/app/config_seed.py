@@ -85,13 +85,9 @@ CONFIG_SEED: list[dict[str, Any]] = [
     dict(key="execution.slippage_model_bps", label="Simulated Slippage Model", group="execution",
          type="number", unit="basis points", default=5, min=0, max=25, step=1, level="normal",
          description="Simulated slippage model penalty added to every paper order fill."),
-    dict(key="execution.intraday_squareoff_time", label="Intraday Auto-Squareoff Time (Legacy)",
-         group="execution", type="string", unit="IST time", default="15:15", level="sensitive",
-         description="Mandatory session time to close all intraday paper positions."),
     dict(key="intraday.squareoff_time", label="Intraday Mandatory Square-Off Time",
          group="execution", type="string", unit="IST time", default="15:10", level="sensitive",
-         description="Mandatory session time to close all intraday positions "
-                     "(overrides 15:15 default)."),
+         description="Mandatory session time to close all intraday positions (default 15:10 IST)."),
     dict(key="intraday.carry_to_swing_enabled", label="Intraday Carry-to-Swing Promotion",
          group="execution", type="boolean", unit=None, default=False, level="sensitive",
          description="Allow qualifying intraday breakout winners to transition into "
