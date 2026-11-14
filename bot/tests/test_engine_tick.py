@@ -1,0 +1,185 @@
+"""WP-12 tick function: gating, bar cursor, decisions, square-off, halt, failure isolation."""
+
+from datetime import datetime
+from decimal import Decimal
+
+from app.engine.memory import InMemoryAccountStore, InMemoryBarSource
+from app.engine.ports import ProfileSpec
+from app.engine.tick import EngineSettings, run_tick
+from app.market_clock import IST
+from app.paper.account import EntryOrder
+from app.paper.common import ExitReason, Horizon, Side
+from app.paper.fills import Bar
+
+CAPITAL = 100_000_000  # Rs 10 lakh in paise
+SPEC = ProfileSpec("default", CAPITAL)
+SETTINGS = EngineSettings()
+BUY = EntryOrder("AAA", Side.BUY, 10, Decimal("95"), Decimal("110"), "test", Horizon.INTRADAY)
+
+
+def at(hh, mm, ss=0, day=23):
+    return datetime(2026, 11, day, hh, mm, ss, tzinfo=IST)  # 23 Nov 2026 is a Monday
+
+
+def flat(hh, mm, price="100", symbol="AAA"):
+    p = Decimal(price)
+    return symbol, Bar(at(hh, mm), p, p, p, p, 1000)
+
+
+class OneShot:
+    """A strategy that queues its orders on the first call it is allowed to make."""
+
+    def __init__(self, orders):
+        self.orders = list(orders)
+        self.calls = []
+
+    def decide(self, now, profile, account, bars):
+        self.calls.append(now)
+        out, self.orders = self.orders, []
+        return out
+
+
+class FlakyStore(InMemoryAccountStore):
+    def load(self, profile_id):
+        if profile_id == "bad":
+            raise RuntimeError("boom")
+        return super().load(profile_id)
+
+
+class BrokenSource:
+    def bars_between(self, after, upto):
+        raise RuntimeError("feed down")
+
+
+def tick(now, store, source, strategy=None, halted=False, profiles=(SPEC,)):
+    return run_tick(
+        now, profiles=profiles, settings=SETTINGS, halted=halted,
+        bars=source, store=store, strategy=strategy,
+    )
+
+
+def open_a_position(store, source, strategy):
+    source.add([flat(10, m) for m in range(0, 6)])
+    tick(at(10, 5, 10), store, source, strategy)  # decision mark: queues the BUY
+    tick(at(10, 6, 10), store, source, strategy)  # bar 10:05 fills it
+    assert len(store.states["default"]["account"]["positions"]) == 1
+
+
+def test_outside_window_and_on_holiday_the_store_is_never_touched():
+    store = InMemoryAccountStore()
+    for now in (at(8, 54), at(16, 1), at(10, 0, day=24), at(10, 0, day=21)):
+        result = tick(now, store, InMemoryBarSource())
+        assert result.status == "SKIPPED"
+    assert store.loads == 0
+    assert store.states == {}
+
+
+def test_first_tick_creates_and_saves_the_account():
+    store = InMemoryAccountStore()
+    result = tick(at(9, 0), store, InMemoryBarSource())
+    assert result.status == "OK"
+    saved = store.states["default"]
+    assert saved["version"] == 1
+    assert saved["last_bar_ts"] is None
+    assert saved["account"]["cash_paise"] == CAPITAL
+
+
+def test_bars_are_processed_once_and_only_when_complete():
+    store, source = InMemoryAccountStore(), InMemoryBarSource()
+    source.add([flat(10, 0), flat(10, 1), flat(10, 2)])
+    tick(at(10, 2, 30), store, source)
+    assert store.results[-1].bars_processed == 2  # the 10:02 bar is still forming
+    assert store.states["default"]["last_bar_ts"] == at(10, 1).isoformat()
+    tick(at(10, 3, 5), store, source)
+    assert store.results[-1].bars_processed == 1
+    tick(at(10, 3, 35), store, source)
+    assert store.results[-1].bars_processed == 0
+
+
+def test_five_minute_decisions_only_on_marks_and_not_before_the_open():
+    store, source, strat = InMemoryAccountStore(), InMemoryBarSource(), OneShot([])
+    tick(at(9, 5, 5), store, source, strat)
+    tick(at(9, 10, 5), store, source, strat)
+    assert strat.calls == []
+    for m in range(1, 11):
+        tick(at(10, m, 5), store, source, strat)
+    assert [c.minute for c in strat.calls] == [5, 10]
+
+
+def test_queued_entry_fills_on_the_next_bar_and_is_reported_for_the_ledger():
+    store, source, strat = InMemoryAccountStore(), InMemoryBarSource(), OneShot([BUY])
+    source.add([flat(10, m) for m in range(0, 6)])
+    tick(at(10, 5, 10), store, source, strat)
+    queued = store.results[-1]
+    assert [s.order_id for s in queued.submitted] == [1]
+    assert queued.events == []
+    tick(at(10, 6, 10), store, source, strat)
+    event = store.results[-1].events[0]
+    assert event.status == "FILLED"
+    assert event.ts == at(10, 5)
+    assert event.fill_price == Decimal("100.05")  # 5 bps adverse slippage on the open
+
+
+def test_square_off_requests_one_exit_then_fills_on_the_next_bar():
+    store, source, strat = InMemoryAccountStore(), InMemoryBarSource(), OneShot([BUY])
+    open_a_position(store, source, strat)
+    tick(at(15, 10, 5), store, source, strat)
+    assert [r.reason for r in store.results[-1].exit_requests] == [ExitReason.EOD_SQUAREOFF]
+    tick(at(15, 10, 35), store, source, strat)
+    assert store.results[-1].exit_requests == []  # already queued: not repeated
+    source.add([flat(15, 10)])
+    tick(at(15, 11, 5), store, source, strat)
+    event = store.results[-1].events[0]
+    assert event.exit_reason is ExitReason.EOD_SQUAREOFF
+    assert event.trade is not None
+    assert store.states["default"]["account"]["positions"] == []
+    assert strat.calls == [at(10, 5, 10)]  # no decisions from square-off time on
+
+
+def test_a_late_tick_still_squares_off():
+    store, source, strat = InMemoryAccountStore(), InMemoryBarSource(), OneShot([BUY])
+    open_a_position(store, source, strat)
+    tick(at(15, 12, 5), store, source, strat)
+    assert len(store.results[-1].exit_requests) == 1
+
+
+def test_halt_cancels_pending_entries_and_blocks_new_ones():
+    store, source, strat = InMemoryAccountStore(), InMemoryBarSource(), OneShot([BUY])
+    source.add([flat(10, m) for m in range(0, 6)])
+    tick(at(10, 5, 10), store, source, strat)  # queues order 1
+    tick(at(10, 5, 40), store, source, strat, halted=True)
+    assert store.results[-1].cancelled_order_ids == [1]
+    assert strat.calls == [at(10, 5, 10)]  # the halted decision mark was not offered
+    tick(at(10, 6, 10), store, source, strat)
+    assert store.states["default"]["account"]["positions"] == []
+
+
+def test_one_bad_profile_does_not_stop_the_others():
+    store = FlakyStore()
+    profiles = (ProfileSpec("bad", CAPITAL), SPEC)
+    result = tick(at(10, 0, 5), store, InMemoryBarSource(), profiles=profiles)
+    assert result.status == "FAILED"
+    assert "bad" in result.errors
+    assert "default" in store.states
+
+
+def test_bar_fetch_failure_fails_the_tick_and_saves_nothing():
+    store = InMemoryAccountStore()
+    result = tick(at(10, 0, 5), store, BrokenSource())
+    assert result.status == "FAILED"
+    assert store.states == {}
+
+
+def test_settings_fall_back_to_safe_defaults():
+    ok = EngineSettings.from_config(
+        squareoff_time="15:05", slippage_bps=2.5, decision_timeframe="1m"
+    )
+    assert (ok.squareoff_time.hour, ok.squareoff_time.minute) == (15, 5)
+    assert ok.slippage_bps == Decimal("2.5")
+    assert ok.decision_timeframe == "1m"
+    for bad in ("15:20", "09:00", "junk", None, "25:99"):
+        s = EngineSettings.from_config(squareoff_time=bad)
+        assert (s.squareoff_time.hour, s.squareoff_time.minute) == (15, 10)
+    assert EngineSettings.from_config(slippage_bps="abc").slippage_bps == Decimal("5")
+    assert EngineSettings.from_config(slippage_bps=-1).slippage_bps == Decimal("5")
+    assert EngineSettings.from_config(decision_timeframe="10m").decision_timeframe == "5m"

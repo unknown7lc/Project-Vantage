@@ -1,0 +1,236 @@
+"""WP-12 tick function: one pass of the paper engine for one scheduler tick.
+
+Per tick and per active profile: restore the PaperAccount from its saved state, feed it every
+completed 1-minute bar since its cursor, run the jobs (halt, square-off), let the strategy
+queue entries on decision marks, then save once. Nothing here touches the database, the
+network or the clock, so the same function runs in production, tests and the backtest.
+
+Order inside a tick: bars first (earlier orders fill), then jobs, then new decisions. That
+keeps the next-bar rule of D-023. Not built yet: TIME_STOP and MAX_HOLD (swing is off in v1).
+"""
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
+from typing import Any, Self
+
+from app.engine.ports import (
+    AccountStore,
+    BarSource,
+    ProfileSpec,
+    ProfileTickResult,
+    RequestedExit,
+    Strategy,
+    SubmittedEntry,
+)
+from app.market_clock import CLOSING, IST, OPEN, in_tick_window, ist_midnight
+from app.paper.account import PaperAccount
+from app.paper.common import ExitReason, Horizon
+from app.paper.fills import Bar, FillModel
+from app.paper.slippage import SlippageModel
+
+log = logging.getLogger(__name__)
+
+STATE_VERSION = 1
+ONE_MINUTE = timedelta(minutes=1)
+DEFAULT_SQUAREOFF = time(15, 10)
+DEFAULT_SLIPPAGE_BPS = Decimal("5")
+DECISION_TIMEFRAMES = ("1m", "5m")
+
+
+def parse_squareoff(value: Any) -> time:
+    """HH:MM IST from config. Anything unusable, or outside OPEN..CLOSING, becomes 15:10."""
+    try:
+        hh, mm = str(value).strip().split(":")
+        parsed = time(int(hh), int(mm))
+    except ValueError:
+        log.warning("intraday.squareoff_time %r is not HH:MM; using %s", value, DEFAULT_SQUAREOFF)
+        return DEFAULT_SQUAREOFF
+    if not OPEN < parsed < CLOSING:
+        log.warning("intraday.squareoff_time %s is outside %s-%s; using %s",
+                    parsed, OPEN, CLOSING, DEFAULT_SQUAREOFF)
+        return DEFAULT_SQUAREOFF
+    return parsed
+
+
+def _parse_slippage(value: Any) -> Decimal:
+    try:
+        bps = Decimal(str(value))
+    except InvalidOperation:
+        bps = Decimal("NaN")
+    if not bps.is_finite() or bps < 0:
+        log.warning("slippage bps %r is not a non-negative number; using %s",
+                    value, DEFAULT_SLIPPAGE_BPS)
+        return DEFAULT_SLIPPAGE_BPS
+    return bps
+
+
+@dataclass(frozen=True, slots=True)
+class EngineSettings:
+    squareoff_time: time = DEFAULT_SQUAREOFF
+    slippage_bps: Decimal = DEFAULT_SLIPPAGE_BPS
+    decision_timeframe: str = "5m"
+
+    @classmethod
+    def from_config(
+        cls,
+        *,
+        squareoff_time: Any = None,
+        slippage_bps: Any = None,
+        decision_timeframe: Any = None,
+    ) -> Self:
+        """Build from raw config values; bad values fall back to safe defaults with a warning."""
+        timeframe = decision_timeframe
+        if timeframe not in DECISION_TIMEFRAMES:
+            log.warning("decision timeframe %r is not one of %s; using 5m",
+                        timeframe, DECISION_TIMEFRAMES)
+            timeframe = "5m"
+        return cls(
+            squareoff_time=parse_squareoff(squareoff_time),
+            slippage_bps=_parse_slippage(slippage_bps),
+            decision_timeframe=timeframe,
+        )
+
+
+@dataclass(slots=True)
+class TickResult:
+    status: str  # OK | SKIPPED | FAILED
+    reason: str | None = None
+    profiles: list[ProfileTickResult] = field(default_factory=list)
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+def _wrap(account: PaperAccount, last_bar_ts: datetime | None) -> dict[str, Any]:
+    return {
+        "version": STATE_VERSION,
+        "last_bar_ts": None if last_bar_ts is None else last_bar_ts.isoformat(),
+        "account": account.snapshot(),
+    }
+
+
+def _unwrap(state: dict[str, Any]) -> tuple[dict[str, Any], datetime | None]:
+    if state.get("version") != STATE_VERSION:
+        raise ValueError(f"unsupported engine state version {state.get('version')!r}")
+    raw = state["last_bar_ts"]
+    return state["account"], None if raw is None else datetime.fromisoformat(raw)
+
+
+def _load(
+    spec: ProfileSpec, store: AccountStore, fill_model: FillModel
+) -> tuple[PaperAccount, datetime | None]:
+    raw = store.load(spec.id)
+    if raw is None:
+        account = PaperAccount(spec.id, spec.starting_capital_paise, fill_model=fill_model)
+        return account, None
+    snapshot, cursor = _unwrap(raw)
+    return PaperAccount.from_snapshot(snapshot, fill_model=fill_model), cursor
+
+
+def _after(cursor: datetime | None, now: datetime) -> datetime:
+    return cursor if cursor is not None else ist_midnight(now)
+
+
+def _cancel_pending_entries(account: PaperAccount, out: ProfileTickResult) -> None:
+    pending = account.pending_entry_order_ids()
+    if pending:
+        account.cancel_pending_entries()
+        out.cancelled_order_ids.extend(pending)
+
+
+def _square_off(account: PaperAccount, now: datetime, out: ProfileTickResult) -> None:
+    """Queue an exit for every intraday position that has none yet (safe to repeat)."""
+    for position in list(account.positions.values()):
+        if position.horizon is not Horizon.INTRADAY or account.has_pending_exit(position.id):
+            continue
+        order_id = account.request_exit(position.id, ExitReason.EOD_SQUAREOFF)
+        out.exit_requests.append(
+            RequestedExit(order_id, position.id, ExitReason.EOD_SQUAREOFF, now)
+        )
+
+
+def _is_decision_time(local: datetime, timeframe: str) -> bool:
+    return timeframe == "1m" or local.minute % 5 == 0
+
+
+def _run_profile(
+    spec: ProfileSpec,
+    account: PaperAccount,
+    cursor: datetime | None,
+    fetched: Sequence[tuple[str, Bar]],
+    now: datetime,
+    settings: EngineSettings,
+    halted: bool,
+    strategy: Strategy | None,
+) -> tuple[ProfileTickResult, dict[str, Any]]:
+    out = ProfileTickResult(spec.id)
+    after = _after(cursor, now)
+    due = sorted(
+        ((s, b) for s, b in fetched if after < b.ts and b.ts + ONE_MINUTE <= now),
+        key=lambda item: (item[1].ts, item[0]),
+    )
+    last_bar_ts = cursor
+    for symbol, bar in due:
+        out.events.extend(account.on_bar(symbol, bar))
+        last_bar_ts = bar.ts
+    out.bars_processed = len(due)
+
+    local = now.astimezone(IST)
+    in_entry_hours = OPEN <= local.time() < settings.squareoff_time
+    if local.time() >= settings.squareoff_time:
+        _square_off(account, now, out)  # `>=`, not `==`: a late tick still squares off
+    if halted or not in_entry_hours:
+        _cancel_pending_entries(account, out)  # halted, or square-off time reached
+    elif strategy is not None and _is_decision_time(local, settings.decision_timeframe):
+        for order in strategy.decide(now, spec, account, due):
+            order_id = account.submit_entry(order)
+            out.submitted.append(SubmittedEntry(order_id, order, now))
+    return out, _wrap(account, last_bar_ts)
+
+
+def run_tick(
+    now: datetime,
+    *,
+    profiles: Sequence[ProfileSpec],
+    settings: EngineSettings,
+    halted: bool,
+    bars: BarSource,
+    store: AccountStore,
+    strategy: Strategy | None = None,
+) -> TickResult:
+    if not in_tick_window(now):
+        return TickResult("SKIPPED", "outside_tick_window")  # no store access at all
+
+    fill_model = FillModel(slippage=SlippageModel(settings.slippage_bps))
+    result = TickResult("OK")
+    loaded: dict[str, tuple[PaperAccount, datetime | None]] = {}
+    for spec in profiles:
+        try:
+            loaded[spec.id] = _load(spec, store, fill_model)
+        except Exception as exc:
+            log.exception("tick: cannot load profile %s", spec.id)
+            result.errors[spec.id] = f"load: {exc}"
+    if loaded:
+        floor = min(_after(cursor, now) for _, cursor in loaded.values())
+        try:
+            fetched = bars.bars_between(floor, now)
+        except Exception as exc:
+            log.exception("tick: bar fetch failed")
+            return TickResult("FAILED", f"bar_fetch_failed: {exc}", errors=result.errors)
+        for spec in profiles:
+            if spec.id not in loaded:
+                continue
+            account, cursor = loaded[spec.id]
+            try:
+                profile_result, state = _run_profile(
+                    spec, account, cursor, fetched, now, settings, halted, strategy
+                )
+                store.save(spec.id, state, profile_result)
+                result.profiles.append(profile_result)
+            except Exception as exc:
+                log.exception("tick: profile %s failed", spec.id)
+                result.errors[spec.id] = f"run: {exc}"
+    if result.errors:
+        result.status = "FAILED"
+    return result

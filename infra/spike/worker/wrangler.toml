@@ -7,7 +7,7 @@ TARGET_URL = "https://project-vantage-hello.up.railway.app"
 
 # Railway market-day run: every minute, 08:55-16:00 IST (03:25-10:30 UTC), Mon-Fri
 [triggers]
-crons = ["25-59 3 * * MON-FRI", "* 4-9 * * MON-FRI", "0-30 10 * * MON-FRI"]
+crons = []
 
 [[kv_namespaces]]
 binding = "PINGS"

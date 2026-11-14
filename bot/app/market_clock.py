@@ -1,7 +1,9 @@
-"""Minimal NSE session clock (IST). WP-12 (Shaan) adds the exchange holiday calendar."""
+"""NSE session clock (IST). Holidays come from app.nse_holidays (WP-12)."""
 
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
+
+from app.nse_holidays import is_holiday
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -17,8 +19,16 @@ def now_ist() -> datetime:
 
 
 def is_trading_day(d: date) -> bool:
-    # TODO(WP-12): consult the NSE holiday calendar.
-    return d.weekday() < 5
+    return d.weekday() < 5 and not is_holiday(d)
+
+
+def in_tick_window(at: datetime) -> bool:
+    """True on a trading day from the first to the last tick time (08:55-16:00 IST, inclusive).
+
+    The tick engine checks this in memory before it touches the database.
+    """
+    local = at.astimezone(IST)
+    return is_trading_day(local.date()) and TICK_WINDOW[0] <= local.time() <= TICK_WINDOW[1]
 
 
 def session_phase(at: datetime) -> str:

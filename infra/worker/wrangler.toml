@@ -1,0 +1,17 @@
+name = "vantage-scheduler"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[observability]
+enabled = true
+
+[vars]
+TARGET_URL = "https://REPLACE-WITH-BOT-URL.up.railway.app"
+# Weekday NSE holidays as IST dates. Keep identical to bot/app/nse_holidays.py (a test checks it).
+HOLIDAYS = "2026-11-24,2026-12-25"
+
+# Tick schedule in UTC = 08:55-16:00 IST, Mon-Fri. Keep EMPTY until the bot is deployed on
+# Railway and TARGET_URL plus the TICK_HMAC_SECRET secret are set. Then use these three and deploy:
+#   crons = ["25-59 3 * * MON-FRI", "* 4-9 * * MON-FRI", "0-30 10 * * MON-FRI"]
+[triggers]
+crons = []
