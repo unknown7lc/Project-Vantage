@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
 from app.settings import get_settings
+from app.tick_api import router as tick_router
 
 # Prevent sensitive Telegram bot token URLs from leaking into INFO logs in production
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(router)
+    app.include_router(tick_router)
     return app
 
 

@@ -180,7 +180,7 @@ def _entry_from_dict(d: Mapping[str, Any]) -> EntryOrder:
 class PaperAccount:
     def __init__(
         self,
-        profile_id: int,
+        profile_id: str,
         starting_capital_paise: int,
         *,
         fill_model: FillModel | None = None,
@@ -212,6 +212,12 @@ class PaperAccount:
     @property
     def pending_exit_count(self) -> int:
         return len(self._pending_exits)
+
+    def pending_entry_order_ids(self) -> list[int]:
+        return [p.order_id for p in self._pending_entries]
+
+    def has_pending_exit(self, position_id: int) -> bool:
+        return any(x.position_id == position_id for x in self._pending_exits)
 
     def submit_entry(self, order: EntryOrder) -> int:
         """Queue an entry; it executes on the next bar for its symbol. Returns the order id."""
@@ -371,7 +377,7 @@ class PaperAccount:
         if data.get("version") != SNAPSHOT_VERSION:
             raise ValueError(f"unsupported snapshot version {data.get('version')!r}")
         acct = cls(
-            int(data["profile_id"]),
+            str(data["profile_id"]),
             int(data["starting_capital_paise"]),
             fill_model=fill_model,
             fee_schedule=fee_schedule,

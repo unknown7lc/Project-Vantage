@@ -1,0 +1,1 @@
+"""WP-12: the tick engine (pure logic; adapters plug in through app.engine.ports)."""

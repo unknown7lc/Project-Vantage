@@ -52,7 +52,7 @@ def order(
 
 
 def flat_account() -> PaperAccount:
-    return PaperAccount(1, CAPITAL, fill_model=FLAT)
+    return PaperAccount("default", CAPITAL, fill_model=FLAT)
 
 
 def open_standard() -> PaperAccount:
@@ -80,7 +80,7 @@ def test_market_entry_fills_at_open_and_updates_cash():
 
 
 def test_default_slippage_applies_to_market_entry():
-    acct = PaperAccount(1, CAPITAL)
+    acct = PaperAccount("default", CAPITAL)
     acct.submit_entry(order())
     (e,) = acct.on_bar("RELIANCE", bar(0, "1000.00", "1004.00", "999.00", "1003.00"))
     assert (e.fill_price, e.slippage_bps) == (D("1000.50"), D("5.00"))
@@ -276,7 +276,7 @@ def test_cancel_pending_entries():
 
 def test_input_validation():
     with pytest.raises(ValueError):
-        PaperAccount(1, 0)
+        PaperAccount("default", 0)
     acct = open_standard()
     with pytest.raises(ValueError):
         acct.submit_entry(order(qty=0))

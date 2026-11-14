@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     admin_password_hash: str | None = None
     bot_env: str = "dev"
 
+    # Tick endpoint (WP-12): shared secret between the Cloudflare Worker and the bot.
+    tick_hmac_secret: str | None = None
+
     # Free-tier limits reported by /system/status (usage metering arrives with WP-61).
     render_hours_limit: float = 750
     neon_cu_hours_limit: float = 100
