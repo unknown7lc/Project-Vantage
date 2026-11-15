@@ -5,10 +5,12 @@ import pytest
 from sqlalchemy import func, select
 
 from app.engine.memory import InMemoryAccountStore, InMemoryBarSource
+from app.engine.rss import FirstTick
 from app.engine.service import is_halted, load_engine_settings, load_profiles
 from app.engine.tick import EngineSettings
 from app.market_clock import IST
 from app.models import ConfigRegistry, Profile, SystemState, TickRun
+from app.paper_store import PostgresAccountStore
 from app.settings import Settings, get_settings
 from app.tick_api import get_account_store, get_bar_source, get_now
 from app.tick_auth import sign
@@ -134,3 +136,23 @@ def test_halt_flag_and_a_missing_state_row_both_halt(session):
     session.delete(session.get(SystemState, 1))
     session.commit()
     assert is_halted(session) is True
+
+
+
+
+def test_the_run_records_rss_and_cold_start(wired, session, monkeypatch):
+    client, _ = wired
+    monkeypatch.setattr("app.engine.service.read_rss_mb", lambda: (123, 140))
+    monkeypatch.setattr("app.engine.service.FIRST_TICK", FirstTick())
+    assert post_tick(client).json()["cold_start"] is True
+    assert post_tick(client).json()["cold_start"] is False
+    runs = session.scalars(select(TickRun).order_by(TickRun.id)).all()
+    assert [r.rss_mb for r in runs] == [123, 123]
+    assert [r.cold_start for r in runs] == [True, False]
+
+
+def test_the_default_account_store_is_the_postgres_store(session_factory, monkeypatch):
+    monkeypatch.setattr("app.tick_api.get_sessionmaker", lambda: session_factory)
+    store = get_account_store()
+    assert isinstance(store, PostgresAccountStore)
+    assert store.load("default") is None

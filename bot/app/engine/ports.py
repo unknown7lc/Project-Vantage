@@ -37,6 +37,8 @@ class RequestedExit:
     position_id: int
     reason: ExitReason
     ts: datetime
+    symbol: str
+    quantity: int
 
 
 @dataclass(slots=True)
