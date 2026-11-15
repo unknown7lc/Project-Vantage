@@ -146,7 +146,14 @@ def _square_off(account: PaperAccount, now: datetime, out: ProfileTickResult) ->
             continue
         order_id = account.request_exit(position.id, ExitReason.EOD_SQUAREOFF)
         out.exit_requests.append(
-            RequestedExit(order_id, position.id, ExitReason.EOD_SQUAREOFF, now)
+            RequestedExit(
+                order_id,
+                position.id,
+                ExitReason.EOD_SQUAREOFF,
+                now,
+                symbol=position.symbol,
+                quantity=position.quantity,
+            )
         )
 
 

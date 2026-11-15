@@ -1,8 +1,8 @@
 """WP-12: POST /api/v1/tick, called once a minute by the Cloudflare Worker (HMAC-signed).
 
 Always answers 200 with the real status in the body, so the Worker retries only when the
-container has not woken. The bar source (WP-20) and account store (WP-22b) providers below
-are placeholders that answer 503 until those adapters exist.
+container has not woken. The bar source provider below is a placeholder that answers 503
+until WP-20 exists.
 """
 
 from datetime import UTC, datetime
@@ -12,9 +12,10 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.db import get_session
+from app.db import get_session, get_sessionmaker
 from app.engine.ports import AccountStore, BarSource, Strategy
 from app.engine.service import handle_tick
+from app.paper_store import PostgresAccountStore
 from app.settings import Settings, get_settings
 from app.tick_auth import verify
 
@@ -38,9 +39,9 @@ def get_bar_source() -> BarSource:
     raise HTTPException(status_code=503, detail="bar source not configured yet (WP-20)")
 
 
-def get_account_store(session: Session = Depends(get_session)) -> AccountStore:
-    # WP-22b replaces this with the Postgres store built on the same request session.
-    raise HTTPException(status_code=503, detail="account store not configured yet (WP-22b)")
+def get_account_store() -> AccountStore:
+    # save() runs its own transaction, independent of the TickRun row on the request session.
+    return PostgresAccountStore(get_sessionmaker())
 
 
 def get_strategy() -> Strategy | None:

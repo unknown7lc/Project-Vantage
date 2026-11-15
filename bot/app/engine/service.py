@@ -135,13 +135,14 @@ def handle_tick(
         error = f"crash: {exc}"[:1000]
 
     latency_ms = int((monotonic() - began) * 1000)
+    rss_mb, peak_mb = read_rss_mb()
     row = session.get(TickRun, run_id)
     if row is not None:
         row.status, row.finished_at, row.latency_ms = status, datetime.now(UTC), latency_ms
         row.error = error
+        row.rss_mb, row.cold_start = rss_mb, cold
     session.commit()
 
-    rss_mb, peak_mb = read_rss_mb()
     log.info(format_tick_log(status, latency_ms, profiles, rss_mb, peak_mb, cold))
     if over_budget(rss_mb):
         log.warning("RSS %s MB is over the 250 MB budget (D-019)", rss_mb)
