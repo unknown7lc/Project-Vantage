@@ -7,6 +7,7 @@ const RETRY_STATUSES = new Set([0, 429, 502, 503, 504]); // no answer from the b
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 5000;
 const ATTEMPT_TIMEOUT_MS = 20000;
+const SETTLE_MS = 40000; // Upstox publishes a 1-minute bar 17-32 s after its minute closes (measured 16 Nov)
 
 const istDate = (ms) => new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -57,21 +58,28 @@ async function tick(env, scheduledTime) {
     console.error(JSON.stringify({ event: "misconfigured", scheduled }));
     return;
   }
+  // Settle delay: wait until scheduled time + SETTLE_MS so the bar that just closed is published
+  // before the bot asks for it. Counted from the scheduled minute (a late start waits less).
+  // This is wall time (a timer), not CPU time, so it costs nothing on Workers Free.
+  const waitedMs = Math.min(Math.max(scheduledTime + SETTLE_MS - Date.now(), 0), SETTLE_MS);
+  if (waitedMs > 0) await sleep(waitedMs);
   let last;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     last = await post(env, scheduledTime);
     const done = !RETRY_STATUSES.has(last.status);
     const level = last.status === 200 ? "log" : "error";
-    console[level](JSON.stringify({ event: done ? "tick" : "tick_retry", scheduled, attempt, ...last }));
+    console[level](JSON.stringify({ event: done ? "tick" : "tick_retry", scheduled, attempt, waited_ms: waitedMs, ...last }));
     if (done) return;
     if (attempt < MAX_ATTEMPTS) await sleep(RETRY_DELAY_MS);
   }
-  console.error(JSON.stringify({ event: "tick_gave_up", scheduled, ...last }));
+  console.error(JSON.stringify({ event: "tick_gave_up", scheduled, waited_ms: waitedMs, ...last }));
 }
 
 export default {
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(tick(env, event.scheduledTime));
+  async scheduled(event, env) {
+    // Await the tick: the invocation must stay alive through the settle wait (cron wall limit
+    // is 15 min); ctx.waitUntil would only extend it by about 30 s after the handler returns.
+    await tick(env, event.scheduledTime);
   },
   async fetch() {
     return new Response("not found", { status: 404 }); // no public surface
