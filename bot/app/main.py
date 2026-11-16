@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
 from app.settings import get_settings
-from app.spike_api import router as spike_router  # TEMPORARY: WP-01 spike
 from app.tick_api import router as tick_router
 
 # Prevent sensitive Telegram bot token URLs from leaking into INFO logs in production
@@ -31,7 +30,6 @@ def create_app() -> FastAPI:
     )
     app.include_router(router)
     app.include_router(tick_router)
-    app.include_router(spike_router)  # TEMPORARY: WP-01 spike, remove after the checks
     return app
 
 
