@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     # Tick endpoint (WP-12): shared secret between the Cloudflare Worker and the bot.
     tick_hmac_secret: str | None = None
 
+    # Upstox market data (WP-20): the read-only Analytics Token (1-year validity).
+    upstox_analytics_token: str | None = None
+
     # Free-tier limits reported by /system/status (usage metering arrives with WP-61).
     render_hours_limit: float = 750
     neon_cu_hours_limit: float = 100

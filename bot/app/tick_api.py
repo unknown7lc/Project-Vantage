@@ -1,8 +1,8 @@
 """WP-12: POST /api/v1/tick, called once a minute by the Cloudflare Worker (HMAC-signed).
 
 Always answers 200 with the real status in the body, so the Worker retries only when the
-container has not woken. The bar source provider below is a placeholder that answers 503
-until WP-20 exists.
+container has not woken. Without UPSTOX_ANALYTICS_TOKEN the bar source cannot be built and
+the endpoint answers 503.
 """
 
 from datetime import UTC, datetime
@@ -18,6 +18,8 @@ from app.engine.service import handle_tick
 from app.paper_store import PostgresAccountStore
 from app.settings import Settings, get_settings
 from app.tick_auth import verify
+from app.universe import NIFTY50
+from app.upstox_bars import UpstoxBarSource
 
 router = APIRouter(prefix="/api/v1")
 
@@ -35,8 +37,10 @@ def get_now() -> datetime:
     return datetime.now(UTC)
 
 
-def get_bar_source() -> BarSource:
-    raise HTTPException(status_code=503, detail="bar source not configured yet (WP-20)")
+def get_bar_source(settings: Settings = Depends(get_settings)) -> BarSource:
+    if not settings.upstox_analytics_token:
+        raise HTTPException(status_code=503, detail="Upstox token not configured")
+    return UpstoxBarSource(settings.upstox_analytics_token, NIFTY50)
 
 
 def get_account_store() -> AccountStore:
