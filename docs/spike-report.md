@@ -35,3 +35,18 @@ Verdict key: GO | NO-GO | GO with fallback
 
 ## Notes per check
 (add a short section per check as it is completed)
+
+
+## Railway bot service checks, 16 Nov 2026 (checks 3, 4, 5, 8, 16)
+
+Run from the Railway container (project-vantage-bot, Singapore) through a temporary signed probe endpoint, since removed; raw results were in scripts/_scratch/railway_probe.jsonl (gitignored).
+
+| Check | Result | Verdict |
+|---|---|---|
+| 3 Neon reconnect | fresh connection after more than 5 minutes idle: 1,820, 600, 2,025 and 619 ms (4 samples, limit under 3,000 ms); warm 39-115 ms across 30 rounds | pass |
+| 4 Upstox from the Railway IP | 4 off-hours rounds plus 30 per-minute rounds over 33 minutes during the market: 50 of 50 requests answered 200 every round, no 429, p95 32-108 ms; Friday 13 Nov history returned 18,750 candles (50 x 375) each time; the historical endpoint with today's date returns 0 candles, the intraday endpoint serves today's closed bars (bar visible 17-32 s after its minute closes, 80-200 ms per call, lag stable, no revisions seen) | pass |
+| 5 NSE and BSE endpoints | nse marketStatus API, NSE archives EQUITY_L.csv and bseindia.com answered 200 in all 34 probes; www.nseindia.com answered 403 every time | pass, homepage blocked |
+| 8 Telegram wake | /status in the shared group after the service had slept: reply in 4.7 s; the next in 1.55 s (limit 90 s) | pass |
+| 16 Outbound IP | 152.55.188.86 in all 34 probes over two days, across an overnight sleep and a fresh container; not guaranteed by Railway | pass, with caveat |
+
+Memory: RSS 96-101 MB throughout (target 250 MB or less). Cold start of the first signed tick: 2.0 s server side.
