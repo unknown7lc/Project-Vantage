@@ -19,6 +19,9 @@ class Settings(BaseSettings):
 
     # Upstox market data (WP-20): the read-only Analytics Token (1-year validity).
     upstox_analytics_token: str | None = None
+    # Day the token stops working (YYYY-MM-DD); drives the Telegram expiry warnings. Kept as a
+    # string so a typo cannot stop the bot at startup (app.token_expiry parses it leniently).
+    upstox_token_expiry: str | None = None
 
     # Free-tier limits reported by /system/status (usage metering arrives with WP-61).
     render_hours_limit: float = 750

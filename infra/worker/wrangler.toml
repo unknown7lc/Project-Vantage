@@ -6,12 +6,12 @@ compatibility_date = "2026-11-01"
 enabled = true
 
 [vars]
-TARGET_URL = "https://REPLACE-WITH-BOT-URL.up.railway.app"
+TARGET_URL = "https://project-vantage-production.up.railway.app"
 # Weekday NSE holidays as IST dates. Keep identical to bot/app/nse_holidays.py (a test checks it).
 HOLIDAYS = "2026-11-24,2026-12-25"
 
-# Tick schedule in UTC = 08:55-16:00 IST, Mon-Fri. Keep EMPTY until the bot is deployed on
-# Railway and TARGET_URL plus the TICK_HMAC_SECRET secret are set. Then use these three and deploy:
-#   crons = ["25-59 3 * * MON-FRI", "* 4-9 * * MON-FRI", "0-30 10 * * MON-FRI"]
+# Tick schedule in UTC = 08:55-16:00 IST, Mon-Fri (E2: enabled 16 Nov). Each cron fire waits about
+# 40 s (SETTLE_MS in src/index.js) before it calls /tick, because Upstox bars appear 17-32 s after
+# their minute closes. Keep these three expressions in step with bot/tests/test_worker_config.py.
 [triggers]
-crons = []
+crons = ["25-59 3 * * MON-FRI", "* 4-9 * * MON-FRI", "0-30 10 * * MON-FRI"]
