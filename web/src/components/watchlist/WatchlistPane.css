@@ -312,13 +312,18 @@
 
 /* Mobile */
 @media (max-width: 900px) {
+  .watchlist-toggle-docked {
+    display: none;
+  }
+
   .v-watchlist {
     position: fixed;
-    top: 44px;
+    top: 0;
     bottom: 0;
     left: 0;
+    max-width: 86vw;
     z-index: 900;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.75);
   }
 }
 

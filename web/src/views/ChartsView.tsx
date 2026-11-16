@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CandleChart } from '../components/charts/CandleChart';
-import { mockChartData } from '../mocks/candles';
+import { mockChartData, resampleCandles, type ChartTimeframe } from '../mocks/candles';
 import { Badge } from '../components/common/Badge';
 import './ChartsView.css';
 
 const SYMBOLS = ['RELIANCE', 'INFY', 'HDFCBANK', 'TCS'] as const;
 type SymbolKey = (typeof SYMBOLS)[number];
 
-const TIMEFRAMES = ['1m', '5m', '15m', '1D'] as const;
-type TimeframeKey = (typeof TIMEFRAMES)[number];
+const TIMEFRAMES: readonly ChartTimeframe[] = ['1m', '5m', '15m', '1D'];
+type TimeframeKey = ChartTimeframe;
 
 export function ChartsView() {
   const [selectedSymbol, setSelectedSymbol] = useState<SymbolKey>('RELIANCE');
@@ -17,6 +17,10 @@ export function ChartsView() {
   const [showMarkers, setShowMarkers] = useState<boolean>(true);
 
   const data = mockChartData[selectedSymbol] || mockChartData.RELIANCE;
+  const displayCandles = useMemo(
+    () => resampleCandles(data.candles, selectedTf),
+    [data.candles, selectedTf]
+  );
 
   return (
     <div className="v-charts-view">
@@ -95,8 +99,8 @@ export function ChartsView() {
 
       {/* TradingView Lightweight Chart */}
       <CandleChart
-        candles={data.candles}
-        markers={showMarkers ? data.markers : []}
+        candles={displayCandles}
+        markers={showMarkers && selectedTf !== '1D' ? data.markers : []}
         priceLines={showMarkers ? data.priceLines : []}
         showVolume={showVolume}
         height={480}
@@ -106,7 +110,7 @@ export function ChartsView() {
       <div className="panel" style={{ marginTop: 'var(--space-3)' }}>
         <div className="panel-header">
           <span className="panel-title">Live Technical Indicators &amp; Signals</span>
-          <span className="tnum" style={{ color: 'var(--text-secondary)' }}>EVALUATED AT 5-MIN BAR CLOSE</span>
+          <span className="tnum" style={{ color: 'var(--text-secondary)' }}>VIEWING {selectedTf.toUpperCase()} BARS</span>
         </div>
         <div className="panel-body">
           <div className="v-indicator-grid">

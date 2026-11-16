@@ -198,9 +198,32 @@
   50% { opacity: 0.6; }
   100% { opacity: 1; }
 }
+.v-header__watchlist-btn {
+  display: none;
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+
+.v-header__watchlist-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
 /* Mobile & Tablet Responsiveness for Institutional AppHeader */
 
 @media (max-width: 900px) {
+  .v-header__watchlist-btn {
+    display: inline-flex;
+    align-items: center;
+  }
+
   .v-header {
     height: auto;
     padding: var(--space-2) var(--space-3);

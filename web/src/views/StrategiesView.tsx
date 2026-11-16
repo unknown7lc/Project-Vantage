@@ -153,7 +153,7 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
           }}
         >
           {/* Category Tabs */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', maxWidth: '100%' }}>
             {GROUPS.map((g) => (
               <button
                 key={g.id}
@@ -181,7 +181,9 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
                 fontSize: '11px',
                 borderRadius: 'var(--radius-xs)',
                 fontFamily: 'var(--font-mono)',
-                width: '240px',
+                flex: '1 1 200px',
+                minWidth: 0,
+                maxWidth: '100%',
               }}
             />
           )}

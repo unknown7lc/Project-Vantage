@@ -8,6 +8,7 @@ import { mockActivityLogs } from '../mocks/fixtures';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
+let nextActivitySeq = 1;
 
 export interface UseVantageStreamReturn {
   connectionStatus: StreamConnectionStatus;
@@ -40,7 +41,7 @@ export function useVantageStream(): UseVantageStreamReturn {
     setTickCountToday((prev) => prev + 1);
 
     const tickActivity: BotActivityLog = {
-      id: `act_${now.toString().slice(-4)}`,
+      id: `act_${now}_${nextActivitySeq++}`,
       timestamp: new Date(now).toISOString(),
       type: 'TICK',
       message: `Minute tick #${tickCountToday + 1} processed in ${newLatency}ms. Evaluated 50 NIFTY instruments. Advisory lock released.`,
@@ -87,7 +88,7 @@ export function useVantageStream(): UseVantageStreamReturn {
 
           const picked = events[Math.floor(Math.random() * events.length)];
           const newAct: BotActivityLog = {
-            id: `act_${now.toString().slice(-4)}`,
+            id: `act_${now}_${nextActivitySeq++}`,
             timestamp: new Date(now).toISOString(),
             type: picked.type,
             message: picked.message,

@@ -27,7 +27,9 @@ export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
-  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(true);
+  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 900 : true
+  );
   const qc = useQueryClient();
   const stream = useVantageStream();
 
@@ -284,6 +286,7 @@ export function VantageShell() {
         health={currentHealth}
         systemStatus={systemStatus}
         onKillSwitch={handleKillSwitch}
+        onToggleWatchlist={() => setIsWatchlistOpen((prev) => !prev)}
         connectionStatus={stream.connectionStatus}
         lastPulse={stream.lastPulse}
         tickLatencyMs={stream.tickLatencyMs}

@@ -226,3 +226,40 @@
   font-size: 11px;
 }
 
+@media (max-width: 768px) {
+  .v-ledger__header {
+    padding: 0 8px;
+    gap: 8px;
+  }
+
+  .v-ledger__tabs {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 2px;
+  }
+
+  .v-ledger__tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .v-ledger__tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+
+  .v-ledger__actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .v-ledger__flatten-btn {
+    white-space: nowrap;
+    padding: 3px 6px;
+    font-size: 9px;
+  }
+}
+
