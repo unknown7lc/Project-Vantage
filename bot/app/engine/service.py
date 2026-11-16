@@ -16,6 +16,7 @@ from app.engine.rss import FIRST_TICK, format_tick_log, over_budget, read_rss_mb
 from app.engine.tick import EngineSettings, TickResult, run_tick
 from app.market_clock import in_tick_window
 from app.models import ConfigRegistry, Profile, SystemState, TickRun
+from app.token_expiry import check_token_expiry
 
 log = logging.getLogger(__name__)
 
@@ -99,6 +100,15 @@ def _error_text(result: TickResult) -> str | None:
     return "; ".join(parts)[:1000] or None
 
 
+def _warn_token_expiry(session: Session, now: datetime) -> None:
+    """WP-20: Telegram warning before the Upstox token expires; never allowed to fail a tick."""
+    try:
+        check_token_expiry(session, now)
+    except Exception:
+        log.exception("token expiry check failed")
+        session.rollback()
+
+
 def handle_tick(
     session: Session,
     now: datetime,
@@ -146,4 +156,5 @@ def handle_tick(
     log.info(format_tick_log(status, latency_ms, profiles, rss_mb, peak_mb, cold))
     if over_budget(rss_mb):
         log.warning("RSS %s MB is over the 250 MB budget (D-019)", rss_mb)
+    _warn_token_expiry(session, now)
     return TickOutcome(status, error, latency_ms, profiles, bars_processed, cold)
