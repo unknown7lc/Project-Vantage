@@ -219,6 +219,19 @@
   gap: 6px;
 }
 
+.v-watchlist__chart-hint {
+  color: var(--text-muted);
+  opacity: 0.4;
+  display: inline-flex;
+  align-items: center;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.v-watchlist__row:hover .v-watchlist__chart-hint {
+  color: var(--accent);
+  opacity: 1;
+}
+
 .v-watchlist__sym {
   font-size: 11px;
   font-weight: 700;

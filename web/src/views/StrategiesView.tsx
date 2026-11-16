@@ -192,7 +192,7 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
       {activeGroup === 'audit' ? (
         <div className="panel">
           <div className="panel-header">
-            <span className="panel-title">M1 Immutable Configuration Audit Log</span>
+            <span className="panel-title">Configuration Audit Trail</span>
             <span className="tnum" style={{ color: 'var(--text-secondary)' }}>VERSIONED POSTGRES AUDIT TRAIL</span>
           </div>
           <div className="panel-body" style={{ padding: 0 }}>

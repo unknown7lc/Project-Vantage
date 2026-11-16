@@ -105,7 +105,7 @@ export function ChartsView() {
       {/* Technical Features & Indicators Bar */}
       <div className="panel" style={{ marginTop: 'var(--space-3)' }}>
         <div className="panel-header">
-          <span className="panel-title">M3 Indicator Suite &amp; Feature Bar</span>
+          <span className="panel-title">Live Technical Indicators &amp; Signals</span>
           <span className="tnum" style={{ color: 'var(--text-secondary)' }}>EVALUATED AT 5-MIN BAR CLOSE</span>
         </div>
         <div className="panel-body">

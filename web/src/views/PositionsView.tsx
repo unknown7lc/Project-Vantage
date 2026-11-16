@@ -58,8 +58,10 @@ export function PositionsView({
   const [orderPrice, setOrderPrice] = useState(NIFTY_UNIVERSE[0].ltp.toFixed(2));
   const [orderStopLoss, setOrderStopLoss] = useState((NIFTY_UNIVERSE[0].ltp * 0.985).toFixed(2));
   const [orderTarget, setOrderTarget] = useState((NIFTY_UNIVERSE[0].ltp * 1.025).toFixed(2));
+  const [orderError, setOrderError] = useState<string | null>(null);
 
-  // Compute live KPIs
+  // Compute dynamic capital and live KPIs
+  const initialCapPaise = portfolio?.initial_capital_paise || 100000000;
   const totalUnrealizedPaise = positions.reduce((acc, p) => acc + p.unrealized_pnl_paise, 0);
   const totalRealizedPaise = tradeHistory.reduce((acc, t) => acc + t.realized_pnl_paise, 0);
   const netDayPnLPaise = totalUnrealizedPaise + totalRealizedPaise;
@@ -147,9 +149,56 @@ export function PositionsView({
 
   const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    const now = new Date().toISOString();
     const selectedStock = NIFTY_UNIVERSE.find((s) => s.symbol === orderSymbol);
     const ltp = selectedStock ? selectedStock.ltp.toFixed(2) : orderPrice;
+    const effPrice = orderType === 'MARKET' ? parseFloat(ltp) : parseFloat(orderPrice);
+    const sl = parseFloat(orderStopLoss);
+    const tgt = parseFloat(orderTarget);
+
+    if (isNaN(effPrice) || effPrice <= 0) {
+      setOrderError('Order price must be a valid positive number.');
+      return;
+    }
+
+    // Tick size validation: NSE 0.05 step
+    const isTickAligned = (val: number) => Math.abs(Math.round(val * 100) % 5) === 0;
+    if (orderType === 'LIMIT' && !isTickAligned(effPrice)) {
+      setOrderError(`Order price ₹${effPrice.toFixed(2)} must align to NSE tick size (₹0.05). Suggested: ₹${(Math.round(effPrice * 20) / 20).toFixed(2)}`);
+      return;
+    }
+    if (!isNaN(sl) && sl > 0 && !isTickAligned(sl)) {
+      setOrderError(`Stop Loss ₹${sl.toFixed(2)} must align to NSE tick size (₹0.05). Suggested: ₹${(Math.round(sl * 20) / 20).toFixed(2)}`);
+      return;
+    }
+    if (!isNaN(tgt) && tgt > 0 && !isTickAligned(tgt)) {
+      setOrderError(`Target ₹${tgt.toFixed(2)} must align to NSE tick size (₹0.05). Suggested: ₹${(Math.round(tgt * 20) / 20).toFixed(2)}`);
+      return;
+    }
+
+    // Direction sanity checks
+    if (orderSide === 'BUY') {
+      if (!isNaN(sl) && sl >= effPrice) {
+        setOrderError(`Invalid BUY Stop Loss: Stop loss (₹${sl.toFixed(2)}) must be below entry price (₹${effPrice.toFixed(2)}).`);
+        return;
+      }
+      if (!isNaN(tgt) && tgt <= effPrice) {
+        setOrderError(`Invalid BUY Target: Target (₹${tgt.toFixed(2)}) must be above entry price (₹${effPrice.toFixed(2)}).`);
+        return;
+      }
+    } else {
+      // SELL (Short)
+      if (!isNaN(sl) && sl <= effPrice) {
+        setOrderError(`Invalid SELL Stop Loss: Stop loss (₹${sl.toFixed(2)}) must be above entry price (₹${effPrice.toFixed(2)}).`);
+        return;
+      }
+      if (!isNaN(tgt) && tgt >= effPrice) {
+        setOrderError(`Invalid SELL Target: Target (₹${tgt.toFixed(2)}) must be below entry price (₹${effPrice.toFixed(2)}).`);
+        return;
+      }
+    }
+
+    setOrderError(null);
+    const now = new Date().toISOString();
 
     if (orderType === 'MARKET') {
       // Direct fill as position
@@ -237,6 +286,8 @@ export function PositionsView({
     {
       key: 'symbol',
       header: 'Symbol',
+      sortable: true,
+      tooltip: 'NSE Instrument Ticker',
       render: (p) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <strong className="tnum">{p.symbol}</strong>
@@ -247,6 +298,7 @@ export function PositionsView({
     {
       key: 'side',
       header: 'Side',
+      sortable: true,
       render: (p) => (
         <Badge variant={p.side === 'BUY' ? 'buy' : 'sell'}>
           {p.side}
@@ -257,24 +309,35 @@ export function PositionsView({
       key: 'quantity',
       header: 'Qty',
       align: 'right',
+      sortable: true,
+      tooltip: 'Active share quantity in open position',
       render: (p) => <span className="tnum">{p.quantity}</span>,
     },
     {
       key: 'entry_price',
       header: 'Entry (₹)',
       align: 'right',
+      sortable: true,
+      sortValue: (p) => parseFloat(p.entry_price),
+      tooltip: 'Volume-weighted average entry execution price',
       render: (p) => <span className="tnum">{p.entry_price}</span>,
     },
     {
       key: 'current_price',
       header: 'LTP (₹)',
       align: 'right',
+      sortable: true,
+      sortValue: (p) => parseFloat(p.current_price),
+      tooltip: 'Last Traded Price (LTP) from real-time market ticks',
       render: (p) => <span className="tnum" style={{ fontWeight: 600 }}>{p.current_price}</span>,
     },
     {
       key: 'pnl',
       header: 'Unrealised PnL',
       align: 'right',
+      sortable: true,
+      sortValue: (p) => p.unrealized_pnl_paise,
+      tooltip: 'Unrealized profit/loss in Indian Rupee paise and equity percentage',
       render: (p) => (
         <PnlDisplay paise={p.unrealized_pnl_paise} pct={p.unrealized_pnl_pct} />
       ),
@@ -283,12 +346,14 @@ export function PositionsView({
       key: 'stop_loss',
       header: 'Stop Loss',
       align: 'right',
+      tooltip: 'Protective exit stop price',
       render: (p) => <span className="tnum" style={{ color: 'var(--loss)' }}>{p.stop_loss}</span>,
     },
     {
       key: 'target',
       header: 'Target',
       align: 'right',
+      tooltip: 'Profit target exit price',
       render: (p) => <span className="tnum" style={{ color: 'var(--gain)' }}>{p.target}</span>,
     },
     {
@@ -480,41 +545,54 @@ export function PositionsView({
     {
       key: 'symbol',
       header: 'Symbol',
+      sortable: true,
       render: (t) => <strong className="tnum">{t.symbol}</strong>,
     },
     {
       key: 'side',
       header: 'Side',
+      sortable: true,
       render: (t) => <Badge variant={t.side === 'BUY' ? 'buy' : 'sell'}>{t.side}</Badge>,
     },
     {
       key: 'quantity',
       header: 'Qty',
       align: 'right',
+      sortable: true,
       render: (t) => <span className="tnum">{t.quantity}</span>,
     },
     {
       key: 'entry_price',
       header: 'Entry (₹)',
       align: 'right',
+      sortable: true,
+      sortValue: (t) => parseFloat(t.entry_price),
       render: (t) => <span className="tnum">{t.entry_price}</span>,
     },
     {
       key: 'exit_price',
       header: 'Exit (₹)',
       align: 'right',
+      sortable: true,
+      sortValue: (t) => parseFloat(t.exit_price),
       render: (t) => <span className="tnum" style={{ fontWeight: 600 }}>{t.exit_price}</span>,
     },
     {
       key: 'realized_pnl',
       header: 'Realised PnL',
       align: 'right',
+      sortable: true,
+      sortValue: (t) => t.realized_pnl_paise,
+      tooltip: 'Net closed profit or loss net of simulated brokerage and transaction taxes',
       render: (t) => <PnlDisplay paise={t.realized_pnl_paise} pct={t.realized_pnl_pct} />,
     },
     {
       key: 'r_multiple',
       header: 'R-Mult',
       align: 'right',
+      sortable: true,
+      sortValue: (t) => t.r_multiple,
+      tooltip: 'Risk Multiple: Realized profit or loss divided by initial stop-loss risk (R)',
       render: (t) => (
         <span
           className="tnum"
@@ -531,6 +609,7 @@ export function PositionsView({
       key: 'exit_reason',
       header: 'Exit Reason',
       align: 'center',
+      tooltip: 'The automated rule or trigger that closed this position',
       render: (t) => {
         let variant: 'approved' | 'rejected' | 'warning' | 'neutral' = 'neutral';
         if (t.exit_reason === 'TARGET_HIT') variant = 'approved';
@@ -571,7 +650,7 @@ export function PositionsView({
         <div className="v-pos-kpi-card">
           <span className="v-pos-kpi-label">Unrealised PnL (Open)</span>
           <div className="v-pos-kpi-val">
-            <PnlDisplay paise={totalUnrealizedPaise} pct={(totalUnrealizedPaise / 100000000) * 100} />
+            <PnlDisplay paise={totalUnrealizedPaise} pct={(totalUnrealizedPaise / initialCapPaise) * 100} />
           </div>
           <span className="v-pos-kpi-sub tnum">{positions.length} Active Positions</span>
         </div>
@@ -579,7 +658,7 @@ export function PositionsView({
         <div className="v-pos-kpi-card">
           <span className="v-pos-kpi-label">Realised PnL (Closed)</span>
           <div className="v-pos-kpi-val">
-            <PnlDisplay paise={totalRealizedPaise} pct={(totalRealizedPaise / 100000000) * 100} />
+            <PnlDisplay paise={totalRealizedPaise} pct={(totalRealizedPaise / initialCapPaise) * 100} />
           </div>
           <span className="v-pos-kpi-sub tnum">{tradeHistory.length} Round-Trips Today</span>
         </div>
@@ -587,7 +666,7 @@ export function PositionsView({
         <div className="v-pos-kpi-card">
           <span className="v-pos-kpi-label">Net Day PnL</span>
           <div className="v-pos-kpi-val">
-            <PnlDisplay paise={netDayPnLPaise} pct={(netDayPnLPaise / 100000000) * 100} />
+            <PnlDisplay paise={netDayPnLPaise} pct={(netDayPnLPaise / initialCapPaise) * 100} />
           </div>
           <span className="v-pos-kpi-sub tnum">
             {portfolio ? `Margin: ₹${(portfolio.available_margin_paise / 100).toLocaleString('en-IN')}` : 'Paper Mode'}
@@ -664,7 +743,10 @@ export function PositionsView({
 
           <button
             type="button"
-            onClick={() => setShowOrderModal(true)}
+            onClick={() => {
+              setOrderError(null);
+              setShowOrderModal(true);
+            }}
             className="v-btn-new-order"
           >
             + NEW PAPER ORDER
@@ -866,11 +948,17 @@ export function PositionsView({
                   <div className="v-pos-form-field">
                     <label className="v-pos-form-label">Order Price (₹)</label>
                     <input
-                      type="text"
+                      type="number"
+                      step="0.05"
+                      min="0.05"
                       className="v-pos-form-input tnum"
-                      value={orderType === 'MARKET' ? 'MARKET' : orderPrice}
+                      value={orderType === 'MARKET' ? '' : orderPrice}
+                      placeholder={orderType === 'MARKET' ? 'MARKET' : '0.00'}
                       disabled={orderType === 'MARKET'}
-                      onChange={(e) => setOrderPrice(e.target.value)}
+                      onChange={(e) => {
+                        setOrderPrice(e.target.value);
+                        setOrderError(null);
+                      }}
                     />
                   </div>
                 </div>
@@ -879,23 +967,50 @@ export function PositionsView({
                   <div className="v-pos-form-field">
                     <label className="v-pos-form-label">Stop Loss (₹)</label>
                     <input
-                      type="text"
+                      type="number"
+                      step="0.05"
+                      min="0.05"
                       className="v-pos-form-input tnum"
                       value={orderStopLoss}
-                      onChange={(e) => setOrderStopLoss(e.target.value)}
+                      onChange={(e) => {
+                        setOrderStopLoss(e.target.value);
+                        setOrderError(null);
+                      }}
                     />
                   </div>
 
                   <div className="v-pos-form-field">
                     <label className="v-pos-form-label">Target (₹)</label>
                     <input
-                      type="text"
+                      type="number"
+                      step="0.05"
+                      min="0.05"
                       className="v-pos-form-input tnum"
                       value={orderTarget}
-                      onChange={(e) => setOrderTarget(e.target.value)}
+                      onChange={(e) => {
+                        setOrderTarget(e.target.value);
+                        setOrderError(null);
+                      }}
                     />
                   </div>
                 </div>
+
+                {orderError && (
+                  <div
+                    style={{
+                      color: 'var(--loss)',
+                      fontSize: '11px',
+                      backgroundColor: 'var(--loss-subtle)',
+                      border: '1px solid var(--loss-border)',
+                      padding: '6px 10px',
+                      borderRadius: 'var(--radius-xs)',
+                      marginTop: '8px',
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    {orderError}
+                  </div>
+                )}
               </div>
 
               <div className="v-pos-modal-footer">

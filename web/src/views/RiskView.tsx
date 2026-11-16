@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
 import { Icon } from '../components/common/Icon';
-import type { RiskMetricsResponse, RiskGateCheck } from '../types/api';
+import type { RiskMetricsResponse, RiskGateCheck, PortfolioSummary } from '../types/api';
+import { paiseToInr } from '../utils/format';
 import { mockRiskMetrics } from '../mocks/fixtures';
 import './RiskView.css';
 
 interface RiskViewProps {
   riskMetrics?: RiskMetricsResponse;
   onUpdateRiskMetrics?: (metrics: RiskMetricsResponse) => void;
+  portfolio?: PortfolioSummary;
 }
 
 type GateFilter = 'ALL' | 'PASS' | 'WARNING' | 'BREACHED';
@@ -16,6 +18,7 @@ type GateFilter = 'ALL' | 'PASS' | 'WARNING' | 'BREACHED';
 export function RiskView({
   riskMetrics: initialMetrics = mockRiskMetrics,
   onUpdateRiskMetrics,
+  portfolio,
 }: RiskViewProps) {
   const [metrics, setMetrics] = useState<RiskMetricsResponse>(initialMetrics);
   const [gateFilter, setGateFilter] = useState<GateFilter>('ALL');
@@ -23,6 +26,9 @@ export function RiskView({
   const [showKillModal, setShowKillModal] = useState(false);
   const [drillReason, setDrillReason] = useState('Quarterly Failure Drill #4: Kill-Switch Verification');
   const [toast, setToast] = useState<string | null>(null);
+
+  const totalEquity = portfolio?.total_equity_paise ?? 101452000;
+  const dynamicVaR = paiseToInr(Math.round(totalEquity * (metrics.var_95_1d_pct / 100)));
 
   const updateMetrics = (newMetrics: RiskMetricsResponse) => {
     setMetrics(newMetrics);
@@ -228,7 +234,7 @@ export function RiskView({
             className="v-risk-kpi-val tnum"
             style={{ color: metrics.daily_drawdown_pct >= metrics.daily_loss_limit_pct ? 'var(--loss)' : 'var(--gain)' }}
           >
-            {metrics.daily_drawdown_pct > 0 ? `-${metrics.daily_drawdown_pct.toFixed(2)}%` : '+1.45%'}
+            {metrics.daily_drawdown_pct > 0 ? `-${metrics.daily_drawdown_pct.toFixed(2)}%` : '0.00%'}
           </div>
           <div className="v-risk-mini-bar-bg">
             <div
@@ -272,7 +278,7 @@ export function RiskView({
           <div className="v-risk-kpi-val tnum" style={{ color: 'var(--warning)' }}>
             {metrics.var_95_1d_pct.toFixed(2)}%
           </div>
-          <span className="v-risk-kpi-sub tnum">Value at Risk: ₹14,203 (1 day)</span>
+          <span className="v-risk-kpi-sub tnum">Value at Risk: {dynamicVaR} (1 day)</span>
         </div>
       </div>
 
@@ -282,7 +288,7 @@ export function RiskView({
         <div className="panel">
           <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span className="panel-title">Sector Allocation vs 30.0% Concentration Cap</span>
-            <span className="tnum" style={{ color: 'var(--text-muted)' }}>M8 Universe Safeguard</span>
+            <span className="tnum" style={{ color: 'var(--text-muted)' }}>NIFTY 50 Universe Risk Safeguard</span>
           </div>
           <div className="panel-body">
             {metrics.sector_exposures.map((sec) => {
@@ -373,7 +379,7 @@ export function RiskView({
       <div className="panel">
         <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span className="panel-title">M8 Autonomous Safety Gates (11 Verifications)</span>
+            <span className="panel-title">Autonomous Safety Gates (11 Verifications)</span>
             <Badge variant="approved">ALL ENFORCED</Badge>
           </div>
           <input

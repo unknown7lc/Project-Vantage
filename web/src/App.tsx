@@ -309,6 +309,7 @@ export function VantageShell() {
             setSelectedSymbol(sym);
             setActiveTab('charts');
           }}
+          positions={positions}
           isOpen={isWatchlistOpen}
           onToggle={() => setIsWatchlistOpen(!isWatchlistOpen)}
         />
@@ -357,6 +358,7 @@ export function VantageShell() {
           <RiskView
             riskMetrics={riskMetrics}
             onUpdateRiskMetrics={handleUpdateRiskMetrics}
+            portfolio={portfolio}
           />
         )}
 
@@ -413,7 +415,7 @@ export function VantageShell() {
       onSquareOff={handleSquareOffSingle}
       onFlattenAll={() => {
         if (window.confirm('EMERGENCY FLATTEN: Square off all open positions immediately?')) {
-          handleUpdatePositions([]);
+          handleFlattenAll();
         }
       }}
       onSelectSymbol={(sym) => {
@@ -458,7 +460,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-95 Live Gateway &amp; Phase 9 Gates · Cloudflare Pages</span>
+          <span className="tnum">Live Gateway &amp; Institutional Risk Gates · Cloudflare Pages</span>
         </div>
       </footer>
 
