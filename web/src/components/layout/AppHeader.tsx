@@ -53,6 +53,10 @@ export function AppHeader({
     }
   };
 
+  const isMac =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const cmdkHint = isMac ? '⌘K' : 'Ctrl K';
+
   const mode = health?.mode || 'PAPER';
   const isPaper = mode === 'PAPER';
   const isHealthy = health?.status === 'ok';
@@ -116,7 +120,7 @@ export function AppHeader({
           >
             <Icon name="search" size={13} />
             <span className="v-header__cmdk-label">Search</span>
-            <kbd className="v-header__cmdk-kbd">⌘K</kbd>
+            <kbd className="v-header__cmdk-kbd">{cmdkHint}</kbd>
           </button>
         )}
 

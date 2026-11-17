@@ -15,6 +15,7 @@ const TAB_SHORTCUTS = [
 ];
 
 const GLOBAL_SHORTCUTS = [
+  { key: '⌘K / Ctrl+K', label: 'Open Command Palette' },
   { key: '?', label: 'Toggle Shortcuts Help' },
   { key: 'h', label: 'Toggle Shortcuts Help' },
   { key: 'Esc', label: 'Dismiss Active Modal / Sheet' },
