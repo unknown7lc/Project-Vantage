@@ -6,9 +6,11 @@ import { useVantageStream } from './api/stream';
 import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { CommandPalette, type CommandItem } from './components/common/CommandPalette';
+import { ConfirmDialog } from './components/common/ConfirmDialog';
+import { ToastStack, type ToastItem } from './components/common/ToastStack';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
-import { SidebarNav, type TabId } from './components/layout/SidebarNav';
+import { SidebarNav, type TabId, type PaperProfileId } from './components/layout/SidebarNav';
 import { SegmentedWorkspace } from './components/layout/SegmentedWorkspace';
 import { OverviewView } from './views/OverviewView';
 import { WatchlistPane } from './components/watchlist/WatchlistPane';
@@ -27,10 +29,104 @@ const GatewayView = lazy(() => import('./views/GatewayView').then((m) => ({ defa
 
 const queryClient = new QueryClient();
 
+const VALID_TABS: TabId[] = ['overview', 'positions', 'charts', 'intel', 'backtest', 'system'];
+const VALID_INTEL = ['news', 'earnings', 'journal'] as const;
+const VALID_SYSTEM = ['risk', 'strategies', 'gateway'] as const;
+
+function parseRouteHash(): {
+  tab: TabId;
+  intel: 'news' | 'earnings' | 'journal';
+  system: 'risk' | 'strategies' | 'gateway';
+} {
+  if (typeof window === 'undefined') {
+    return { tab: 'overview', intel: 'news', system: 'risk' };
+  }
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [head, sub] = raw.split('/');
+  const tab = VALID_TABS.includes(head as TabId) ? (head as TabId) : 'overview';
+  const intel = (VALID_INTEL as readonly string[]).includes(sub)
+    ? (sub as 'news' | 'earnings' | 'journal')
+    : 'news';
+  const system = (VALID_SYSTEM as readonly string[]).includes(sub)
+    ? (sub as 'risk' | 'strategies' | 'gateway')
+    : 'risk';
+  return { tab, intel, system };
+}
+
 export function VantageShell() {
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const [intelSubTab, setIntelSubTab] = useState<'news' | 'earnings' | 'journal'>('news');
-  const [systemSubTab, setSystemSubTab] = useState<'risk' | 'strategies' | 'gateway'>('risk');
+  const initialRoute = parseRouteHash();
+  const [activeTab, setActiveTab] = useState<TabId>(initialRoute.tab);
+  const [intelSubTab, setIntelSubTab] = useState<'news' | 'earnings' | 'journal'>(initialRoute.intel);
+  const [systemSubTab, setSystemSubTab] = useState<'risk' | 'strategies' | 'gateway'>(initialRoute.system);
+  const [activeProfile, setActiveProfile] = useState<PaperProfileId>(() => {
+    try {
+      const saved = localStorage.getItem('vantage_profile');
+      if (saved === 'default' || saved === 'live_pilot') return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'default';
+  });
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [confirmState, setConfirmState] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    variant?: 'danger' | 'default';
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {},
+  });
+
+  const addToast = (message: string, tone: ToastItem['tone'] = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  };
+
+  useEffect(() => {
+    const nextHash =
+      activeTab === 'intel'
+        ? `#intel/${intelSubTab}`
+        : activeTab === 'system'
+        ? `#system/${systemSubTab}`
+        : `#${activeTab}`;
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [activeTab, intelSubTab, systemSubTab]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseRouteHash();
+      setActiveTab(parsed.tab);
+      setIntelSubTab(parsed.intel);
+      setSystemSubTab(parsed.system);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleProfileChange = (profile: PaperProfileId) => {
+    setActiveProfile(profile);
+    try {
+      localStorage.setItem('vantage_profile', profile);
+    } catch {
+      // Ignore storage errors
+    }
+    addToast(
+      profile === 'live_pilot'
+        ? 'Switched to Live Pilot profile (₹25,000)'
+        : 'Switched to Default Paper profile (₹1,00,000)',
+      'info'
+    );
+  };
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [isCmdkOpen, setIsCmdkOpen] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
@@ -342,12 +438,33 @@ export function VantageShell() {
   };
 
   const handleResetDemo = () => {
-    if (window.confirm('Reset demo portfolio, orders, and configuration back to initial default state?')) {
-      api.resetDemoData();
-      qc.invalidateQueries();
-      window.location.reload();
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Reset Demo State',
+      message: 'Reset demo portfolio, orders, and configuration back to initial default state?',
+      confirmLabel: 'Reset Demo',
+      variant: 'danger',
+      onConfirm: () => {
+        setConfirmState((prev) => ({ ...prev, isOpen: false }));
+        api.resetDemoData();
+        qc.invalidateQueries();
+        window.location.reload();
+      },
+    });
   };
+
+  const displayPortfolio = useMemo(() => {
+    if (!portfolio) return undefined;
+    if (activeProfile === 'default') return portfolio;
+    // Scale mock ₹1L profile proportionally to ₹25K live_pilot profile
+    return {
+      ...portfolio,
+      initial_capital_paise: Math.round(portfolio.initial_capital_paise * 0.25),
+      total_equity_paise: Math.round(portfolio.total_equity_paise * 0.25),
+      available_margin_paise: Math.round(portfolio.available_margin_paise * 0.25),
+      day_pnl_paise: Math.round(portfolio.day_pnl_paise * 0.25),
+    };
+  }, [portfolio, activeProfile]);
 
   const currentHealth = riskMetrics?.halt_triggered && health
     ? { ...health, status: 'halted' as const }
@@ -376,12 +493,14 @@ export function VantageShell() {
         <SidebarNav
           activeTab={activeTab}
           onTabChange={setActiveTab}
+          activeProfile={activeProfile}
+          onProfileChange={handleProfileChange}
           openPositionsCount={positions?.length ?? 0}
           activeBlackoutsCount={activeBlackoutsCount}
           isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
-          equityPaise={portfolio?.total_equity_paise}
-          dayPnlPaise={portfolio?.day_pnl_paise}
-          dayPnlPct={portfolio?.day_pnl_pct}
+          equityPaise={displayPortfolio?.total_equity_paise}
+          dayPnlPaise={displayPortfolio?.day_pnl_paise}
+          dayPnlPct={displayPortfolio?.day_pnl_pct}
           isMobileOpen={isMobileNavOpen}
           onCloseMobile={() => setIsMobileNavOpen(false)}
           onOpenShortcuts={() => setIsShortcutsOpen(true)}
@@ -400,13 +519,32 @@ export function VantageShell() {
 
         {/* Main Content Body */}
         <main className="main-content">
+        <div key={`${activeTab}-${intelSubTab}-${systemSubTab}`} className="v-view-enter">
         <Suspense fallback={<div className="v-view-loading">Loading workspace…</div>}>
         {activeTab === 'overview' && (
           <OverviewView
-            portfolio={portfolio}
+            portfolio={displayPortfolio}
             systemStatus={systemStatus}
             positions={positions}
             onNavigateToPositions={() => setActiveTab('positions')}
+            onSelectSymbol={(sym) => {
+              setSelectedSymbol(sym);
+              setActiveTab('charts');
+            }}
+            onToast={addToast}
+            onRequestConfirm={(opts) =>
+              setConfirmState({
+                isOpen: true,
+                title: opts.title,
+                message: opts.message,
+                confirmLabel: opts.confirmLabel,
+                variant: 'danger',
+                onConfirm: () => {
+                  setConfirmState((prev) => ({ ...prev, isOpen: false }));
+                  opts.onConfirm();
+                },
+              })
+            }
             connectionStatus={stream.connectionStatus}
             lastPulse={stream.lastPulse}
             tickLatencyMs={stream.tickLatencyMs}
@@ -509,6 +647,7 @@ export function VantageShell() {
           </SegmentedWorkspace>
         )}
         </Suspense>
+        </div>
       </main>
     </div>
 
@@ -520,9 +659,18 @@ export function VantageShell() {
         reconciliation={reconciliation}
         onSquareOff={handleSquareOffSingle}
         onFlattenAll={() => {
-          if (window.confirm('EMERGENCY FLATTEN: Square off all open positions immediately?')) {
-            handleFlattenAll();
-          }
+          setConfirmState({
+            isOpen: true,
+            title: 'Emergency Flatten All',
+            message: 'Square off all open positions immediately at market?',
+            confirmLabel: 'Flatten All',
+            variant: 'danger',
+            onConfirm: () => {
+              setConfirmState((prev) => ({ ...prev, isOpen: false }));
+              handleFlattenAll();
+              addToast('All open positions squared off.', 'danger');
+            },
+          });
         }}
         onSelectSymbol={(sym) => {
           setSelectedSymbol(sym);
@@ -582,6 +730,23 @@ export function VantageShell() {
         isOpen={isCmdkOpen}
         onClose={() => setIsCmdkOpen(false)}
         commands={commands}
+      />
+
+      {/* Styled Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={confirmState.isOpen}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        variant={confirmState.variant}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
+      />
+
+      {/* Non-Blocking Toast Notifications */}
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
     </div>
   );

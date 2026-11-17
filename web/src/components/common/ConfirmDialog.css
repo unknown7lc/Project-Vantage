@@ -1,0 +1,126 @@
+.v-confirm-dialog {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-confirm-dialog[open] {
+  display: flex;
+}
+
+.v-confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.v-confirm-card {
+  width: min(420px, 92vw);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: confirm-pop 160ms var(--ease-out);
+}
+
+@keyframes confirm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.v-confirm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v-confirm-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.v-confirm-icon.is-danger {
+  background-color: var(--loss-subtle);
+  color: var(--loss);
+}
+
+.v-confirm-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.v-confirm-msg {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.v-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.v-confirm-btn-cancel,
+.v-confirm-btn-ok {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.v-confirm-btn-cancel {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.v-confirm-btn-ok {
+  background-color: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--text-inverse);
+  font-weight: 600;
+}
+
+.v-confirm-btn-ok.is-danger {
+  background-color: var(--loss);
+  border-color: var(--loss);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-confirm-card {
+    animation: none;
+  }
+}

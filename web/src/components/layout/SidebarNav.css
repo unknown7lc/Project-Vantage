@@ -222,12 +222,41 @@
 .v-sidebar__portfolio {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   padding: var(--space-2);
   background-color: var(--bg-app);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   font-size: 11px;
+}
+
+.v-sidebar__profile-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 2px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.v-sidebar__profile-btn {
+  padding: 3px 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v-sidebar__profile-btn.is-active {
+  background-color: var(--accent-subtle);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
 }
 
 .v-sidebar__portfolio-row {

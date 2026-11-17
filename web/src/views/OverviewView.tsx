@@ -20,6 +20,14 @@ interface OverviewViewProps {
   systemStatus?: SystemStatusResponse;
   positions?: Position[];
   onNavigateToPositions: () => void;
+  onSelectSymbol?: (symbol: string) => void;
+  onToast?: (message: string, tone?: 'info' | 'success' | 'danger') => void;
+  onRequestConfirm?: (opts: {
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  }) => void;
   connectionStatus?: StreamConnectionStatus;
   lastPulse?: number;
   tickLatencyMs?: number;
@@ -34,6 +42,9 @@ export function OverviewView({
   systemStatus,
   positions = [],
   onNavigateToPositions,
+  onSelectSymbol,
+  onToast,
+  onRequestConfirm,
   connectionStatus = 'connected',
   tickLatencyMs,
   activities = [],
@@ -44,7 +55,6 @@ export function OverviewView({
   const [sessionInfo, setSessionInfo] = useState<MarketSessionInfo>(getMarketSessionInfo);
   const [activityFilter, setActivityFilter] = useState<ActivityType | 'ALL'>('ALL');
   const [showAllLogs, setShowAllLogs] = useState<boolean>(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -53,22 +63,40 @@ export function OverviewView({
     return () => clearInterval(timer);
   }, []);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4000);
-  };
-
   const handleQuickSquareOff = (pos: Position) => {
-    if (window.confirm(`Immediate Square-Off: Close open position for ${pos.symbol} (${pos.quantity} shares)?`)) {
+    const exec = () => {
       onSquareOffPosition?.(pos.id);
-      showToast(`Position ${pos.symbol} squared off. Booked PnL: ₹${(pos.unrealized_pnl_paise / 100).toFixed(2)}.`);
+      onToast?.(
+        `Position ${pos.symbol} squared off. Booked PnL: ₹${(pos.unrealized_pnl_paise / 100).toFixed(2)}.`,
+        'success'
+      );
+    };
+    if (onRequestConfirm) {
+      onRequestConfirm({
+        title: `Square Off ${pos.symbol}`,
+        message: `Close open position for ${pos.symbol} (${pos.quantity} shares) at market?`,
+        confirmLabel: 'Square Off',
+        onConfirm: exec,
+      });
+    } else if (window.confirm(`Immediate Square-Off: Close open position for ${pos.symbol} (${pos.quantity} shares)?`)) {
+      exec();
     }
   };
 
   const handleQuickFlatten = () => {
-    if (window.confirm(`EMERGENCY FLATTEN: Immediately square off ALL ${positions.length} open position(s)?`)) {
+    const exec = () => {
       onFlattenAll?.();
-      showToast('All open positions squared off.');
+      onToast?.('All open positions squared off.', 'danger');
+    };
+    if (onRequestConfirm) {
+      onRequestConfirm({
+        title: 'Flatten All Positions',
+        message: `Immediately square off all ${positions.length} open position(s) at market?`,
+        confirmLabel: 'Flatten All',
+        onConfirm: exec,
+      });
+    } else if (window.confirm(`EMERGENCY FLATTEN: Immediately square off ALL ${positions.length} open position(s)?`)) {
+      exec();
     }
   };
 
@@ -107,7 +135,19 @@ export function OverviewView({
     {
       key: 'symbol',
       header: 'Symbol',
-      render: (p) => <strong>{p.symbol}</strong>,
+      render: (p) =>
+        onSelectSymbol ? (
+          <button
+            type="button"
+            className="v-symbol-pill"
+            onClick={() => onSelectSymbol(p.symbol)}
+            title={`Open ${p.symbol} chart`}
+          >
+            {p.symbol}
+          </button>
+        ) : (
+          <strong>{p.symbol}</strong>
+        ),
     },
     {
       key: 'side',
@@ -171,21 +211,6 @@ export function OverviewView({
 
   return (
     <div className="v-overview">
-      {/* Toast Notification */}
-      {toast && (
-        <div style={{
-          backgroundColor: 'var(--accent-subtle)',
-          border: '1px solid var(--accent)',
-          color: 'var(--accent)',
-          padding: '8px 12px',
-          borderRadius: 'var(--radius-xs)',
-          fontSize: '11px',
-          fontFamily: 'var(--font-mono)',
-        }}>
-          {toast}
-        </div>
-      )}
-
       {/* 1. Executive Trading KPI Strip */}
       <div className="overview-kpis">
         <div className="kpi-card">

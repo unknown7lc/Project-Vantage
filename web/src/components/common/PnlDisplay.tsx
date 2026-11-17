@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { formatPnl } from '../../utils/format';
 
 interface PnlDisplayProps {
@@ -10,10 +11,24 @@ interface PnlDisplayProps {
 export function PnlDisplay({ paise, pct, showPct = true, className = '' }: PnlDisplayProps) {
   const pnl = formatPnl(paise, pct ?? 0);
   const displayPct = showPct && pct !== undefined;
+  const prevPaiseRef = useRef(paise);
+  const [flashing, setFlashing] = useState(false);
+
+  useEffect(() => {
+    if (prevPaiseRef.current !== paise) {
+      prevPaiseRef.current = paise;
+      const raf = requestAnimationFrame(() => setFlashing(true));
+      const timer = setTimeout(() => setFlashing(false), 950);
+      return () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+      };
+    }
+  }, [paise]);
 
   return (
     <span
-      className={`tnum ${pnl.className} ${className}`}
+      className={`tnum ${pnl.className} ${flashing ? 'v-pnl-flash' : ''} ${className}`}
       style={{
         display: 'inline-flex',
         flexWrap: 'wrap',

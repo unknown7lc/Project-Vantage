@@ -35,10 +35,12 @@ export function AppHeader({
 }: AppHeaderProps) {
   const [sessionInfo, setSessionInfo] = useState<MarketSessionInfo>(getMarketSessionInfo);
   const [killArmed, setKillArmed] = useState<boolean>(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     const interval = setInterval(() => {
       setSessionInfo(getMarketSessionInfo());
+      setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(interval);
   }, []);
@@ -63,6 +65,8 @@ export function AppHeader({
   const latency = tickLatencyMs ?? systemStatus?.last_tick_latency_ms ?? 1840;
   const streamLabel =
     connectionStatus === 'connected' ? 'Live' : connectionStatus === 'polling' ? 'Polling' : 'Sync';
+  const secsAgo = lastPulse ? Math.max(0, Math.floor((nowMs - lastPulse) / 1000)) : null;
+  const freshnessLabel = secsAgo === null ? '' : secsAgo < 3 ? ' · Just now' : ` · ${secsAgo}s ago`;
 
   return (
     <header className="v-header">
@@ -106,7 +110,7 @@ export function AppHeader({
           {sessionInfo.countdownLabel}
         </span>
         <span className="v-header__dot-sep" aria-hidden="true">·</span>
-        <span className="v-header__latency tnum">{latency}ms</span>
+        <span className="v-header__latency tnum">{latency}ms{freshnessLabel}</span>
       </div>
 
       <div className="v-header__right">
