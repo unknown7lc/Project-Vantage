@@ -9,13 +9,9 @@ const TAB_SHORTCUTS = [
   { key: '1', label: 'Overview Dashboard' },
   { key: '2', label: 'Positions & Orders' },
   { key: '3', label: 'TradingView Charts' },
-  { key: '4', label: 'Decision Journal' },
-  { key: '5', label: 'AI News Feed' },
-  { key: '6', label: 'Earnings & Blackouts' },
-  { key: '7', label: 'Backtest Lab' },
-  { key: '8', label: 'Risk Console & Gates' },
-  { key: '9', label: 'Strategy Controls' },
-  { key: '0 / g', label: 'Live Gateway & Phase 9 Gates' },
+  { key: '4', label: 'Research & Intel (News · Earnings · Journal)' },
+  { key: '5', label: 'Backtest Lab' },
+  { key: '6', label: 'System & Risk (Risk · Strategies · Gateway)' },
 ];
 
 const GLOBAL_SHORTCUTS = [

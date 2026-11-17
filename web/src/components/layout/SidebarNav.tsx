@@ -6,13 +6,9 @@ export type TabId =
   | 'overview'
   | 'positions'
   | 'charts'
-  | 'risk'
-  | 'strategies'
-  | 'journal'
-  | 'news'
-  | 'earnings'
+  | 'intel'
   | 'backtest'
-  | 'gateway';
+  | 'system';
 
 export interface TabItem {
   id: TabId;
@@ -39,22 +35,18 @@ const TAB_CLUSTERS: TabCluster[] = [
     ],
   },
   {
-    id: 'intel',
-    name: 'Research & Intel',
+    id: 'research',
+    name: 'Research',
     tabs: [
-      { id: 'journal', label: 'Decision Journal', hotkey: '4', icon: 'book' },
-      { id: 'news', label: 'News Feed', hotkey: '5', icon: 'newspaper' },
-      { id: 'earnings', label: 'Earnings', hotkey: '6', icon: 'calendar' },
-      { id: 'backtest', label: 'Backtest Lab', hotkey: '7', icon: 'flask' },
+      { id: 'intel', label: 'Research & Intel', hotkey: '4', icon: 'newspaper' },
+      { id: 'backtest', label: 'Backtest Lab', hotkey: '5', icon: 'flask' },
     ],
   },
   {
     id: 'governance',
-    name: 'Governance & System',
+    name: 'Controls',
     tabs: [
-      { id: 'risk', label: 'Risk Console', hotkey: '8', icon: 'shield' },
-      { id: 'strategies', label: 'Strategies', hotkey: '9', icon: 'sliders' },
-      { id: 'gateway', label: 'Live Gateway', hotkey: '0', icon: 'server' },
+      { id: 'system', label: 'System & Risk', hotkey: '6', icon: 'shield' },
     ],
   },
 ];
@@ -128,8 +120,8 @@ export function SidebarNav({
 
   const getBadge = (tab: TabItem): number | string | undefined => {
     if (tab.id === 'positions' && openPositionsCount > 0) return openPositionsCount;
-    if (tab.id === 'earnings' && activeBlackoutsCount > 0) return activeBlackoutsCount;
-    if (tab.id === 'gateway' && isLiveArmed) return 'LIVE';
+    if (tab.id === 'intel' && activeBlackoutsCount > 0) return activeBlackoutsCount;
+    if (tab.id === 'system' && isLiveArmed) return 'LIVE';
     return tab.badge;
   };
 
@@ -169,7 +161,7 @@ export function SidebarNav({
                       {badgeCount !== undefined ? (
                         <span
                           className={`v-sidebar__badge tnum ${
-                            tab.id === 'gateway' && isLiveArmed ? 'v-sidebar__badge--live' : ''
+                            tab.id === 'system' && isLiveArmed ? 'v-sidebar__badge--live' : ''
                           }`}
                         >
                           {badgeCount}
