@@ -37,3 +37,12 @@ def test_worker_waits_for_the_bar_to_settle_before_calling_tick():
     source = WORKER_SRC.read_text(encoding="utf-8")
     assert "SETTLE_MS = 40000" in source
     assert "await tick(env, event.scheduledTime)" in source  # not ctx.waitUntil: it caps at 30 s
+
+
+def test_worker_settle_is_anchored_to_the_wall_clock_minute_not_the_cron_phase():
+    # Cloudflare fires the crons at about :48 past the minute (17 Nov), so scheduledTime + 40 s
+    # landed at about :28, inside Upstox's 17-32 s bar publishing range (D-032).
+    source = WORKER_SRC.read_text(encoding="utf-8")
+    assert "function settleTime(" in source
+    assert "settleTime(scheduledTime) - Date.now()" in source
+    assert "scheduledTime + SETTLE_MS" not in source

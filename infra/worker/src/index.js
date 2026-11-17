@@ -8,6 +8,7 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 5000;
 const ATTEMPT_TIMEOUT_MS = 20000;
 const SETTLE_MS = 40000; // Upstox publishes a 1-minute bar 17-32 s after its minute closes (measured 16 Nov)
+const MINUTE_MS = 60000;
 
 const istDate = (ms) => new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -24,6 +25,14 @@ async function sign(secret, timestamp, body) {
   );
   const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}.${body}`));
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// First wall-clock instant at or after `ms` that is SETTLE_MS past a minute boundary (hh:mm:40).
+// Cloudflare fires these crons at about :48 past the minute (17 Nov: scheduledTime 06:44:47.689Z),
+// so waiting 40 s from the scheduled time landed at about :28, inside Upstox's 17-32 s publishing range.
+function settleTime(ms) {
+  const t = Math.floor(ms / MINUTE_MS) * MINUTE_MS + SETTLE_MS;
+  return t < ms ? t + MINUTE_MS : t;
 }
 
 async function post(env, scheduledTime) {
@@ -58,10 +67,10 @@ async function tick(env, scheduledTime) {
     console.error(JSON.stringify({ event: "misconfigured", scheduled }));
     return;
   }
-  // Settle delay: wait until scheduled time + SETTLE_MS so the bar that just closed is published
-  // before the bot asks for it. Counted from the scheduled minute (a late start waits less).
-  // This is wall time (a timer), not CPU time, so it costs nothing on Workers Free.
-  const waitedMs = Math.min(Math.max(scheduledTime + SETTLE_MS - Date.now(), 0), SETTLE_MS);
+  // Settle delay: wait until the next hh:mm:40 on the wall clock (see settleTime) so the bar that
+  // just closed is published before the bot asks for it, whatever phase the cron has. A late
+  // start waits less. This is wall time (a timer), not CPU time, so it costs nothing on Workers Free.
+  const waitedMs = Math.max(settleTime(scheduledTime) - Date.now(), 0);
   if (waitedMs > 0) await sleep(waitedMs);
   let last;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
