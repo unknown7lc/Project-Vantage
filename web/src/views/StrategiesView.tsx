@@ -153,7 +153,7 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
           }}
         >
           {/* Category Tabs */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', maxWidth: '100%' }}>
             {GROUPS.map((g) => (
               <button
                 key={g.id}
@@ -181,7 +181,9 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
                 fontSize: '11px',
                 borderRadius: 'var(--radius-xs)',
                 fontFamily: 'var(--font-mono)',
-                width: '240px',
+                flex: '1 1 200px',
+                minWidth: 0,
+                maxWidth: '100%',
               }}
             />
           )}
@@ -192,7 +194,7 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
       {activeGroup === 'audit' ? (
         <div className="panel">
           <div className="panel-header">
-            <span className="panel-title">M1 Immutable Configuration Audit Log</span>
+            <span className="panel-title">Configuration Audit Trail</span>
             <span className="tnum" style={{ color: 'var(--text-secondary)' }}>VERSIONED POSTGRES AUDIT TRAIL</span>
           </div>
           <div className="panel-body" style={{ padding: 0 }}>

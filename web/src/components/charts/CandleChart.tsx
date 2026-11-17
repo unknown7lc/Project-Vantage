@@ -42,7 +42,7 @@ export function CandleChart({
       layout: {
         background: { type: ColorType.Solid, color: '#0c0e12' },
         textColor: '#8b949e',
-        fontFamily: "'Roboto Slab', serif",
+        fontFamily: "'JetBrains Mono', 'SF Mono', 'Roboto Mono', Menlo, monospace",
         fontSize: 11,
       },
       grid: {
@@ -78,11 +78,11 @@ export function CandleChart({
 
     // 1. Candlestick Series (accessible gain/loss)
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#2da44e',
-      downColor: '#cf222e',
+      upColor: '#3fb950',
+      downColor: '#f85149',
       borderVisible: false,
-      wickUpColor: '#2da44e',
-      wickDownColor: '#cf222e',
+      wickUpColor: '#3fb950',
+      wickDownColor: '#f85149',
     });
     candleSeriesRef.current = candleSeries;
 
@@ -112,7 +112,7 @@ export function CandleChart({
       const formattedVolume = candles.map((c) => ({
         time: c.time as UTCTimestamp,
         value: c.volume,
-        color: c.close >= c.open ? 'rgba(45, 164, 78, 0.25)' : 'rgba(207, 34, 46, 0.25)',
+        color: c.close >= c.open ? 'rgba(63, 185, 80, 0.25)' : 'rgba(248, 81, 73, 0.25)',
       }));
       volumeSeries.setData(formattedVolume);
     }

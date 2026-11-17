@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Icon } from '../common/Icon';
+import type { Position } from '../../types/api';
 import './WatchlistPane.css';
 
 export interface WatchlistSymbol {
@@ -51,6 +52,7 @@ type WatchlistFilter = 'ALL' | 'LONGS' | 'SIGNALS' | 'BLACKOUT';
 interface WatchlistPaneProps {
   selectedSymbol: string;
   onSelectSymbol: (symbol: string) => void;
+  positions?: Position[];
   isOpen?: boolean;
   onToggle?: () => void;
 }
@@ -58,14 +60,43 @@ interface WatchlistPaneProps {
 export function WatchlistPane({
   selectedSymbol,
   onSelectSymbol,
+  positions,
   isOpen = true,
   onToggle,
 }: WatchlistPaneProps) {
   const [filter, setFilter] = useState<WatchlistFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const symbols = useMemo(() => {
+    return DEFAULT_NIFTY_SYMBOLS.map((s) => {
+      const livePos = positions?.find((p) => p.symbol === s.symbol);
+      if (livePos) {
+        let rMult: number | undefined;
+        const entry = parseFloat(livePos.entry_price);
+        const current = parseFloat(livePos.current_price);
+        const stop = livePos.stop_loss ? parseFloat(livePos.stop_loss) : 0;
+        const risk = Math.abs(entry - stop);
+        if (stop > 0 && risk > 0) {
+          const pnl = livePos.side === 'BUY' ? (current - entry) : (entry - current);
+          rMult = parseFloat((pnl / risk).toFixed(2));
+        }
+        return {
+          ...s,
+          positionQty: livePos.quantity,
+          rMultiple: rMult,
+          ltp: parseFloat(livePos.current_price) || s.ltp,
+        };
+      }
+      return {
+        ...s,
+        positionQty: undefined,
+        rMultiple: undefined,
+      };
+    });
+  }, [positions]);
+
   const filteredSymbols = useMemo(() => {
-    return DEFAULT_NIFTY_SYMBOLS.filter((item) => {
+    return symbols.filter((item) => {
       // Filter tab check
       if (filter === 'LONGS' && (!item.positionQty || item.positionQty <= 0)) return false;
       if (filter === 'SIGNALS' && item.signalTag !== 'BREAKOUT' && item.signalTag !== 'MEAN_REV') return false;
@@ -78,11 +109,11 @@ export function WatchlistPane({
       }
       return true;
     });
-  }, [filter, searchQuery]);
+  }, [symbols, filter, searchQuery]);
 
-  const longsCount = DEFAULT_NIFTY_SYMBOLS.filter((s) => (s.positionQty ?? 0) > 0).length;
-  const signalsCount = DEFAULT_NIFTY_SYMBOLS.filter((s) => s.signalTag === 'BREAKOUT' || s.signalTag === 'MEAN_REV').length;
-  const blackoutCount = DEFAULT_NIFTY_SYMBOLS.filter((s) => s.signalTag === 'BLACKOUT').length;
+  const longsCount = symbols.filter((s) => (s.positionQty ?? 0) > 0).length;
+  const signalsCount = symbols.filter((s) => s.signalTag === 'BREAKOUT' || s.signalTag === 'MEAN_REV').length;
+  const blackoutCount = symbols.filter((s) => s.signalTag === 'BLACKOUT').length;
 
   if (!isOpen) {
     return (
@@ -187,6 +218,7 @@ export function WatchlistPane({
               onClick={() => onSelectSymbol(item.symbol)}
               role="button"
               tabIndex={0}
+              title={`Click to analyze ${item.symbol} in Charts tab`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   onSelectSymbol(item.symbol);
@@ -196,11 +228,14 @@ export function WatchlistPane({
               <div className="v-watchlist__row-main">
                 <div className="v-watchlist__sym-box">
                   <span className="v-watchlist__sym font-mono">{item.symbol}</span>
+                  <span className="v-watchlist__chart-hint" title="Open chart in Charts tab">
+                    <Icon name="trending-up" size={11} />
+                  </span>
                   {item.signalTag === 'BREAKOUT' && (
                     <span className="v-watchlist__tag v-watchlist__tag--breakout">BREAKOUT</span>
                   )}
                   {item.signalTag === 'BLACKOUT' && (
-                    <span className="v-watchlist__tag v-watchlist__tag--blackout">RC-09</span>
+                    <span className="v-watchlist__tag v-watchlist__tag--blackout">BLACKOUT</span>
                   )}
                 </div>
 

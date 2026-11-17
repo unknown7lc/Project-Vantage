@@ -22,7 +22,9 @@ export function DockableLedger({
   onFlattenAll,
   onSelectSymbol,
 }: DockableLedgerProps) {
-  const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [isExpanded, setIsExpanded] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 768 : true
+  );
   const [activeTab, setActiveTab] = useState<LedgerTab>('positions');
 
   const openPositionsCount = positions.length;
@@ -121,7 +123,19 @@ export function DockableLedger({
                 <tbody>
                   {positions.map((p) => {
                     const isGain = (p.unrealized_pnl_paise ?? 0) >= 0;
-                    const rMult = (p.unrealized_pnl_pct / 0.8).toFixed(2);
+                    const entry = parseFloat(p.entry_price);
+                    const current = parseFloat(p.current_price);
+                    const stop = p.stop_loss ? parseFloat(p.stop_loss) : 0;
+                    const risk = Math.abs(entry - stop);
+
+                    let rMultFormatted = '—';
+                    if (stop > 0 && risk > 0 && !isNaN(entry) && !isNaN(current)) {
+                      const pnlPerShare = p.side === 'BUY' ? (current - entry) : (entry - current);
+                      const rVal = pnlPerShare / risk;
+                      rMultFormatted = (rVal >= 0 ? `+${rVal.toFixed(2)}` : rVal.toFixed(2)) + 'R';
+                    } else if (p.unrealized_pnl_pct !== undefined) {
+                      rMultFormatted = isGain ? `+${p.unrealized_pnl_pct.toFixed(2)}%` : `${p.unrealized_pnl_pct.toFixed(2)}%`;
+                    }
 
                     return (
                       <tr
@@ -142,7 +156,7 @@ export function DockableLedger({
                           {isGain ? '+' : ''}₹{(p.unrealized_pnl_paise / 100).toFixed(2)}
                         </td>
                         <td className={`text-right tnum font-bold ${isGain ? 'text-gain' : 'text-loss'}`}>
-                          {isGain ? `+${rMult}R` : `${rMult}R`}
+                          {rMultFormatted}
                         </td>
                         <td className="text-center" onClick={(e) => e.stopPropagation()}>
                           <button

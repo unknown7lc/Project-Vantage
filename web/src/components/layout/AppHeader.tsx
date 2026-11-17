@@ -8,6 +8,7 @@ interface AppHeaderProps {
   health?: HealthResponse;
   systemStatus?: SystemStatusResponse;
   onKillSwitch?: () => void;
+  onToggleWatchlist?: () => void;
   connectionStatus?: StreamConnectionStatus;
   lastPulse?: number;
   tickLatencyMs?: number;
@@ -17,6 +18,7 @@ export function AppHeader({
   health,
   systemStatus,
   onKillSwitch,
+  onToggleWatchlist,
   connectionStatus = 'connected',
   lastPulse,
   tickLatencyMs,
@@ -86,6 +88,17 @@ export function AppHeader({
       </div>
 
       <div className="v-header__right">
+        {onToggleWatchlist && (
+          <button
+            type="button"
+            className="v-header__watchlist-btn"
+            onClick={onToggleWatchlist}
+            title="Toggle NIFTY 50 Watchlist"
+          >
+            WATCHLIST
+          </button>
+        )}
+
         <div className="v-header__clock tnum">
           <span className="v-header__clock-tz">IST</span> {sessionInfo.istTimeString}
         </div>

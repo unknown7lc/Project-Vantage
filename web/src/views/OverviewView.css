@@ -55,6 +55,14 @@
   gap: var(--space-2);
 }
 
+.kpi-sub .gain {
+  color: var(--gain);
+}
+
+.kpi-sub .loss {
+  color: var(--loss);
+}
+
 .kpi-meter {
   width: 100%;
   height: 4px;
@@ -94,6 +102,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .session-card__title {
@@ -516,13 +526,40 @@
 
 @media (max-width: 640px) {
   .overview-kpis {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
+  }
+
+  .kpi-card {
+    padding: var(--space-2) var(--space-3);
+    min-width: 0;
+  }
+
+  .kpi-value {
+    font-size: 14px;
+    word-break: break-word;
+  }
+
+  .kpi-sub {
+    flex-wrap: wrap;
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .overview-kpi-value {
+    font-size: 16px;
   }
 
   .session-timeline {
     grid-template-columns: 1fr;
     gap: var(--space-2);
+  }
+
+  .session-card__desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .session-telemetry-bar {
@@ -532,7 +569,7 @@
   }
 
   .infra-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
 
@@ -545,5 +582,11 @@
   .activity-stream__controls {
     flex-wrap: wrap;
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .infra-card__sub {
+    display: none;
   }
 }

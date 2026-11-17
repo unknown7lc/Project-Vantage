@@ -129,3 +129,89 @@ export const mockChartData: Record<
     dayVolume: '1.74M',
   },
 };
+
+export type ChartTimeframe = '1m' | '5m' | '15m' | '1D';
+
+/** Resamples base 5-minute mock candles into 1m, 5m, 15m, or 1D series. */
+export function resampleCandles(candles: CandleItem[], tf: ChartTimeframe): CandleItem[] {
+  if (tf === '5m' || candles.length === 0) return candles;
+
+  if (tf === '15m') {
+    const out: CandleItem[] = [];
+    for (let i = 0; i < candles.length; i += 3) {
+      const slice = candles.slice(i, i + 3);
+      out.push({
+        time: slice[0].time,
+        open: slice[0].open,
+        high: Math.max(...slice.map((c) => c.high)),
+        low: Math.min(...slice.map((c) => c.low)),
+        close: slice[slice.length - 1].close,
+        volume: slice.reduce((sum, c) => sum + c.volume, 0),
+      });
+    }
+    return out;
+  }
+
+  if (tf === '1m') {
+    const recent = candles.slice(-30);
+    const out: CandleItem[] = [];
+    const offsets = [0.22, -0.18, 0.45, -0.12];
+    for (const bar of recent) {
+      const span = Math.max(bar.high - bar.low, 0.2);
+      const subVol = Math.max(100, Math.round(bar.volume / 5));
+      let prev = bar.open;
+      for (let m = 0; m < 5; m++) {
+        const isLast = m === 4;
+        const targetClose = isLast
+          ? bar.close
+          : Number(
+              Math.min(bar.high, Math.max(bar.low, prev + (bar.close - bar.open) * 0.2 + offsets[m] * span * 0.35)).toFixed(2)
+            );
+        const hi = Number(Math.min(bar.high, Math.max(prev, targetClose) + span * 0.12).toFixed(2));
+        const lo = Number(Math.max(bar.low, Math.min(prev, targetClose) - span * 0.12).toFixed(2));
+        out.push({
+          time: bar.time + m * 60,
+          open: Number(prev.toFixed(2)),
+          high: m === 2 ? bar.high : hi,
+          low: m === 1 ? bar.low : lo,
+          close: targetClose,
+          volume: subVol,
+        });
+        prev = targetClose;
+      }
+    }
+    return out;
+  }
+
+  // 1D: synthesize 20 daily sessions ending with today's session rollup
+  const dayStart = candles[0].time;
+  const lastClose = candles[candles.length - 1].close;
+  const todayBar: CandleItem = {
+    time: dayStart,
+    open: candles[0].open,
+    high: Math.max(...candles.map((c) => c.high)),
+    low: Math.min(...candles.map((c) => c.low)),
+    close: lastClose,
+    volume: candles.reduce((sum, c) => sum + c.volume, 0),
+  };
+
+  const out: CandleItem[] = [];
+  let cursor = candles[0].open;
+  for (let d = 1; d <= 19; d++) {
+    const drift = Math.sin(d * 1.3) * (lastClose * 0.008);
+    const open = Number((cursor - drift).toFixed(2));
+    const close = Number(cursor.toFixed(2));
+    const range = Math.max(Math.abs(close - open) * 0.6, lastClose * 0.004);
+    out.unshift({
+      time: dayStart - d * 86400,
+      open,
+      high: Number((Math.max(open, close) + range).toFixed(2)),
+      low: Number((Math.min(open, close) - range).toFixed(2)),
+      close,
+      volume: Math.round(todayBar.volume * (0.8 + ((d % 4) * 0.12))),
+    });
+    cursor = open;
+  }
+  out.push(todayBar);
+  return out;
+}

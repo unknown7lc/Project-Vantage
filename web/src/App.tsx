@@ -27,7 +27,9 @@ export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
-  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(true);
+  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 900 : true
+  );
   const qc = useQueryClient();
   const stream = useVantageStream();
 
@@ -284,6 +286,7 @@ export function VantageShell() {
         health={currentHealth}
         systemStatus={systemStatus}
         onKillSwitch={handleKillSwitch}
+        onToggleWatchlist={() => setIsWatchlistOpen((prev) => !prev)}
         connectionStatus={stream.connectionStatus}
         lastPulse={stream.lastPulse}
         tickLatencyMs={stream.tickLatencyMs}
@@ -309,6 +312,7 @@ export function VantageShell() {
             setSelectedSymbol(sym);
             setActiveTab('charts');
           }}
+          positions={positions}
           isOpen={isWatchlistOpen}
           onToggle={() => setIsWatchlistOpen(!isWatchlistOpen)}
         />
@@ -357,6 +361,7 @@ export function VantageShell() {
           <RiskView
             riskMetrics={riskMetrics}
             onUpdateRiskMetrics={handleUpdateRiskMetrics}
+            portfolio={portfolio}
           />
         )}
 
@@ -413,7 +418,7 @@ export function VantageShell() {
       onSquareOff={handleSquareOffSingle}
       onFlattenAll={() => {
         if (window.confirm('EMERGENCY FLATTEN: Square off all open positions immediately?')) {
-          handleUpdatePositions([]);
+          handleFlattenAll();
         }
       }}
       onSelectSymbol={(sym) => {
@@ -458,7 +463,7 @@ export function VantageShell() {
           >
             Reset Demo State
           </button>
-          <span className="tnum">WP-95 Live Gateway &amp; Phase 9 Gates · Cloudflare Pages</span>
+          <span className="tnum">Live Gateway &amp; Institutional Risk Gates · Cloudflare Pages</span>
         </div>
       </footer>
 

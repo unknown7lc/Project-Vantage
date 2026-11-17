@@ -389,7 +389,7 @@ export function GatewayView({
         <div className="gateway-card">
           <div className="gateway-card__label">STAGE 1 CAPITAL CAP</div>
           <div className="gateway-card__value tnum font-mono">
-            ₹{(gatewayStatus.max_capital_cap_paise / 100000).toFixed(2)}L
+            ₹{(gatewayStatus.max_capital_cap_paise / 10000000).toFixed(2)}L
           </div>
           <div className="gateway-card__meta">
             <span className="gateway-card__sub">Max Order: ₹25,000 (1 micro lot)</span>
