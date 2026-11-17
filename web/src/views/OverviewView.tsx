@@ -43,6 +43,7 @@ export function OverviewView({
 }: OverviewViewProps) {
   const [sessionInfo, setSessionInfo] = useState<MarketSessionInfo>(getMarketSessionInfo);
   const [activityFilter, setActivityFilter] = useState<ActivityType | 'ALL'>('ALL');
+  const [showAllLogs, setShowAllLogs] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -100,6 +101,7 @@ export function OverviewView({
     if (activityFilter === 'ALL') return true;
     return act.type === activityFilter;
   });
+  const visibleActivities = showAllLogs ? filteredActivities : filteredActivities.slice(0, 6);
 
   const positionColumns: Column<Position>[] = [
     {
@@ -237,17 +239,134 @@ export function OverviewView({
         </div>
       </div>
 
-      {/* 2. Market Session Status & Phase Timeline */}
-      <div className="session-card">
-        <div className="session-card__header">
-          <div className="session-card__title">
-            <span>NSE Market Session Timeline (IST)</span>
-            <Badge variant="session">{sessionInfo.phaseLabel}</Badge>
-          </div>
-          <div className="tnum" style={{ fontSize: '11px', color: 'var(--accent)', fontWeight: 600 }}>
-            {sessionInfo.countdownLabel}
+      {/* 2. Active Positions Quick Strip */}
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">
+            Active Positions ({positions.length})
+          </span>
+          <div className="overview-table-actions">
+            {positions.length > 0 && (
+              <button
+                type="button"
+                className="v-btn-flatten-quick"
+                onClick={handleQuickFlatten}
+                title="Immediate 1-click square off of all open positions"
+              >
+                FLATTEN ALL
+              </button>
+            )}
+            <button
+              type="button"
+              className="v-link-btn"
+              onClick={onNavigateToPositions}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent)',
+                cursor: 'pointer',
+                fontSize: '11px',
+                fontWeight: 600,
+              }}
+            >
+              VIEW FULL PORTFOLIO &rarr;
+            </button>
           </div>
         </div>
+        <div className="panel-body" style={{ padding: 0 }}>
+          <DenseTable
+            columns={positionColumns}
+            data={positions}
+            rowKey={(p) => p.id}
+            emptyMessage="No open positions currently. Bot is actively scanning NIFTY 50 universe."
+          />
+        </div>
+      </div>
+
+      {/* 3. Live Bot Activity & Telemetry Feed */}
+      <div className="activity-stream-panel">
+        <div className="activity-stream__header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <span className="panel-title">Live Bot Activity</span>
+            <span
+              className={`v-header__sse-pill status-${connectionStatus}`}
+              style={{ fontSize: '9px', padding: '1px 5px' }}
+            >
+              <span className="v-header__sse-dot" />
+              {connectionStatus === 'connected' ? 'LIVE' : 'POLL'}
+            </span>
+          </div>
+
+          <div className="activity-stream__controls">
+            {(['ALL', 'TICK', 'SIGNAL', 'RISK_CHECK', 'NEWS', 'ORDER'] as const).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className={`activity-stream__filter-btn ${activityFilter === filter ? 'is-active' : ''}`}
+                onClick={() => setActivityFilter(filter)}
+              >
+                {filter}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              className="activity-stream__simulate-btn flex items-center gap-1.5"
+              onClick={triggerManualTick}
+              title="Simulate a live 60-second bot tick pulse"
+            >
+              <Icon name="zap" size={12} />
+              <span>SIMULATE TICK</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="activity-stream__logs">
+          {visibleActivities.length === 0 ? (
+            <div className="log-empty">No telemetry events match current filter.</div>
+          ) : (
+            visibleActivities.map((log) => {
+              const timeStr = new Date(log.timestamp).toLocaleTimeString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                hour12: false,
+              });
+              return (
+                <div key={log.id} className={`log-row level-${log.level}`}>
+                  <span className="log-time tnum">{timeStr}</span>
+                  <span className={`log-tag tag-${log.type}`}>{log.type}</span>
+                  <span className="log-message">{log.message}</span>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {filteredActivities.length > 6 && (
+          <div className="v-disclosure__footer">
+            <button
+              type="button"
+              className="v-disclosure__more-btn"
+              onClick={() => setShowAllLogs((prev) => !prev)}
+            >
+              {showAllLogs ? 'Show latest 6' : `Show all ${filteredActivities.length} events`}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Secondary Disclosures (Collapsed by Default) */}
+      <details className="v-disclosure">
+        <summary className="v-disclosure__summary">
+          <div className="v-disclosure__title">
+            <Icon name="clock" size={13} />
+            <span>NSE Market Session Timeline</span>
+            <Badge variant="session">{sessionInfo.phaseLabel}</Badge>
+          </div>
+          <div className="v-disclosure__meta tnum">
+            <span>{sessionInfo.countdownLabel}</span>
+            <span className="v-disclosure__chevron" aria-hidden="true">▾</span>
+          </div>
+        </summary>
 
         <div className="session-card__body">
           <div className="session-timeline">
@@ -311,73 +430,36 @@ export function OverviewView({
           <div className="session-telemetry-bar">
             <div className="session-telemetry-item">
               <span style={{ color: 'var(--gain)' }}>●</span>
-              <span>Postgres Advisory Lock: <strong>ACQUIRED</strong> (Single Bot Runner Guard)</span>
+              <span>Postgres Advisory Lock: <strong>ACQUIRED</strong></span>
             </div>
             <div className="session-telemetry-item">
-              <span>Ticks Processed Today: <strong className="tnum">{systemStatus?.tick_count_today ?? 184} / 375</strong> (0 missed)</span>
+              <span>Ticks Today: <strong className="tnum">{systemStatus?.tick_count_today ?? 184} / 375</strong> (0 missed)</span>
             </div>
             <div className="session-telemetry-item">
-              <span>Execution Cadence: <strong className="tnum">60s Cloudflare Cron</strong></span>
+              <span>Cadence: <strong className="tnum">60s Cloudflare Cron</strong></span>
             </div>
           </div>
         </div>
-      </div>
+      </details>
 
-      {/* 3. Active Positions Quick Strip */}
-      <div className="panel">
-        <div className="panel-header">
-          <span className="panel-title">
-            Active Positions ({positions.length})
-          </span>
-          <div className="overview-table-actions">
-            {positions.length > 0 && (
-              <button
-                type="button"
-                className="v-btn-flatten-quick"
-                onClick={handleQuickFlatten}
-                title="Immediate 1-click square off of all open positions"
-              >
-                FLATTEN ALL
-              </button>
-            )}
-            <button
-              type="button"
-              className="v-link-btn"
-              onClick={onNavigateToPositions}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--accent)',
-                cursor: 'pointer',
-                fontSize: '11px',
-                fontWeight: 600,
-              }}
-            >
-              VIEW FULL PORTFOLIO &rarr;
-            </button>
+      <details className="v-disclosure">
+        <summary className="v-disclosure__summary">
+          <div className="v-disclosure__title">
+            <Icon name="server" size={13} />
+            <span>Free-Tier Infrastructure Quotas &amp; Safety Gates</span>
+            <span className="infra-card__badge ok">WITHIN CAP</span>
           </div>
-        </div>
-        <div className="panel-body" style={{ padding: 0 }}>
-          <DenseTable
-            columns={positionColumns}
-            data={positions}
-            rowKey={(p) => p.id}
-            emptyMessage="No open positions currently. Bot is actively scanning NIFTY 50 universe."
-          />
-        </div>
-      </div>
+          <div className="v-disclosure__meta tnum">
+            <span>LLM {meters?.llm_calls_today ?? '24'}/{meters?.llm_calls_limit ?? '60'} · {latency}ms</span>
+            <span className="v-disclosure__chevron" aria-hidden="true">▾</span>
+          </div>
+        </summary>
 
-      {/* 4. Infrastructure Health & Free-Tier Quotas Grid */}
-      <div className="panel">
-        <div className="panel-header">
-          <span className="panel-title">Free-Tier Infrastructure Quotas &amp; Safety Gates</span>
-          <span className="tnum text-secondary">ALERTS ARMED AT 70% &amp; 90% THRESHOLDS</span>
-        </div>
         <div className="panel-body">
           <div className="infra-grid">
             <div className="infra-card">
               <div className="infra-card__top">
-                <span className="infra-card__label">Render Web Service</span>
+                <span className="infra-card__label">Railway Serverless</span>
                 <span className="infra-card__badge ok">ONLINE</span>
               </div>
               <div className="infra-card__value tnum">
@@ -423,7 +505,7 @@ export function OverviewView({
                 {meters?.llm_calls_today ?? '24'} <small>/ {meters?.llm_calls_limit ?? '60'} calls</small>
               </div>
               <div className="infra-card__sub">
-                Gemini 1.5 Flash primary · Groq fallback armed.
+                Gemini Flash Lite primary · Groq fallback armed.
               </div>
             </div>
 
@@ -441,66 +523,7 @@ export function OverviewView({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* 5. Live Bot Activity & Telemetry Feed */}
-      <div className="activity-stream-panel">
-        <div className="activity-stream__header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span className="panel-title">Real-Time Bot Activity &amp; Telemetry Feed</span>
-            <span
-              className={`v-header__sse-pill status-${connectionStatus}`}
-              style={{ fontSize: '9px', padding: '1px 5px' }}
-            >
-              <span className="v-header__sse-dot" />
-              {connectionStatus === 'connected' ? 'LIVE STREAM' : 'POLLING'}
-            </span>
-          </div>
-
-          <div className="activity-stream__controls">
-            {(['ALL', 'TICK', 'SIGNAL', 'RISK_CHECK', 'NEWS', 'ORDER'] as const).map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                className={`activity-stream__filter-btn ${activityFilter === filter ? 'is-active' : ''}`}
-                onClick={() => setActivityFilter(filter)}
-              >
-                {filter}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              className="activity-stream__simulate-btn flex items-center gap-1.5"
-              onClick={triggerManualTick}
-              title="Simulate a live 60-second bot tick pulse"
-            >
-              <Icon name="zap" size={12} />
-              <span>SIMULATE MINUTE TICK</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="activity-stream__logs">
-          {filteredActivities.length === 0 ? (
-            <div className="log-empty">No telemetry events match current filter.</div>
-          ) : (
-            filteredActivities.map((log) => {
-              const timeStr = new Date(log.timestamp).toLocaleTimeString('en-IN', {
-                timeZone: 'Asia/Kolkata',
-                hour12: false,
-              });
-              return (
-                <div key={log.id} className={`log-row level-${log.level}`}>
-                  <span className="log-time tnum">{timeStr}</span>
-                  <span className={`log-tag tag-${log.type}`}>{log.type}</span>
-                  <span className="log-message">{log.message}</span>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
+      </details>
     </div>
   );
 }

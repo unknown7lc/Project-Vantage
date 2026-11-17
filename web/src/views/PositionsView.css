@@ -25,10 +25,16 @@
 
   .v-pos-kpi-card {
     padding: var(--space-2) var(--space-3);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .v-pos-kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .v-pos-kpi-val {
-    font-size: 15px;
+    font-size: clamp(13px, 3.6vw, 15px);
   }
 
   .v-pos-controls-bar {
@@ -78,6 +84,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .v-pos-kpi-label {

@@ -21,6 +21,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .kpi-label {
@@ -583,6 +584,91 @@
     flex-wrap: wrap;
     width: 100%;
   }
+}
+
+/* Progressive Disclosure (<details>) for Secondary Reference Sections */
+.v-disclosure {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.v-disclosure__summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--bg-surface-subtle);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.v-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-disclosure__summary:hover {
+    background-color: var(--bg-surface-hover);
+  }
+}
+
+.v-disclosure[open] .v-disclosure__summary {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.v-disclosure__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.v-disclosure__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.v-disclosure__chevron {
+  display: inline-block;
+  transition: transform 180ms var(--ease-out);
+  color: var(--text-muted);
+}
+
+.v-disclosure[open] .v-disclosure__chevron {
+  transform: rotate(180deg);
+}
+
+.v-disclosure__footer {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-subtle);
+  display: flex;
+  justify-content: center;
+}
+
+.v-disclosure__more-btn {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
 }
 
 @media (max-width: 480px) {
