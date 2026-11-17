@@ -59,6 +59,7 @@
   /* Font Families - Clean Modern Sans + Tabular Mono */
   --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-num: "Roboto Serif", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 
   /* Type Scale */
@@ -124,15 +125,19 @@ h1, h2, h3, h4, h5, h6 {
   text-transform: uppercase;
 }
 
-/* Numerals must always use monospace with tabular figures */
+/* Financial & KPI numerals use Roboto Serif with lining tabular figures */
 .tnum,
-code,
-pre,
 .num,
 .price,
 .pnl,
-.timestamp,
 .metric-value {
+  font-family: var(--font-num);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+code,
+pre,
+.timestamp {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
