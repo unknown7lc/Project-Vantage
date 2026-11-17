@@ -1,6 +1,6 @@
 .v-header {
   height: 50px;
-  background-color: rgba(17, 20, 26, 0.85);
+  background-color: var(--header-glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
@@ -28,12 +28,34 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-surface-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   color: var(--text-primary);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.v-header__theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-header__theme-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
 }
 
 .v-header__brand {

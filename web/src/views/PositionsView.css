@@ -133,8 +133,8 @@
   background: transparent;
   border: none;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-family: var(--font-ui);
+  font-size: 12px;
   padding: 5px 12px;
   border-radius: var(--radius-xs);
   cursor: pointer;
@@ -182,9 +182,9 @@
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   padding: 5px 10px;
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
-  border-radius: var(--radius-xs);
+  font-size: 12px;
+  font-family: var(--font-ui);
+  border-radius: 6px;
   width: 220px;
   outline: none;
   transition: border-color 0.15s ease;
@@ -199,12 +199,11 @@
   color: var(--accent);
   border: 1px solid var(--accent-border);
   padding: 5px 12px;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  font-family: var(--font-mono);
-  border-radius: var(--radius-xs);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  border-radius: 6px;
   cursor: pointer;
-  letter-spacing: 0.04em;
   transition: all 0.15s ease;
 }
 
@@ -215,12 +214,11 @@
 
 .v-btn-flatten-all {
   padding: 5px 12px;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  font-family: var(--font-mono);
-  border-radius: var(--radius-xs);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  border-radius: 6px;
   cursor: pointer;
-  letter-spacing: 0.04em;
   transition: all 0.15s ease;
 }
 
@@ -252,11 +250,11 @@
   background-color: transparent;
   border: 1px solid var(--loss-border);
   color: var(--loss);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-xs);
+  padding: 3px 9px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -270,10 +268,10 @@
   background-color: transparent;
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 2px 8px;
-  border-radius: var(--radius-xs);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }

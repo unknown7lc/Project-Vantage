@@ -159,7 +159,34 @@ th {
   will-change: auto;
 }
 
+/* Antigravity-style Gentle Floating Icon Medallion (Compositor-Only) */
+@keyframes v-float-gentle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.v-float-medallion {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 25%, var(--accent-subtle), transparent 70%);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  animation: v-float-gentle 4.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .v-float-medallion {
+    animation: none;
+  }
   .v-scroll-reveal {
     opacity: 1;
     transform: none;

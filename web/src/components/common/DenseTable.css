@@ -83,7 +83,7 @@
 }
 
 .v-dense-table td {
-  padding: 7px var(--space-3);
+  padding: 9px 14px;
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-primary);
   white-space: nowrap;
@@ -113,8 +113,17 @@
 
 .v-dense-table__empty {
   text-align: center !important;
-  padding: var(--space-6) var(--space-4) !important;
-  color: var(--text-muted);
-  font-style: italic;
+  padding: 36px 20px !important;
+  color: var(--text-secondary);
+}
+
+.v-dense-table__empty-inner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 44ch;
+  line-height: 1.55;
+  white-space: normal;
 }
 
