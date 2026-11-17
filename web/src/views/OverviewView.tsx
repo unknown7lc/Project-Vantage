@@ -189,7 +189,12 @@ export function OverviewView({
       {/* 1. Executive Trading KPI Strip */}
       <div className="overview-kpis">
         <div className="kpi-card">
-          <div className="kpi-label">Total Equity</div>
+          <div className="kpi-head">
+            <div className="kpi-label">Total Equity</div>
+            <span className="kpi-icon-chip" aria-hidden="true">
+              <Icon name="layers" size={13} />
+            </span>
+          </div>
           <div className="kpi-value tnum">{paiseToInr(totalEquity)}</div>
           <div className="kpi-sub">
             <span>Benchmark: {paiseToInr(initialCap)}</span>
@@ -198,7 +203,12 @@ export function OverviewView({
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-label">Day PnL (Paper)</div>
+          <div className="kpi-head">
+            <div className="kpi-label">Day PnL (Paper)</div>
+            <span className={`kpi-icon-chip is-${pnlTone}`} aria-hidden="true">
+              <Icon name={isPnlNegative ? 'trending-down' : 'trending-up'} size={13} />
+            </span>
+          </div>
           <div className={`kpi-value tnum ${pnlTone}`}>
             <PnlDisplay paise={dayPnlPaise} pct={dayPnlPct} />
           </div>
@@ -213,7 +223,12 @@ export function OverviewView({
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-label">Available Cash Margin</div>
+          <div className="kpi-head">
+            <div className="kpi-label">Available Cash Margin</div>
+            <span className="kpi-icon-chip" aria-hidden="true">
+              <Icon name="zap" size={13} />
+            </span>
+          </div>
           <div className="kpi-value tnum">{paiseToInr(availableMargin)}</div>
           <div className="kpi-sub">
             <span>{freeMarginPct}% Free Capital</span>
@@ -222,7 +237,12 @@ export function OverviewView({
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-label">Gross Portfolio Leverage</div>
+          <div className="kpi-head">
+            <div className="kpi-label">Gross Portfolio Leverage</div>
+            <span className="kpi-icon-chip" aria-hidden="true">
+              <Icon name="shield" size={13} />
+            </span>
+          </div>
           <div className="kpi-value tnum">
             {leverageFormatted}x <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>/ 1.00x Cap</span>
           </div>
@@ -323,7 +343,12 @@ export function OverviewView({
 
         <div className="activity-stream__logs">
           {visibleActivities.length === 0 ? (
-            <div className="log-empty">No telemetry events match current filter.</div>
+            <div className="log-empty">
+              <span className="v-float-medallion" aria-hidden="true">
+                <Icon name="pulse" size={17} />
+              </span>
+              <span>No telemetry events match current filter.</span>
+            </div>
           ) : (
             visibleActivities.map((log) => {
               const timeStr = new Date(log.timestamp).toLocaleTimeString('en-IN', {

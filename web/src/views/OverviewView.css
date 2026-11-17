@@ -30,6 +30,47 @@
   border-right: none;
 }
 
+.kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.kpi-icon-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 200ms var(--ease-out), color 200ms var(--ease-out), border-color 200ms var(--ease-out);
+}
+
+.kpi-icon-chip.is-gain {
+  color: var(--gain);
+  border-color: rgba(63, 185, 80, 0.25);
+  background-color: rgba(63, 185, 80, 0.06);
+}
+
+.kpi-icon-chip.is-loss {
+  color: var(--loss);
+  border-color: rgba(248, 81, 73, 0.25);
+  background-color: rgba(248, 81, 73, 0.06);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpi-card:hover .kpi-icon-chip {
+    transform: translateY(-2px);
+    color: var(--accent);
+    border-color: var(--accent-border);
+  }
+}
+
 .kpi-label {
   font-size: 11px;
   color: var(--text-secondary);
@@ -206,9 +247,10 @@
 }
 
 .timeline-step__desc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
-  line-height: 1.35;
+  line-height: 1.55;
+  max-width: 56ch;
 }
 
 /* Session Footer Strip */
@@ -339,9 +381,10 @@
 }
 
 .infra-card__sub {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-secondary);
-  line-height: 1.3;
+  line-height: 1.5;
+  max-width: 48ch;
 }
 
 /* Live Bot Activity Telemetry Log Feed */
@@ -427,8 +470,8 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  line-height: 1.45;
-  padding: 3px 6px;
+  line-height: 1.55;
+  padding: 6px 10px;
   border-radius: var(--radius-xs);
   background-color: rgba(255, 255, 255, 0.015);
   border-left: 2px solid transparent;
@@ -510,10 +553,16 @@
 }
 
 .log-empty {
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   text-align: center;
-  padding: var(--space-6) 0;
-  font-style: italic;
+  padding: 36px 20px;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-base);
 }
 
 @media (max-width: 1024px) {

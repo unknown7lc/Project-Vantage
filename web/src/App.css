@@ -29,6 +29,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  background-image: radial-gradient(ellipse 65% 32% at 50% 0%, rgba(210, 153, 34, 0.045), transparent);
 }
 
 .panel {

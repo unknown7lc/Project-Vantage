@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Icon } from './Icon';
 import './DenseTable.css';
 
 export interface Column<T> {
@@ -134,7 +135,12 @@ export function DenseTable<T>({
           ) : (
             <tr>
               <td colSpan={columns.length} className="v-dense-table__empty">
-                {emptyMessage}
+                <div className="v-dense-table__empty-inner">
+                  <span className="v-float-medallion" aria-hidden="true">
+                    <Icon name="activity" size={17} />
+                  </span>
+                  <span>{emptyMessage}</span>
+                </div>
               </td>
             </tr>
           )}
