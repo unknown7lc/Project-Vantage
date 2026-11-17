@@ -1,37 +1,37 @@
 :root {
-  /* Option A: True Monochrome Dark (Pure Black + Crisp White Accents) */
+  /* Option A (Refined): Soft Obsidian Monochrome Dark */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Surface & Background */
-  --bg-app: #000000;
-  --bg-surface: #0b0b0d;
-  --bg-surface-elevated: #141418;
-  --bg-surface-subtle: #0f0f12;
-  --bg-surface-active: #1c1c22;
-  --bg-surface-hover: #16161b;
-  --header-glass: rgba(11, 11, 13, 0.85);
-  --ambient-glow: rgba(255, 255, 255, 0.035);
+  --bg-app: #070709;
+  --bg-surface: #0e0e11;
+  --bg-surface-elevated: #16161b;
+  --bg-surface-subtle: #111115;
+  --bg-surface-active: #1f1f26;
+  --bg-surface-hover: #18181e;
+  --header-glass: rgba(14, 14, 17, 0.85);
+  --ambient-glow: rgba(129, 140, 248, 0.045);
 
   /* Borders - Hairline */
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-focus: #ffffff;
+  --border-hairline: rgba(255, 255, 255, 0.07);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --border-focus: #ededef;
 
   /* Typography Colors */
-  --text-primary: #f4f4f5;
+  --text-primary: #ededef;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
-  --text-inverse: #000000;
+  --text-inverse: #070709;
 
-  /* Trading Semantics (Reserved strictly for PnL, live/halt, and warnings) */
-  --gain: #3fb950;
-  --gain-subtle: rgba(63, 185, 80, 0.12);
-  --gain-border: rgba(63, 185, 80, 0.35);
+  /* Trading Semantics (Refined Emerald & Coral, reserved for PnL/live/warnings) */
+  --gain: #34d399;
+  --gain-subtle: rgba(52, 211, 153, 0.09);
+  --gain-border: rgba(52, 211, 153, 0.28);
 
-  --loss: #f85149;
-  --loss-subtle: rgba(248, 81, 73, 0.12);
-  --loss-border: rgba(248, 81, 73, 0.35);
+  --loss: #f87171;
+  --loss-subtle: rgba(248, 113, 113, 0.09);
+  --loss-border: rgba(248, 113, 113, 0.28);
 
   /* Trading Semantics Aliases */
   --color-buy: var(--gain);
@@ -39,15 +39,24 @@
   --border-hover: var(--border-strong);
 
   --neutral: #a1a1aa;
-  --warning: #d29922;
-  --warning-subtle: rgba(210, 153, 34, 0.12);
+  --warning: #eab308;
+  --warning-subtle: rgba(234, 179, 8, 0.1);
+  --warning-border: rgba(234, 179, 8, 0.28);
 
-  /* Brand / Primary Accent - Crisp White */
-  --accent: #ffffff;
-  --accent-hover: #e4e4e7;
-  --accent-subtle: rgba(255, 255, 255, 0.08);
-  --accent-border: rgba(255, 255, 255, 0.22);
-  --accent-glow: rgba(255, 255, 255, 0.12);
+  /* AI / Signal & Telemetry Accents */
+  --signal: #818cf8;
+  --signal-subtle: rgba(129, 140, 248, 0.1);
+  --signal-border: rgba(129, 140, 248, 0.28);
+  --info: #38bdf8;
+  --info-subtle: rgba(56, 189, 248, 0.1);
+  --info-border: rgba(56, 189, 248, 0.26);
+
+  /* Brand / Primary Accent - Soft Crisp White */
+  --accent: #ededef;
+  --accent-hover: #ffffff;
+  --accent-subtle: rgba(255, 255, 255, 0.07);
+  --accent-border: rgba(255, 255, 255, 0.2);
+  --accent-glow: rgba(255, 255, 255, 0.1);
 
   /* Mode Indicators */
   --mode-paper-bg: rgba(255, 255, 255, 0.07);
@@ -90,16 +99,16 @@
   --nav-height: 38px;
 }
 
-/* Option B: Crisp Light Mode (White Canvas + Black Ink) */
+/* Option B (Refined): Soft Chalk Light Mode */
 :root[data-theme="light"] {
-  --bg-app: #ffffff;
-  --bg-surface: #fafafa;
-  --bg-surface-elevated: #f4f4f5;
-  --bg-surface-subtle: #f4f4f5;
-  --bg-surface-active: #e4e4e7;
-  --bg-surface-hover: #f0f0f2;
-  --header-glass: rgba(255, 255, 255, 0.85);
-  --ambient-glow: rgba(9, 9, 11, 0.03);
+  --bg-app: #fcfcfd;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f4f4f6;
+  --bg-surface-subtle: #f5f5f7;
+  --bg-surface-active: #e6e6eb;
+  --bg-surface-hover: #f0f0f4;
+  --header-glass: rgba(252, 252, 253, 0.86);
+  --ambient-glow: rgba(79, 70, 229, 0.035);
 
   --border-hairline: rgba(9, 9, 11, 0.08);
   --border-subtle: rgba(9, 9, 11, 0.08);
@@ -109,19 +118,27 @@
   --text-primary: #09090b;
   --text-secondary: #52525b;
   --text-muted: #71717a;
-  --text-inverse: #ffffff;
+  --text-inverse: #fcfcfd;
 
   --gain: #15803d;
-  --gain-subtle: rgba(21, 128, 61, 0.09);
-  --gain-border: rgba(21, 128, 61, 0.28);
+  --gain-subtle: rgba(21, 128, 61, 0.08);
+  --gain-border: rgba(21, 128, 61, 0.25);
 
   --loss: #dc2626;
-  --loss-subtle: rgba(220, 38, 38, 0.09);
-  --loss-border: rgba(220, 38, 38, 0.28);
+  --loss-subtle: rgba(220, 38, 38, 0.08);
+  --loss-border: rgba(220, 38, 38, 0.25);
 
   --neutral: #52525b;
   --warning: #b45309;
-  --warning-subtle: rgba(180, 83, 9, 0.1);
+  --warning-subtle: rgba(180, 83, 9, 0.09);
+  --warning-border: rgba(180, 83, 9, 0.24);
+
+  --signal: #4f46e5;
+  --signal-subtle: rgba(79, 70, 229, 0.08);
+  --signal-border: rgba(79, 70, 229, 0.24);
+  --info: #0284c7;
+  --info-subtle: rgba(2, 132, 199, 0.08);
+  --info-border: rgba(2, 132, 199, 0.24);
 
   --accent: #09090b;
   --accent-hover: #27272a;

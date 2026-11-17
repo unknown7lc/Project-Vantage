@@ -517,33 +517,33 @@
 }
 
 .log-tag.tag-TICK {
-  background-color: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  background-color: var(--info-subtle);
+  color: var(--info);
+  border: 1px solid var(--info-border);
 }
 
 .log-tag.tag-SIGNAL {
-  background-color: rgba(168, 85, 247, 0.12);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  background-color: var(--signal-subtle);
+  color: var(--signal);
+  border: 1px solid var(--signal-border);
 }
 
 .log-tag.tag-RISK_CHECK {
-  background-color: rgba(210, 153, 34, 0.12);
+  background-color: var(--accent-subtle);
   color: var(--accent);
   border: 1px solid var(--accent-border);
 }
 
 .log-tag.tag-NEWS {
-  background-color: rgba(45, 164, 78, 0.12);
+  background-color: var(--gain-subtle);
   color: var(--gain);
   border: 1px solid var(--gain-border);
 }
 
 .log-tag.tag-ORDER {
-  background-color: rgba(234, 179, 8, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(234, 179, 8, 0.3);
+  background-color: var(--warning-subtle);
+  color: var(--warning);
+  border: 1px solid var(--warning-border);
 }
 
 .log-message {
