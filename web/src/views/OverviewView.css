@@ -3,40 +3,49 @@
 .v-overview {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 0;
 }
 
-/* Executive KPI Strip */
+/* Unified Hero KPI Ribbon (no 4-box clutter) */
 .overview-kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background-color: var(--bg-surface);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  margin-bottom: 28px;
+  overflow: hidden;
 }
 
 .kpi-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-4);
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
   min-width: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.kpi-card:last-child {
+  border-right: none;
 }
 
 .kpi-label {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .kpi-value {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: clamp(19px, 2vw, 24px);
+  font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.15;
+}
+
+.v-overview .panel {
+  margin-bottom: 20px;
 }
 
 .kpi-value.gain {
@@ -125,34 +134,30 @@
   gap: var(--space-4);
 }
 
-/* 4-Step Timeline */
+/* 4-Step Timeline (Flat Stepper, No Nested Cards) */
 .session-timeline {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
   position: relative;
 }
 
 .timeline-step {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  background-color: var(--bg-app);
-  padding: var(--space-3);
+  border-top: 2px solid rgba(255, 255, 255, 0.08);
+  padding: 10px 0 4px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transition: border-color 0.2s ease;
+  gap: 5px;
   position: relative;
 }
 
 .timeline-step.is-current {
-  border-color: var(--accent);
-  background-color: rgba(210, 153, 34, 0.05);
+  border-top-color: var(--accent);
 }
 
 .timeline-step.is-completed {
-  border-color: var(--border-strong);
-  opacity: 0.85;
+  border-top-color: var(--gain);
+  opacity: 0.8;
 }
 
 .timeline-step__header {
@@ -278,13 +283,11 @@
 }
 
 .infra-card {
-  background-color: var(--bg-app);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  padding: var(--space-3);
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 12px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 4px;
 }
 
 .infra-card__top {
@@ -344,15 +347,16 @@
 /* Live Bot Activity Telemetry Log Feed */
 .activity-stream-panel {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
   overflow: hidden;
+  margin-bottom: 24px;
 }
 
 .activity-stream__header {
-  padding: var(--space-2) var(--space-3);
-  background-color: var(--bg-surface-subtle);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 12px 16px;
+  background-color: transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -514,8 +518,17 @@
 
 @media (max-width: 1024px) {
   .overview-kpis {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .kpi-card:nth-child(2n) {
+    border-right: none;
+  }
+
+  .kpi-card:nth-child(-n + 2) {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
   .session-timeline {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -528,16 +541,16 @@
 @media (max-width: 640px) {
   .overview-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
+    margin-bottom: 20px;
   }
 
   .kpi-card {
-    padding: var(--space-2) var(--space-3);
+    padding: 12px 14px;
     min-width: 0;
   }
 
   .kpi-value {
-    font-size: 14px;
+    font-size: clamp(16px, 4.2vw, 19px);
     word-break: break-word;
   }
 
@@ -589,9 +602,10 @@
 /* Progressive Disclosure (<details>) for Secondary Reference Sections */
 .v-disclosure {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
   overflow: hidden;
+  margin-bottom: 8px;
 }
 
 .v-disclosure__summary {
@@ -601,8 +615,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background-color: var(--bg-surface-subtle);
+  padding: 11px 16px;
+  background-color: transparent;
   cursor: pointer;
   user-select: none;
   transition: background-color 150ms var(--ease-out);
