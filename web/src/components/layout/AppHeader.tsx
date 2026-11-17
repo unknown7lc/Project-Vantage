@@ -11,6 +11,7 @@ interface AppHeaderProps {
   onToggleWatchlist?: () => void;
   onToggleMobileNav?: () => void;
   isMobileNavOpen?: boolean;
+  onOpenCommandPalette?: () => void;
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
   connectionStatus?: StreamConnectionStatus;
@@ -25,6 +26,7 @@ export function AppHeader({
   onToggleWatchlist,
   onToggleMobileNav,
   isMobileNavOpen = false,
+  onOpenCommandPalette,
   theme = 'dark',
   onToggleTheme,
   connectionStatus = 'connected',
@@ -104,6 +106,20 @@ export function AppHeader({
       </div>
 
       <div className="v-header__right">
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            className="v-header__cmdk-btn"
+            onClick={onOpenCommandPalette}
+            title="Command Palette (⌘K / Ctrl+K)"
+            aria-label="Open Command Palette"
+          >
+            <Icon name="search" size={13} />
+            <span className="v-header__cmdk-label">Search</span>
+            <kbd className="v-header__cmdk-kbd">⌘K</kbd>
+          </button>
+        )}
+
         {onToggleWatchlist && (
           <button
             type="button"

@@ -1,10 +1,11 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
 import { setupScrollReveal } from './utils/scrollReveal';
 import { useVantageStream } from './api/stream';
 import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
+import { CommandPalette, type CommandItem } from './components/common/CommandPalette';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { SidebarNav, type TabId } from './components/layout/SidebarNav';
@@ -31,6 +32,7 @@ export function VantageShell() {
   const [intelSubTab, setIntelSubTab] = useState<'news' | 'earnings' | 'journal'>('news');
   const [systemSubTab, setSystemSubTab] = useState<'risk' | 'strategies' | 'gateway'>('risk');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isCmdkOpen, setIsCmdkOpen] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -55,17 +57,50 @@ export function VantageShell() {
     }
   }, [theme]);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
-  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth > 900 : true
-  );
+  const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(false);
   const qc = useQueryClient();
   const stream = useVantageStream();
 
   useTerminalShortcuts({
     onTabChange: setActiveTab,
     onToggleHelp: () => setIsShortcutsOpen((prev) => !prev),
-    onEscape: () => setIsShortcutsOpen(false),
+    onToggleCommandPalette: () => setIsCmdkOpen((prev) => !prev),
+    onEscape: () => {
+      setIsShortcutsOpen(false);
+      setIsCmdkOpen(false);
+    },
   });
+
+  const commands = useMemo<CommandItem[]>(() => {
+    const navCommands: CommandItem[] = [
+      { id: 'nav-overview', label: 'Overview', group: 'Workspace', hint: '1', icon: 'grid', action: () => setActiveTab('overview') },
+      { id: 'nav-positions', label: 'Positions & Orders', group: 'Workspace', hint: '2', icon: 'layers', action: () => setActiveTab('positions') },
+      { id: 'nav-charts', label: 'Charts', group: 'Workspace', hint: '3', icon: 'candlestick', action: () => setActiveTab('charts') },
+      { id: 'nav-news', label: 'News Feed', group: 'Research & Intel', hint: '4', icon: 'newspaper', action: () => { setActiveTab('intel'); setIntelSubTab('news'); } },
+      { id: 'nav-earnings', label: 'Earnings & Blackouts', group: 'Research & Intel', icon: 'calendar', action: () => { setActiveTab('intel'); setIntelSubTab('earnings'); } },
+      { id: 'nav-journal', label: 'Decision Journal', group: 'Research & Intel', icon: 'book', action: () => { setActiveTab('intel'); setIntelSubTab('journal'); } },
+      { id: 'nav-backtest', label: 'Backtest Lab', group: 'Workspace', hint: '5', icon: 'flask', action: () => setActiveTab('backtest') },
+      { id: 'nav-risk', label: 'Risk Console', group: 'System & Risk', hint: '6', icon: 'shield', action: () => { setActiveTab('system'); setSystemSubTab('risk'); } },
+      { id: 'nav-strategies', label: 'Strategy Controls', group: 'System & Risk', icon: 'sliders', action: () => { setActiveTab('system'); setSystemSubTab('strategies'); } },
+      { id: 'nav-gateway', label: 'Live Gateway', group: 'System & Risk', icon: 'server', action: () => { setActiveTab('system'); setSystemSubTab('gateway'); } },
+    ];
+    const actionCommands: CommandItem[] = [
+      { id: 'act-theme', label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Monochrome Dark Mode', group: 'Appearance', icon: theme === 'dark' ? 'sun' : 'moon', action: () => setTheme((p) => (p === 'dark' ? 'light' : 'dark')) },
+      { id: 'act-watchlist', label: isWatchlistOpen ? 'Hide Watchlist' : 'Show NIFTY 50 Watchlist', group: 'View', icon: 'activity', action: () => setIsWatchlistOpen((p) => !p) },
+      { id: 'act-shortcuts', label: 'Keyboard Shortcuts', group: 'Help', hint: '?', icon: 'info', action: () => setIsShortcutsOpen(true) },
+    ];
+    const symbolCommands: CommandItem[] = ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY', 'ICICIBANK', 'SBIN', 'BHARTIARTL', 'ITC'].map((sym) => ({
+      id: `sym-${sym}`,
+      label: `Chart: ${sym}`,
+      group: 'NIFTY 50',
+      icon: 'candlestick',
+      action: () => {
+        setSelectedSymbol(sym);
+        setActiveTab('charts');
+      },
+    }));
+    return [...navCommands, ...actionCommands, ...symbolCommands];
+  }, [theme, isWatchlistOpen]);
 
   useEffect(() => {
     let cleanupRef: (() => void) | undefined;
@@ -328,6 +363,7 @@ export function VantageShell() {
         onToggleWatchlist={() => setIsWatchlistOpen((prev) => !prev)}
         onToggleMobileNav={() => setIsMobileNavOpen((prev) => !prev)}
         isMobileNavOpen={isMobileNavOpen}
+        onOpenCommandPalette={() => setIsCmdkOpen(true)}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         connectionStatus={stream.connectionStatus}
@@ -476,22 +512,24 @@ export function VantageShell() {
       </main>
     </div>
 
-    {/* Dockable Bottom Ledger Across All Views */}
-    <DockableLedger
-      positions={positions}
-      orders={orders}
-      reconciliation={reconciliation}
-      onSquareOff={handleSquareOffSingle}
-      onFlattenAll={() => {
-        if (window.confirm('EMERGENCY FLATTEN: Square off all open positions immediately?')) {
-          handleFlattenAll();
-        }
-      }}
-      onSelectSymbol={(sym) => {
-        setSelectedSymbol(sym);
-        setActiveTab('charts');
-      }}
-    />
+    {/* Dockable Bottom Ledger (hidden when already on Positions & Orders) */}
+    {activeTab !== 'positions' && (
+      <DockableLedger
+        positions={positions}
+        orders={orders}
+        reconciliation={reconciliation}
+        onSquareOff={handleSquareOffSingle}
+        onFlattenAll={() => {
+          if (window.confirm('EMERGENCY FLATTEN: Square off all open positions immediately?')) {
+            handleFlattenAll();
+          }
+        }}
+        onSelectSymbol={(sym) => {
+          setSelectedSymbol(sym);
+          setActiveTab('charts');
+        }}
+      />
+    )}
 
       {/* Terminal Footer */}
       <footer className="app-footer">
@@ -537,6 +575,13 @@ export function VantageShell() {
       <ShortcutsModal
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
+      />
+
+      {/* Command Palette (⌘K / Ctrl+K) */}
+      <CommandPalette
+        isOpen={isCmdkOpen}
+        onClose={() => setIsCmdkOpen(false)}
+        commands={commands}
       />
     </div>
   );
