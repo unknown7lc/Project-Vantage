@@ -7,7 +7,7 @@ import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
-import { NavigationBar, type TabId } from './components/layout/NavigationBar';
+import { SidebarNav, type TabId } from './components/layout/SidebarNav';
 import { OverviewView } from './views/OverviewView';
 import { PositionsView } from './views/PositionsView';
 import { RiskView } from './views/RiskView';
@@ -27,6 +27,7 @@ const queryClient = new QueryClient();
 export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
   const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth > 900 : true
@@ -299,25 +300,29 @@ export function VantageShell() {
         systemStatus={systemStatus}
         onKillSwitch={handleKillSwitch}
         onToggleWatchlist={() => setIsWatchlistOpen((prev) => !prev)}
+        onToggleMobileNav={() => setIsMobileNavOpen((prev) => !prev)}
+        isMobileNavOpen={isMobileNavOpen}
         connectionStatus={stream.connectionStatus}
         lastPulse={stream.lastPulse}
         tickLatencyMs={stream.tickLatencyMs}
       />
 
-      {/* Tab Navigation Strip */}
-      <NavigationBar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        openPositionsCount={positions?.length ?? 0}
-        activeBlackoutsCount={activeBlackoutsCount}
-        isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
-        equityPaise={portfolio?.total_equity_paise}
-        dayPnlPaise={portfolio?.day_pnl_paise}
-        dayPnlPct={portfolio?.day_pnl_pct}
-      />
-
       {/* Institutional Split-Pane Workstation */}
       <div className="v-workstation-body">
+        <SidebarNav
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          openPositionsCount={positions?.length ?? 0}
+          activeBlackoutsCount={activeBlackoutsCount}
+          isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
+          equityPaise={portfolio?.total_equity_paise}
+          dayPnlPaise={portfolio?.day_pnl_paise}
+          dayPnlPct={portfolio?.day_pnl_pct}
+          isMobileOpen={isMobileNavOpen}
+          onCloseMobile={() => setIsMobileNavOpen(false)}
+          onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        />
+
         <WatchlistPane
           selectedSymbol={selectedSymbol}
           onSelectSymbol={(sym) => {

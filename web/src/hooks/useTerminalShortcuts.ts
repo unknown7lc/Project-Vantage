@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { TabId } from '../components/layout/NavigationBar';
+import type { TabId } from '../components/layout/SidebarNav';
 
 interface ShortcutOptions {
   onTabChange: (tab: TabId) => void;

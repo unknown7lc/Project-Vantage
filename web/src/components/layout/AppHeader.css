@@ -198,6 +198,19 @@
   50% { opacity: 0.6; }
   100% { opacity: 1; }
 }
+.v-header__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
 .v-header__watchlist-btn {
   display: none;
   background-color: var(--bg-surface-elevated);
@@ -219,7 +232,20 @@
 /* Mobile & Tablet Responsiveness for Institutional AppHeader */
 
 @media (max-width: 900px) {
-  .v-header__watchlist-btn {
+  .v-header__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.v-header__watchlist-btn {
     display: inline-flex;
     align-items: center;
   }
@@ -237,6 +263,12 @@
     justify-content: space-between;
     padding-top: 6px;
     border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@media (max-width: 768px) {
+  .v-header__menu-btn {
+    display: inline-flex;
   }
 }
 

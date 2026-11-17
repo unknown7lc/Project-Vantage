@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Badge } from '../common/Badge';
+import { Icon } from '../common/Icon';
 import { getMarketSessionInfo, type MarketSessionInfo } from '../../utils/session';
 import type { HealthResponse, SystemStatusResponse, StreamConnectionStatus } from '../../types/api';
 import './AppHeader.css';
@@ -9,6 +10,8 @@ interface AppHeaderProps {
   systemStatus?: SystemStatusResponse;
   onKillSwitch?: () => void;
   onToggleWatchlist?: () => void;
+  onToggleMobileNav?: () => void;
+  isMobileNavOpen?: boolean;
   connectionStatus?: StreamConnectionStatus;
   lastPulse?: number;
   tickLatencyMs?: number;
@@ -19,6 +22,8 @@ export function AppHeader({
   systemStatus,
   onKillSwitch,
   onToggleWatchlist,
+  onToggleMobileNav,
+  isMobileNavOpen = false,
   connectionStatus = 'connected',
   lastPulse,
   tickLatencyMs,
@@ -50,6 +55,18 @@ export function AppHeader({
   return (
     <header className="v-header">
       <div className="v-header__left">
+        {onToggleMobileNav && (
+          <button
+            type="button"
+            className="v-header__menu-btn"
+            onClick={onToggleMobileNav}
+            aria-label="Open navigation menu"
+            aria-expanded={isMobileNavOpen}
+            aria-controls="v-mobile-nav-drawer"
+          >
+            <Icon name="menu" size={16} />
+          </button>
+        )}
         <span className="v-header__brand">Project Vantage</span>
         <Badge variant={isPaper ? 'paper' : 'live'}>
           {health?.mode || 'PAPER'} MODE
@@ -59,19 +76,17 @@ export function AppHeader({
           title={`SSE Streaming Channel: ${connectionStatus.toUpperCase()}`}
         >
           <span className="v-header__sse-dot" />
-          <span>{connectionStatus === 'connected' ? 'SSE: LIVE' : connectionStatus === 'polling' ? 'POLLING' : 'CONNECTING'}</span>
+          <span>{connectionStatus === 'connected' ? 'LIVE' : connectionStatus === 'polling' ? 'POLL' : 'SYNC'}</span>
         </div>
       </div>
 
       <div className="v-header__center">
-        <div className="v-header__heartbeat" title="Cloudflare Worker Minute Tick Pipeline">
+        <div className="v-header__heartbeat" title="Cloudflare Worker Minute Tick Pipeline · 99.8% on-time">
           <span
             key={lastPulse ?? 'init'}
             className={`v-header__indicator ${isHealthy ? 'is-ok' : 'is-degraded'} is-pulsing`}
           />
-          <span className="tnum">
-            TICK LATENCY {latency}ms <span className="v-header__ontime">· 99.8% on-time</span>
-          </span>
+          <span className="tnum">TICK {latency}ms</span>
         </div>
 
         <div className="v-header__divider" />
