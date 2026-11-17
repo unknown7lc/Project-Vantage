@@ -116,7 +116,7 @@ export function JournalView({ decisions = mockDecisionJournal }: JournalViewProp
     },
     {
       key: 'risk_gate_result',
-      header: 'M8 Gate',
+      header: 'Risk Gate',
       align: 'center',
       render: (r) => (
         <Badge variant={r.risk_gate_result === 'PASSED' ? 'approved' : 'rejected'}>
@@ -213,7 +213,7 @@ export function JournalView({ decisions = mockDecisionJournal }: JournalViewProp
             </button>
           ))}
 
-          <span className="v-journal-filter-label" style={{ marginLeft: '8px' }}>M8 Gate:</span>
+          <span className="v-journal-filter-label" style={{ marginLeft: '8px' }}>Risk Gate:</span>
           {(['ALL', 'PASSED', 'BLOCKED'] as GateFilter[]).map((gate) => (
             <button
               key={gate}
@@ -238,7 +238,7 @@ export function JournalView({ decisions = mockDecisionJournal }: JournalViewProp
       {/* 3. Decision Journal Table */}
       <div className="panel">
         <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="panel-title">M4 Autonomous Decision Journal — "Why Did It Trade?"</span>
+          <span className="panel-title">Autonomous Decision Journal &amp; Reasoning — "Why Did It Trade?"</span>
           <span className="tnum" style={{ color: 'var(--text-secondary)' }}>
             SHOWING {filteredEntries.length} OF {entries.length} AUDIT RECORDS
           </span>

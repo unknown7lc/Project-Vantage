@@ -19,7 +19,54 @@
 
 @media (max-width: 768px) {
   .v-pos-kpi-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .v-pos-kpi-card {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .v-pos-kpi-val {
+    font-size: 15px;
+  }
+
+  .v-pos-controls-bar {
+    gap: var(--space-2);
+  }
+
+  .v-pos-tabs-group {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .v-pos-tabs-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .v-pos-tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 5px 10px;
+  }
+
+  .v-pos-actions-group {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .v-pos-search-input {
+    width: 100%;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .v-btn-new-order,
+  .v-btn-flatten-all {
+    flex: 1 1 auto;
+    text-align: center;
+    white-space: nowrap;
   }
 }
 
@@ -42,7 +89,7 @@
 }
 
 .v-pos-kpi-val {
-  font-size: var(--font-size-lg);
+  font-size: 20px;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.2;

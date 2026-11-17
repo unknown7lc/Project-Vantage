@@ -12,23 +12,48 @@ export type TabId =
   | 'backtest'
   | 'gateway';
 
-interface TabItem {
+export interface TabItem {
   id: TabId;
   label: string;
+  hotkey: string;
   badge?: number | string;
 }
 
-const TABS: TabItem[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'positions', label: 'Positions & Orders' },
-  { id: 'charts', label: 'Charts' },
-  { id: 'risk', label: 'Risk Console' },
-  { id: 'strategies', label: 'Strategies' },
-  { id: 'journal', label: 'Decision Journal' },
-  { id: 'news', label: 'News Feed' },
-  { id: 'earnings', label: 'Earnings' },
-  { id: 'backtest', label: 'Backtest Lab' },
-  { id: 'gateway', label: 'Live Gateway' },
+export interface TabCluster {
+  id: string;
+  name: string;
+  tabs: TabItem[];
+}
+
+const TAB_CLUSTERS: TabCluster[] = [
+  {
+    id: 'trading',
+    name: 'Trading Desk',
+    tabs: [
+      { id: 'overview', label: 'Overview', hotkey: '1' },
+      { id: 'positions', label: 'Positions & Orders', hotkey: '2' },
+      { id: 'charts', label: 'Charts', hotkey: '3' },
+    ],
+  },
+  {
+    id: 'intel',
+    name: 'Research & Intel',
+    tabs: [
+      { id: 'journal', label: 'Decision Journal', hotkey: '4' },
+      { id: 'news', label: 'News Feed', hotkey: '5' },
+      { id: 'earnings', label: 'Earnings', hotkey: '6' },
+      { id: 'backtest', label: 'Backtest Lab', hotkey: '7' },
+    ],
+  },
+  {
+    id: 'governance',
+    name: 'Governance & System',
+    tabs: [
+      { id: 'risk', label: 'Risk Console', hotkey: '8' },
+      { id: 'strategies', label: 'Strategies', hotkey: '9' },
+      { id: 'gateway', label: 'Live Gateway', hotkey: '0' },
+    ],
+  },
 ];
 
 interface NavigationBarProps {
@@ -57,37 +82,42 @@ export function NavigationBar({
   return (
     <nav className="v-nav" aria-label="Main Navigation">
       <div className="v-nav__list" role="tablist">
-        {TABS.map((tab, idx) => {
-          const isActive = activeTab === tab.id;
-          const badgeCount =
-            tab.id === 'positions' && openPositionsCount > 0
-              ? openPositionsCount
-              : tab.id === 'earnings' && activeBlackoutsCount > 0
-              ? activeBlackoutsCount
-              : tab.id === 'gateway' && isLiveArmed
-              ? 'LIVE'
-              : tab.badge;
-          const hotkeyNum = idx === 9 ? '0' : String(idx + 1);
+        {TAB_CLUSTERS.map((cluster, cIdx) => (
+          <div key={cluster.id} className="v-nav__cluster" role="group" aria-label={cluster.name}>
+            {cIdx > 0 && <div className="v-nav__cluster-divider" aria-hidden="true" />}
+            {cluster.tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              const badgeCount =
+                tab.id === 'positions' && openPositionsCount > 0
+                  ? openPositionsCount
+                  : tab.id === 'earnings' && activeBlackoutsCount > 0
+                  ? activeBlackoutsCount
+                  : tab.id === 'gateway' && isLiveArmed
+                  ? 'LIVE'
+                  : tab.badge;
 
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              className={`v-nav__tab ${isActive ? 'is-active' : ''}`}
-              onClick={() => onTabChange(tab.id)}
-            >
-              <span className="v-nav__hotkey" title={`Press ${hotkeyNum} to open`}>
-                {hotkeyNum}
-              </span>
-              <span>{tab.label}</span>
-              {badgeCount !== undefined && (
-                <span className={`v-nav__badge tnum ${tab.id === 'gateway' && isLiveArmed ? 'v-nav__badge--live' : ''}`}>{badgeCount}</span>
-              )}
-            </button>
-          );
-        })}
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`v-nav__tab ${isActive ? 'is-active' : ''}`}
+                  onClick={() => onTabChange(tab.id)}
+                  title={`${tab.label} (${cluster.name}) - Hotkey: ${tab.hotkey}`}
+                >
+                  <span className="v-nav__hotkey" title={`Press ${tab.hotkey} to open`}>
+                    {tab.hotkey}
+                  </span>
+                  <span>{tab.label}</span>
+                  {badgeCount !== undefined && (
+                    <span className={`v-nav__badge tnum ${tab.id === 'gateway' && isLiveArmed ? 'v-nav__badge--live' : ''}`}>{badgeCount}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       {equityPaise !== undefined && (

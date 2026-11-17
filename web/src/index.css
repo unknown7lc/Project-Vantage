@@ -32,3 +32,77 @@ th {
   letter-spacing: 0.05em;
   font-weight: 600;
 }
+
+/* Core Utility Classes */
+.flex {
+  display: flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.gap-1 {
+  gap: var(--space-1);
+}
+
+.gap-1\.5 {
+  gap: 6px;
+}
+
+.gap-2 {
+  gap: var(--space-2);
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+.font-semibold {
+  font-weight: 600;
+}
+
+.text-main {
+  color: var(--text-primary);
+}
+
+.text-sub {
+  color: var(--text-secondary);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.text-accent {
+  color: var(--accent);
+}
+
+.text-gain,
+.text-success,
+.gain {
+  color: var(--gain);
+}
+
+.text-loss,
+.text-danger,
+.loss {
+  color: var(--loss);
+}
+
+.text-warning {
+  color: var(--warning);
+}
+

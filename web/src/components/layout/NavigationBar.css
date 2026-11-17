@@ -18,7 +18,23 @@
 .v-nav__list {
   display: flex;
   align-items: stretch;
-  gap: var(--space-1);
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.v-nav__cluster {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.v-nav__cluster-divider {
+  width: 1px;
+  height: 20px;
+  background-color: var(--border-strong);
+  margin: 0 var(--space-2);
+  align-self: center;
 }
 
 .v-nav__tab {

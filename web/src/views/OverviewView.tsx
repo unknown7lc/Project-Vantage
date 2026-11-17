@@ -78,6 +78,11 @@ export function OverviewView({
   const dayPnlPaise = portfolio?.day_pnl_paise ?? 1425000;
   const dayPnlPct = portfolio?.day_pnl_pct ?? 1.42;
 
+  const totalUnrealizedPaise = positions.reduce((acc, p) => acc + p.unrealized_pnl_paise, 0);
+  const totalRealizedPaise = dayPnlPaise - totalUnrealizedPaise;
+  const peakEquity = Math.max(totalEquity, initialCap);
+  const deployedMarginPaise = Math.max(0, totalEquity - availableMargin);
+
   // Calculate gross exposure across positions
   const grossExposure = positions.reduce((acc, p) => acc + (parseFloat(p.current_price) * p.quantity), 0);
   const leverageRatio = totalEquity > 0 ? (grossExposure / (totalEquity / 100)) : 0;
@@ -186,7 +191,7 @@ export function OverviewView({
           <div className="kpi-value tnum">{paiseToInr(totalEquity)}</div>
           <div className="kpi-sub">
             <span>Benchmark: {paiseToInr(initialCap)}</span>
-            <span className="tnum" style={{ color: 'var(--gain)' }}>Peak: ₹10,22,100</span>
+            <span className="tnum" style={{ color: 'var(--gain)' }}>Peak: {paiseToInr(peakEquity)}</span>
           </div>
         </div>
 
@@ -196,8 +201,12 @@ export function OverviewView({
             <PnlDisplay paise={dayPnlPaise} pct={dayPnlPct} />
           </div>
           <div className="kpi-sub">
-            <span>Realised: +₹8,450</span>
-            <span>Unrealised: +₹5,800</span>
+            <span className={totalRealizedPaise >= 0 ? 'gain' : 'loss'}>
+              Realised: {totalRealizedPaise >= 0 ? '+' : ''}{paiseToInr(totalRealizedPaise)}
+            </span>
+            <span className={totalUnrealizedPaise >= 0 ? 'gain' : 'loss'}>
+              Unrealised: {totalUnrealizedPaise >= 0 ? '+' : ''}{paiseToInr(totalUnrealizedPaise)}
+            </span>
           </div>
         </div>
 
@@ -206,7 +215,7 @@ export function OverviewView({
           <div className="kpi-value tnum">{paiseToInr(availableMargin)}</div>
           <div className="kpi-sub">
             <span>{freeMarginPct}% Free Capital</span>
-            <span className="tnum">₹2,75,750 Deployed</span>
+            <span className="tnum">{paiseToInr(deployedMarginPaise)} Deployed</span>
           </div>
         </div>
 
@@ -222,7 +231,7 @@ export function OverviewView({
             />
           </div>
           <div className="kpi-sub">
-            <span>Project Vantage Gate RC-02</span>
+            <span>Leverage Safeguard (Max 1.0x)</span>
             <span style={{ color: 'var(--gain)', fontWeight: 600 }}>CAP SAFE</span>
           </div>
         </div>
@@ -278,7 +287,7 @@ export function OverviewView({
                   {sessionInfo.stepIndex === 2 ? 'ACTIVE' : sessionInfo.stepIndex > 2 ? 'DONE' : 'UPCOMING'}
                 </span>
               </div>
-              <div className="timeline-step__title">Mandatory Square-off (RC-06)</div>
+              <div className="timeline-step__title">Mandatory Square-off (Gate RC-08)</div>
               <div className="timeline-step__desc">
                 Strict intraday mandate: all open positions flattened with market IOC orders before closing bell.
               </div>
@@ -407,7 +416,7 @@ export function OverviewView({
 
             <div className="infra-card">
               <div className="infra-card__top">
-                <span className="infra-card__label">LLM Quota (Gate RC-08)</span>
+                <span className="infra-card__label">LLM Advisory Quota (Daily Cap)</span>
                 <span className="infra-card__badge ok">WITHIN CAP</span>
               </div>
               <div className="infra-card__value tnum">
@@ -420,7 +429,7 @@ export function OverviewView({
 
             <div className="infra-card">
               <div className="infra-card__top">
-                <span className="infra-card__label">Quote Latency (RC-07)</span>
+                <span className="infra-card__label">Quote Latency (Gate RC-07)</span>
                 <span className="infra-card__badge ok">PASS</span>
               </div>
               <div className="infra-card__value tnum">
