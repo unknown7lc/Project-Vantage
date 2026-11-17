@@ -77,7 +77,13 @@ async def post_tick(
     strategy: Strategy | None = Depends(get_strategy),
 ) -> TickResponse:
     outcome = await run_in_threadpool(
-        handle_tick, session, now, bars=bars, store=store, strategy=strategy
+        handle_tick,
+        session,
+        now,
+        bars=bars,
+        store=store,
+        strategy=strategy,
+        universe=frozenset(NIFTY50),
     )
     return TickResponse(
         status=outcome.status,

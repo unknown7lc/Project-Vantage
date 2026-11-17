@@ -1,4 +1,4 @@
-"""WP-21 item 1: aggregate completed 1-minute bars into 5-minute bars.
+"""WP-21 bars: 5-minute aggregation (item 1) and the bar-cursor completeness guard (item 2).
 
 Pure functions, no database, network or clock. The output is the same Bar the paper broker
 consumes (tz-aware open time, OHLC as Decimal, integer volume).
@@ -16,7 +16,8 @@ Rules:
 """
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.market_clock import CLOSE, IST, OPEN
@@ -25,6 +26,53 @@ from app.paper.fills import Bar
 ONE_MINUTE = timedelta(minutes=1)
 BUCKET_MINUTES = 5
 BUCKET = timedelta(minutes=BUCKET_MINUTES)
+# Upstox publishes a bar 17-32 s after its minute closes (measured 16 Nov 2026), so a minute
+# still incomplete this long after it closed is a real gap, not a late bar.
+SETTLE_GRACE = timedelta(seconds=120)
+
+
+@dataclass(frozen=True, slots=True)
+class BarGap:
+    """A minute that stayed incomplete past the grace period: these symbols never showed up."""
+
+    ts: datetime
+    missing: tuple[str, ...]
+
+
+def settled_bars(
+    bars: Sequence[tuple[str, Bar]],
+    expected: Collection[str] | None,
+    now: datetime,
+    grace: timedelta = SETTLE_GRACE,
+) -> tuple[list[tuple[str, Bar]], list[BarGap]]:
+    """WP-21 item 2: the bars the engine may take now, so its cursor cannot skip a late bar.
+
+    A minute is complete when every expected symbol has a bar for it (`expected` None means the
+    symbols present in `bars`). Walking the minutes oldest first, the first incomplete minute
+    that is still inside its grace period holds back itself and every later bar; the next tick
+    fetches them again. An incomplete minute past its grace period is a gap: it is accepted
+    without the missing symbols and reported, so a halted stock or an Upstox outage can delay
+    the engine by about two minutes at most, never stall it. Minutes with no bar at all are not
+    looked at, because nothing later can be waiting behind them.
+    """
+    present: dict[datetime, set[str]] = defaultdict(set)
+    for symbol, bar in bars:
+        present[bar.ts].add(symbol)
+    wanted = frozenset(s for s, _ in bars) if expected is None else frozenset(expected)
+
+    cutoff: datetime | None = None
+    gaps: list[BarGap] = []
+    for ts in sorted(present):
+        missing = wanted - present[ts]
+        if not missing:
+            continue
+        if now >= ts + ONE_MINUTE + grace:
+            gaps.append(BarGap(ts, tuple(sorted(missing))))
+            continue
+        cutoff = ts  # still inside its grace period: hold this minute and everything after
+        break
+    usable = [(s, b) for s, b in bars if cutoff is None or b.ts < cutoff]
+    return usable, gaps
 
 
 def bucket_start(ts: datetime) -> datetime | None:

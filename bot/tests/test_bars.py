@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.bars import aggregate_5m, aggregate_5m_by_symbol, bucket_start
+from app.bars import BarGap, aggregate_5m, aggregate_5m_by_symbol, bucket_start, settled_bars
 from app.market_clock import IST
 from app.paper.fills import Bar
 
@@ -11,8 +11,8 @@ DAY = date(2026, 11, 17)
 ONE_MINUTE = timedelta(minutes=1)
 
 
-def at(hh: int, mm: int) -> datetime:
-    return datetime.combine(DAY, time(hh, mm), tzinfo=IST)
+def at(hh: int, mm: int, ss: int = 0) -> datetime:
+    return datetime.combine(DAY, time(hh, mm, ss), tzinfo=IST)
 
 
 def minute_bars(hh: int, mm: int, count: int, base: int = 100) -> list[Bar]:
@@ -156,3 +156,69 @@ def test_by_symbol_is_sorted_by_time_then_symbol():
         ("INFY", at(9, 20)),
         ("TCS", at(9, 20)),
     ]
+
+
+# --- settled_bars: the completeness guard for the bar cursor (WP-21 item 2) ---
+
+BOTH = frozenset({"A", "B"})
+
+
+def px(symbol: str, hh: int, mm: int) -> tuple[str, Bar]:
+    price = Decimal(100)
+    return symbol, Bar(at(hh, mm), price, price, price, price, 1)
+
+
+def test_complete_minutes_are_all_usable():
+    bars = [px("A", 10, 0), px("B", 10, 0), px("A", 10, 1), px("B", 10, 1)]
+    usable, gaps = settled_bars(bars, BOTH, at(10, 2, 40))
+    assert usable == bars
+    assert gaps == []
+
+
+def test_an_incomplete_minute_inside_the_grace_period_is_held_back():
+    bars = [px("A", 10, 0), px("B", 10, 0), px("A", 10, 1)]
+    usable, gaps = settled_bars(bars, BOTH, at(10, 2, 40))
+    assert usable == bars[:2]
+    assert gaps == []
+
+
+def test_the_hold_also_covers_every_later_bar():
+    bars = [px("A", 10, 0), px("B", 10, 0), px("A", 10, 1), px("A", 10, 2), px("B", 10, 2)]
+    usable, _ = settled_bars(bars, BOTH, at(10, 3, 40))
+    assert usable == bars[:2]
+
+
+def test_an_incomplete_minute_past_the_grace_period_is_a_reported_gap():
+    bars = [px("A", 10, 0), px("B", 10, 0), px("A", 10, 1), px("A", 10, 2), px("B", 10, 2)]
+    usable, gaps = settled_bars(bars, BOTH, at(10, 4, 0))  # exactly 10:01 + 1 min + 120 s
+    assert usable == bars
+    assert gaps == [BarGap(at(10, 1), ("B",))]
+    _, early = settled_bars(bars, BOTH, at(10, 3, 59))
+    assert early == []  # one second earlier it is still only late
+
+
+def test_a_symbol_whose_first_bar_is_late_is_caught_by_the_expected_universe():
+    bars = [px("A", 9, 15)]
+    usable, _ = settled_bars(bars, BOTH, at(9, 16, 40))
+    assert usable == []
+    usable, _ = settled_bars(bars, None, at(9, 16, 40))  # without a universe it looks complete
+    assert usable == bars
+
+
+def test_symbols_outside_the_expected_set_never_hold_anything_back():
+    bars = [px("A", 10, 0), px("B", 10, 0), px("C", 10, 0), px("A", 10, 1), px("B", 10, 1)]
+    usable, gaps = settled_bars(bars, BOTH, at(10, 2, 40))
+    assert usable == bars
+    assert gaps == []
+
+
+def test_minutes_with_no_bar_at_all_are_not_waited_for():
+    bars = [px("A", 10, 0), px("B", 10, 0), px("A", 10, 3), px("B", 10, 3)]
+    usable, gaps = settled_bars(bars, BOTH, at(10, 4, 40))
+    assert usable == bars
+    assert gaps == []
+
+
+def test_settled_bars_with_no_bars():
+    assert settled_bars([], BOTH, at(10, 0)) == ([], [])
+    assert settled_bars([], None, at(10, 0)) == ([], [])
