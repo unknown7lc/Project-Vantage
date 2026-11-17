@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
+import { setupScrollReveal } from './utils/scrollReveal';
 import { useVantageStream } from './api/stream';
 import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
@@ -38,6 +39,17 @@ export function VantageShell() {
     onToggleHelp: () => setIsShortcutsOpen((prev) => !prev),
     onEscape: () => setIsShortcutsOpen(false),
   });
+
+  useEffect(() => {
+    let cleanupRef: (() => void) | undefined;
+    const raf = requestAnimationFrame(() => {
+      cleanupRef = setupScrollReveal();
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      cleanupRef?.();
+    };
+  }, [activeTab]);
 
   const { data: health } = useQuery({
     queryKey: ['health'],

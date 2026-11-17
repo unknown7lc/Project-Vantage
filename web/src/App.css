@@ -1,9 +1,10 @@
 .app-container {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   width: 100%;
-  overflow-x: hidden;
+  overflow: hidden;
   background-color: var(--bg-app);
 }
 
@@ -13,8 +14,7 @@
   flex: 1;
   min-height: 0;
   width: 100%;
-  overflow-x: hidden;
-  overflow-y: hidden;
+  overflow: hidden;
   position: relative;
 }
 
@@ -27,6 +27,7 @@
   margin: 0 auto;
   width: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -189,7 +190,21 @@ textarea:focus-visible {
 
 /* Global Mobile & Touch Responsiveness */
 @media (max-width: 768px) {
+  .app-container {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+    overflow-x: clip;
+  }
+
+  .v-workstation-body {
+    flex: none;
+    overflow: visible;
+  }
+
   .main-content {
+    overflow-y: visible;
     padding: var(--space-3) var(--space-2);
   }
 
@@ -212,5 +227,6 @@ textarea:focus-visible {
     gap: var(--space-2);
     align-items: flex-start;
     padding: var(--space-3) var(--space-2);
+    padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
   }
 }

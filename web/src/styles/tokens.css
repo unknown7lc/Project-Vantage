@@ -1,5 +1,6 @@
 :root {
   /* Direction A: Warm Amber Terminal Tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Surface & Background */
   --bg-app: #090b0e;
