@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
 import { setupScrollReveal } from './utils/scrollReveal';
@@ -10,18 +10,19 @@ import { AppHeader } from './components/layout/AppHeader';
 import { SidebarNav, type TabId } from './components/layout/SidebarNav';
 import { SegmentedWorkspace } from './components/layout/SegmentedWorkspace';
 import { OverviewView } from './views/OverviewView';
-import { PositionsView } from './views/PositionsView';
-import { RiskView } from './views/RiskView';
-import { JournalView } from './views/JournalView';
-import { NewsView } from './views/NewsView';
-import { ChartsView } from './views/ChartsView';
-import { StrategiesView } from './views/StrategiesView';
-import { EarningsView } from './views/EarningsView';
-import { BacktestView } from './views/BacktestView';
-import { GatewayView } from './views/GatewayView';
 import { WatchlistPane } from './components/watchlist/WatchlistPane';
 import { DockableLedger } from './components/layout/DockableLedger';
 import './App.css';
+
+const PositionsView = lazy(() => import('./views/PositionsView').then((m) => ({ default: m.PositionsView })));
+const RiskView = lazy(() => import('./views/RiskView').then((m) => ({ default: m.RiskView })));
+const JournalView = lazy(() => import('./views/JournalView').then((m) => ({ default: m.JournalView })));
+const NewsView = lazy(() => import('./views/NewsView').then((m) => ({ default: m.NewsView })));
+const ChartsView = lazy(() => import('./views/ChartsView').then((m) => ({ default: m.ChartsView })));
+const StrategiesView = lazy(() => import('./views/StrategiesView').then((m) => ({ default: m.StrategiesView })));
+const EarningsView = lazy(() => import('./views/EarningsView').then((m) => ({ default: m.EarningsView })));
+const BacktestView = lazy(() => import('./views/BacktestView').then((m) => ({ default: m.BacktestView })));
+const GatewayView = lazy(() => import('./views/GatewayView').then((m) => ({ default: m.GatewayView })));
 
 const queryClient = new QueryClient();
 
@@ -363,6 +364,7 @@ export function VantageShell() {
 
         {/* Main Content Body */}
         <main className="main-content">
+        <Suspense fallback={<div className="v-view-loading">Loading workspace…</div>}>
         {activeTab === 'overview' && (
           <OverviewView
             portfolio={portfolio}
@@ -470,6 +472,7 @@ export function VantageShell() {
             )}
           </SegmentedWorkspace>
         )}
+        </Suspense>
       </main>
     </div>
 

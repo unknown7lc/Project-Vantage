@@ -287,11 +287,11 @@
   background-color: transparent;
   color: var(--loss);
   border: 1px solid var(--loss-border);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: var(--radius-xs);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -415,11 +415,11 @@
   background-color: transparent;
   color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: var(--radius-xs);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -439,13 +439,12 @@
   background-color: var(--accent-subtle);
   color: var(--accent);
   border: 1px solid var(--accent-border);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: var(--radius-xs);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
   cursor: pointer;
-  letter-spacing: 0.04em;
   transition: all 0.15s ease;
 }
 
@@ -725,12 +724,12 @@
 .v-disclosure__more-btn {
   background: transparent;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
+  border-radius: 6px;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 4px 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 12px;
   cursor: pointer;
 }
 

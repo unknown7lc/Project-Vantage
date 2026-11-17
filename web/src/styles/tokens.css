@@ -20,8 +20,8 @@
 
   /* Typography Colors */
   --text-primary: #ededef;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-secondary: #b4b4be;
+  --text-muted: #8a8a96;
   --text-inverse: #070709;
 
   /* Trading Semantics (Refined Emerald & Coral, reserved for PnL/live/warnings) */
@@ -116,8 +116,8 @@
   --border-focus: #09090b;
 
   --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-secondary: #3f3f46;
+  --text-muted: #5c5c66;
   --text-inverse: #fcfcfd;
 
   --gain: #15803d;
