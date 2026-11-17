@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Badge } from '../common/Badge';
+import { Icon } from '../common/Icon';
 import { getMarketSessionInfo, type MarketSessionInfo } from '../../utils/session';
 import type { HealthResponse, SystemStatusResponse, StreamConnectionStatus } from '../../types/api';
 import './AppHeader.css';
@@ -9,6 +9,8 @@ interface AppHeaderProps {
   systemStatus?: SystemStatusResponse;
   onKillSwitch?: () => void;
   onToggleWatchlist?: () => void;
+  onToggleMobileNav?: () => void;
+  isMobileNavOpen?: boolean;
   connectionStatus?: StreamConnectionStatus;
   lastPulse?: number;
   tickLatencyMs?: number;
@@ -19,6 +21,8 @@ export function AppHeader({
   systemStatus,
   onKillSwitch,
   onToggleWatchlist,
+  onToggleMobileNav,
+  isMobileNavOpen = false,
   connectionStatus = 'connected',
   lastPulse,
   tickLatencyMs,
@@ -36,55 +40,63 @@ export function AppHeader({
   const handleKillClick = () => {
     if (!killArmed) {
       setKillArmed(true);
-      setTimeout(() => setKillArmed(false), 5000); // Disarm after 5 seconds if not confirmed
+      setTimeout(() => setKillArmed(false), 5000);
     } else {
       setKillArmed(false);
       onKillSwitch?.();
     }
   };
 
-  const isPaper = (health?.mode || 'PAPER') === 'PAPER';
+  const mode = health?.mode || 'PAPER';
+  const isPaper = mode === 'PAPER';
   const isHealthy = health?.status === 'ok';
   const latency = tickLatencyMs ?? systemStatus?.last_tick_latency_ms ?? 1840;
+  const streamLabel =
+    connectionStatus === 'connected' ? 'Live' : connectionStatus === 'polling' ? 'Polling' : 'Sync';
 
   return (
     <header className="v-header">
       <div className="v-header__left">
-        <span className="v-header__brand">Project Vantage</span>
-        <Badge variant={isPaper ? 'paper' : 'live'}>
-          {health?.mode || 'PAPER'} MODE
-        </Badge>
-        <div
-          className={`v-header__sse-pill status-${connectionStatus}`}
-          title={`SSE Streaming Channel: ${connectionStatus.toUpperCase()}`}
-        >
-          <span className="v-header__sse-dot" />
-          <span>{connectionStatus === 'connected' ? 'SSE: LIVE' : connectionStatus === 'polling' ? 'POLLING' : 'CONNECTING'}</span>
-        </div>
+        {onToggleMobileNav && (
+          <button
+            type="button"
+            className="v-header__menu-btn"
+            onClick={onToggleMobileNav}
+            aria-label="Open navigation menu"
+            aria-expanded={isMobileNavOpen}
+            aria-controls="v-mobile-nav-drawer"
+          >
+            <Icon name="menu" size={16} />
+          </button>
+        )}
+
+        <span className="v-header__brand">
+          <span className="v-header__brand-prefix">Project </span>Vantage
+        </span>
+
+        <span className={`v-header__mode-pill ${isPaper ? 'is-paper' : 'is-live'}`}>
+          {isPaper ? 'Paper' : 'Live'}
+        </span>
       </div>
 
-      <div className="v-header__center">
-        <div className="v-header__heartbeat" title="Cloudflare Worker Minute Tick Pipeline">
-          <span
-            key={lastPulse ?? 'init'}
-            className={`v-header__indicator ${isHealthy ? 'is-ok' : 'is-degraded'} is-pulsing`}
-          />
-          <span className="tnum">
-            TICK LATENCY {latency}ms <span className="v-header__ontime">· 99.8% on-time</span>
-          </span>
-        </div>
-
-        <div className="v-header__divider" />
-
-        <div className="v-header__session" title="NSE Trading Session IST">
-          <span className="v-header__label">SESSION:</span>
-          <span className={`v-header__session-status tnum ${sessionInfo.isTradingActive ? 'is-active' : ''}`}>
-            {sessionInfo.phaseLabel}
-          </span>
-          <span className="v-header__session-countdown tnum">
-            ({sessionInfo.countdownLabel})
-          </span>
-        </div>
+      <div
+        className="v-header__status-pill"
+        title={`SSE: ${streamLabel} · ${sessionInfo.phaseLabel} (${sessionInfo.countdownLabel}) · Tick latency ${latency}ms`}
+      >
+        <span
+          key={lastPulse ?? 'init'}
+          className={`v-header__indicator ${isHealthy ? 'is-ok' : 'is-degraded'} is-pulsing`}
+        />
+        <span className="v-header__status-stream">{streamLabel}</span>
+        <span className="v-header__dot-sep" aria-hidden="true">·</span>
+        <span className={`v-header__session-status ${sessionInfo.isTradingActive ? 'is-active' : ''}`}>
+          {sessionInfo.phaseLabel}
+        </span>
+        <span className="v-header__session-countdown tnum">
+          {sessionInfo.countdownLabel}
+        </span>
+        <span className="v-header__dot-sep" aria-hidden="true">·</span>
+        <span className="v-header__latency tnum">{latency}ms</span>
       </div>
 
       <div className="v-header__right">
@@ -94,12 +106,14 @@ export function AppHeader({
             className="v-header__watchlist-btn"
             onClick={onToggleWatchlist}
             title="Toggle NIFTY 50 Watchlist"
+            aria-label="Toggle Watchlist"
           >
-            WATCHLIST
+            <Icon name="activity" size={14} />
+            <span className="v-header__watchlist-label">Watchlist</span>
           </button>
         )}
 
-        <div className="v-header__clock tnum">
+        <div className="v-header__clock tnum" title="Indian Standard Time">
           <span className="v-header__clock-tz">IST</span> {sessionInfo.istTimeString}
         </div>
 
@@ -109,7 +123,7 @@ export function AppHeader({
           onClick={handleKillClick}
           title={killArmed ? 'Click to confirm immediate trading halt' : 'Halt trading operations'}
         >
-          {killArmed ? 'CONFIRM HALT?' : 'EMERGENCY HALT'}
+          {killArmed ? 'Confirm Halt?' : 'Halt'}
         </button>
       </div>
     </header>

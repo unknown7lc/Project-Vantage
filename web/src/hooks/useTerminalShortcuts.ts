@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { TabId } from '../components/layout/NavigationBar';
+import type { TabId } from '../components/layout/SidebarNav';
 
 interface ShortcutOptions {
   onTabChange: (tab: TabId) => void;
@@ -11,14 +11,9 @@ const TAB_SHORTCUT_MAP: Record<string, TabId> = {
   '1': 'overview',
   '2': 'positions',
   '3': 'charts',
-  '4': 'journal',
-  '5': 'news',
-  '6': 'earnings',
-  '7': 'backtest',
-  '8': 'risk',
-  '9': 'strategies',
-  '0': 'gateway',
-  'g': 'gateway',
+  '4': 'intel',
+  '5': 'backtest',
+  '6': 'system',
 };
 
 export function useTerminalShortcuts({

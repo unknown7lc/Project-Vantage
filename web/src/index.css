@@ -1,8 +1,45 @@
 @import "./styles/tokens.css";
 
-html, body, #root {
-  height: 100%;
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  overscroll-behavior: none;
+  margin: 0;
+  padding: 0;
+}
+
+#root {
+  min-height: 100%;
   width: 100%;
+  overflow-x: clip;
+}
+
+button, a, [role="button"], input, select, textarea {
+  touch-action: manipulation;
+}
+
+button, [role="button"] {
+  user-select: none;
+  transition:
+    transform 150ms var(--ease-out),
+    filter 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+button:not(:disabled):active,
+[role="button"]:active {
+  transform: translateY(1.5px) scale(0.96);
+  filter: brightness(0.9);
+}
+
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
 }
 
 a {
@@ -104,5 +141,39 @@ th {
 
 .text-warning {
   color: var(--warning);
+}
+
+/* Scroll-Triggered Section & Card Reveals (Compositor-Only) */
+.v-scroll-reveal {
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  transition:
+    opacity 280ms var(--ease-out),
+    transform 300ms var(--ease-out);
+  will-change: opacity, transform;
+}
+
+.v-scroll-reveal.is-revealed {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-scroll-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  button, [role="button"] {
+    transition: none;
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:active {
+    transform: none;
+    filter: none;
+  }
 }
 

@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
+import { setupScrollReveal } from './utils/scrollReveal';
 import { useVantageStream } from './api/stream';
 import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
-import { NavigationBar, type TabId } from './components/layout/NavigationBar';
+import { SidebarNav, type TabId } from './components/layout/SidebarNav';
+import { SegmentedWorkspace } from './components/layout/SegmentedWorkspace';
 import { OverviewView } from './views/OverviewView';
 import { PositionsView } from './views/PositionsView';
 import { RiskView } from './views/RiskView';
@@ -25,7 +27,10 @@ const queryClient = new QueryClient();
 
 export function VantageShell() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [intelSubTab, setIntelSubTab] = useState<'news' | 'earnings' | 'journal'>('news');
+  const [systemSubTab, setSystemSubTab] = useState<'risk' | 'strategies' | 'gateway'>('risk');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
   const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth > 900 : true
@@ -38,6 +43,17 @@ export function VantageShell() {
     onToggleHelp: () => setIsShortcutsOpen((prev) => !prev),
     onEscape: () => setIsShortcutsOpen(false),
   });
+
+  useEffect(() => {
+    let cleanupRef: (() => void) | undefined;
+    const raf = requestAnimationFrame(() => {
+      cleanupRef = setupScrollReveal();
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      cleanupRef?.();
+    };
+  }, [activeTab, intelSubTab, systemSubTab]);
 
   const { data: health } = useQuery({
     queryKey: ['health'],
@@ -287,25 +303,29 @@ export function VantageShell() {
         systemStatus={systemStatus}
         onKillSwitch={handleKillSwitch}
         onToggleWatchlist={() => setIsWatchlistOpen((prev) => !prev)}
+        onToggleMobileNav={() => setIsMobileNavOpen((prev) => !prev)}
+        isMobileNavOpen={isMobileNavOpen}
         connectionStatus={stream.connectionStatus}
         lastPulse={stream.lastPulse}
         tickLatencyMs={stream.tickLatencyMs}
       />
 
-      {/* Tab Navigation Strip */}
-      <NavigationBar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        openPositionsCount={positions?.length ?? 0}
-        activeBlackoutsCount={activeBlackoutsCount}
-        isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
-        equityPaise={portfolio?.total_equity_paise}
-        dayPnlPaise={portfolio?.day_pnl_paise}
-        dayPnlPct={portfolio?.day_pnl_pct}
-      />
-
       {/* Institutional Split-Pane Workstation */}
       <div className="v-workstation-body">
+        <SidebarNav
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          openPositionsCount={positions?.length ?? 0}
+          activeBlackoutsCount={activeBlackoutsCount}
+          isLiveArmed={gatewayStatus?.mode === 'LIVE_ARMED'}
+          equityPaise={portfolio?.total_equity_paise}
+          dayPnlPaise={portfolio?.day_pnl_paise}
+          dayPnlPct={portfolio?.day_pnl_pct}
+          isMobileOpen={isMobileNavOpen}
+          onCloseMobile={() => setIsMobileNavOpen(false)}
+          onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        />
+
         <WatchlistPane
           selectedSymbol={selectedSymbol}
           onSelectSymbol={(sym) => {
@@ -350,40 +370,31 @@ export function VantageShell() {
 
         {activeTab === 'charts' && <ChartsView />}
 
-        {activeTab === 'strategies' && (
-          <StrategiesView
-            configList={configList}
-            onUpdateConfig={handleUpdateConfig}
-          />
-        )}
-
-        {activeTab === 'risk' && (
-          <RiskView
-            riskMetrics={riskMetrics}
-            onUpdateRiskMetrics={handleUpdateRiskMetrics}
-            portfolio={portfolio}
-          />
-        )}
-
-        {activeTab === 'journal' && (
-          <JournalView
-            decisions={decisionsList}
-            onUpdateDecisions={handleUpdateDecisions}
-          />
-        )}
-
-        {activeTab === 'news' && (
-          <NewsView
-            news={newsList}
-            onUpdateNews={handleUpdateNews}
-          />
-        )}
-
-        {activeTab === 'earnings' && (
-          <EarningsView
-            earnings={earningsList}
-            onUpdateEarnings={handleUpdateEarnings}
-          />
+        {activeTab === 'intel' && (
+          <SegmentedWorkspace
+            title="Research & Intel"
+            activeSegment={intelSubTab}
+            onSegmentChange={setIntelSubTab}
+            segments={[
+              { id: 'news', label: 'News Feed' },
+              {
+                id: 'earnings',
+                label: 'Earnings',
+                badge: activeBlackoutsCount > 0 ? activeBlackoutsCount : undefined,
+              },
+              { id: 'journal', label: 'Decision Journal' },
+            ]}
+          >
+            {intelSubTab === 'news' && (
+              <NewsView news={newsList} onUpdateNews={handleUpdateNews} />
+            )}
+            {intelSubTab === 'earnings' && (
+              <EarningsView earnings={earningsList} onUpdateEarnings={handleUpdateEarnings} />
+            )}
+            {intelSubTab === 'journal' && (
+              <JournalView decisions={decisionsList} onUpdateDecisions={handleUpdateDecisions} />
+            )}
+          </SegmentedWorkspace>
         )}
 
         {activeTab === 'backtest' && (
@@ -395,17 +406,45 @@ export function VantageShell() {
           />
         )}
 
-        {activeTab === 'gateway' && (
-          <GatewayView
-            status={gatewayStatus}
-            gates={liveGates}
-            reconciliation={reconciliation}
-            onArmGateway={handleArmGateway}
-            onDisarmGateway={handleDisarmGateway}
-            onRequestDailyToken={handleRequestDailyToken}
-            onVerifyDailyToken={handleVerifyDailyToken}
-            onTriggerReconcile={handleTriggerReconcile}
-          />
+        {activeTab === 'system' && (
+          <SegmentedWorkspace
+            title="System & Risk"
+            activeSegment={systemSubTab}
+            onSegmentChange={setSystemSubTab}
+            segments={[
+              { id: 'risk', label: 'Risk Console' },
+              { id: 'strategies', label: 'Strategies' },
+              {
+                id: 'gateway',
+                label: 'Live Gateway',
+                badge: gatewayStatus?.mode === 'LIVE_ARMED' ? 'LIVE' : undefined,
+                badgeVariant: 'live',
+              },
+            ]}
+          >
+            {systemSubTab === 'risk' && (
+              <RiskView
+                riskMetrics={riskMetrics}
+                onUpdateRiskMetrics={handleUpdateRiskMetrics}
+                portfolio={portfolio}
+              />
+            )}
+            {systemSubTab === 'strategies' && (
+              <StrategiesView configList={configList} onUpdateConfig={handleUpdateConfig} />
+            )}
+            {systemSubTab === 'gateway' && (
+              <GatewayView
+                status={gatewayStatus}
+                gates={liveGates}
+                reconciliation={reconciliation}
+                onArmGateway={handleArmGateway}
+                onDisarmGateway={handleDisarmGateway}
+                onRequestDailyToken={handleRequestDailyToken}
+                onVerifyDailyToken={handleVerifyDailyToken}
+                onTriggerReconcile={handleTriggerReconcile}
+              />
+            )}
+          </SegmentedWorkspace>
         )}
       </main>
     </div>

@@ -1,5 +1,6 @@
 :root {
   /* Direction A: Warm Amber Terminal Tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Surface & Background */
   --bg-app: #090b0e;
@@ -55,18 +56,19 @@
   --mode-live-text: #f87171;
   --mode-live-border: rgba(248, 113, 113, 0.3);
 
-  /* Font Families - Classical Institutional Pairing */
-  --font-heading: "Trajan Pro 3", "Trajan Pro", "Cinzel", "Times New Roman", serif;
-  --font-ui: "Roboto Slab", serif;
-  --font-mono: "JetBrains Mono", "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  /* Font Families - Clean Modern Sans + Tabular Mono */
+  --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-num: "Roboto Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 
   /* Type Scale */
-  --font-size-xs: 10px;
-  --font-size-sm: 11px;
-  --font-size-base: 12px;
-  --font-size-md: 13px;
-  --font-size-lg: 16px;
-  --font-size-xl: 20px;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 17px;
+  --font-size-xl: 22px;
 
   /* Spacing Scale */
   --space-1: 4px;
@@ -96,35 +98,52 @@ body {
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  font-size: var(--font-size-md);
-  line-height: 1.4;
+  font-size: var(--font-size-base);
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Headings use Trajan Pro 3 / Roman Serif */
-h1, h2, h3, h4, h5, h6,
+/* Headings use clean geometric sans */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
 .heading-display,
 .v-header__brand,
 .brand-title,
 .gateway-section-title,
 .gateway-token-title,
-.backtest-title,
-.panel-title {
+.backtest-title {
   font-family: var(--font-heading);
-  letter-spacing: 0.06em;
-  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-weight: 600;
   text-transform: uppercase;
 }
 
-/* Numerals must always use monospace with tabular figures */
+.panel-title {
+  font-family: var(--font-heading);
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  text-transform: none;
+}
+
+/* Financial & KPI numerals use Roboto Serif with lining tabular figures */
 .tnum,
-code,
-pre,
 .num,
 .price,
 .pnl,
-.timestamp,
 .metric-value {
+  font-family: var(--font-num);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+code,
+pre,
+.timestamp {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
