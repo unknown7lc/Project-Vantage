@@ -51,10 +51,10 @@ class BrokenSource:
         raise RuntimeError("feed down")
 
 
-def tick(now, store, source, strategy=None, halted=False, profiles=(SPEC,)):
+def tick(now, store, source, strategy=None, halted=False, profiles=(SPEC,), universe=None):
     return run_tick(
         now, profiles=profiles, settings=SETTINGS, halted=halted,
-        bars=source, store=store, strategy=strategy,
+        bars=source, store=store, strategy=strategy, universe=universe,
     )
 
 
@@ -183,3 +183,43 @@ def test_settings_fall_back_to_safe_defaults():
     assert EngineSettings.from_config(slippage_bps="abc").slippage_bps == Decimal("5")
     assert EngineSettings.from_config(slippage_bps=-1).slippage_bps == Decimal("5")
     assert EngineSettings.from_config(decision_timeframe="10m").decision_timeframe == "5m"
+
+PAIR = frozenset({"AAA", "BBB"})
+
+
+def late_bar_source():
+    """AAA and BBB have 10:00; only AAA has 10:01 so far (BBB's 10:01 bar is late)."""
+    return InMemoryBarSource([
+        flat(10, 0), flat(10, 0, symbol="BBB"), flat(10, 1),
+    ])
+
+
+def test_a_late_bar_is_held_back_not_skipped_by_the_cursor():
+    store, source = InMemoryAccountStore(), late_bar_source()
+    tick(at(10, 2, 40), store, source, universe=PAIR)
+    assert store.results[-1].bars_processed == 2  # 10:00 only; minute 10:01 is incomplete
+    assert store.states["default"]["last_bar_ts"] == at(10, 0).isoformat()
+    source.add([flat(10, 1, symbol="BBB")])  # the late bar arrives
+    tick(at(10, 3, 40), store, source, universe=PAIR)
+    assert store.results[-1].bars_processed == 2  # both 10:01 bars, nothing skipped
+    assert store.states["default"]["last_bar_ts"] == at(10, 1).isoformat()
+
+
+def test_without_a_universe_the_symbols_in_the_fetched_bars_are_expected():
+    store, source = InMemoryAccountStore(), late_bar_source()
+    tick(at(10, 2, 40), store, source)
+    assert store.results[-1].bars_processed == 2
+    assert store.states["default"]["last_bar_ts"] == at(10, 0).isoformat()
+
+
+def test_a_gap_past_the_grace_period_is_accepted_and_logged(caplog):
+    store, source = InMemoryAccountStore(), late_bar_source()
+    with caplog.at_level("WARNING"):
+        tick(at(10, 4, 10), store, source, universe=PAIR)
+    assert store.results[-1].bars_processed == 3  # the engine is never stalled for long
+    assert store.states["default"]["last_bar_ts"] == at(10, 1).isoformat()
+    assert "bar gap at 10:01" in caplog.text
+    assert "BBB" in caplog.text
+    source.add([flat(10, 1, symbol="BBB")])  # too late now: before the cursor
+    tick(at(10, 5, 10), store, source, universe=PAIR)
+    assert store.results[-1].bars_processed == 0

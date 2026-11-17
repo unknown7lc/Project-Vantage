@@ -10,12 +10,13 @@ keeps the next-bar rule of D-023. Not built yet: TIME_STOP and MAX_HOLD (swing i
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Self
 
+from app.bars import settled_bars
 from app.engine.ports import (
     AccountStore,
     BarSource,
@@ -170,6 +171,7 @@ def _run_profile(
     settings: EngineSettings,
     halted: bool,
     strategy: Strategy | None,
+    universe: frozenset[str] | None,
 ) -> tuple[ProfileTickResult, dict[str, Any]]:
     out = ProfileTickResult(spec.id)
     after = _after(cursor, now)
@@ -177,6 +179,12 @@ def _run_profile(
         ((s, b) for s, b in fetched if after < b.ts and b.ts + ONE_MINUTE <= now),
         key=lambda item: (item[1].ts, item[0]),
     )
+    # Completeness guard (WP-21 item 2): never move the cursor past a minute that a symbol's
+    # bar has not reached yet; the held-back bars are fetched again by the next tick.
+    due, gaps = settled_bars(due, universe, now)
+    for gap in gaps:
+        log.warning("tick: profile %s accepts a bar gap at %s, missing %s",
+                    spec.id, gap.ts.astimezone(IST).strftime("%H:%M"), ", ".join(gap.missing))
     last_bar_ts = cursor
     for symbol, bar in due:
         out.events.extend(account.on_bar(symbol, bar))
@@ -205,9 +213,12 @@ def run_tick(
     bars: BarSource,
     store: AccountStore,
     strategy: Strategy | None = None,
+    universe: Collection[str] | None = None,
 ) -> TickResult:
     if not in_tick_window(now):
         return TickResult("SKIPPED", "outside_tick_window")  # no store access at all
+
+    expected = None if universe is None else frozenset(universe)
 
     fill_model = FillModel(slippage=SlippageModel(settings.slippage_bps))
     result = TickResult("OK")
@@ -231,7 +242,7 @@ def run_tick(
             account, cursor = loaded[spec.id]
             try:
                 profile_result, state = _run_profile(
-                    spec, account, cursor, fetched, now, settings, halted, strategy
+                    spec, account, cursor, fetched, now, settings, halted, strategy, expected
                 )
                 store.save(spec.id, state, profile_result)
                 result.profiles.append(profile_result)

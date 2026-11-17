@@ -4,6 +4,7 @@ The engine itself (app.engine.tick) is pure; this module wires it to the tables.
 """
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from time import monotonic
@@ -116,6 +117,7 @@ def handle_tick(
     bars: BarSource,
     store: AccountStore,
     strategy: Strategy | None = None,
+    universe: Collection[str] | None = None,
 ) -> TickOutcome:
     if not in_tick_window(now):
         return TickOutcome("SKIPPED", "outside_tick_window")  # no database access at all
@@ -135,6 +137,7 @@ def handle_tick(
             bars=bars,
             store=store,
             strategy=strategy,
+            universe=universe,
         )
         status, error = result.status, _error_text(result)
         profiles = len(result.profiles)
