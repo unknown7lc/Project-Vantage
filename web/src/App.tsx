@@ -31,6 +31,28 @@ export function VantageShell() {
   const [systemSubTab, setSystemSubTab] = useState<'risk' | 'strategies' | 'gateway'>('risk');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('vantage_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'dark';
+  });
+
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.dataset.theme = 'light';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    try {
+      localStorage.setItem('vantage_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE');
   const [isWatchlistOpen, setIsWatchlistOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth > 900 : true
@@ -305,6 +327,8 @@ export function VantageShell() {
         onToggleWatchlist={() => setIsWatchlistOpen((prev) => !prev)}
         onToggleMobileNav={() => setIsMobileNavOpen((prev) => !prev)}
         isMobileNavOpen={isMobileNavOpen}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         connectionStatus={stream.connectionStatus}
         lastPulse={stream.lastPulse}
         tickLatencyMs={stream.tickLatencyMs}

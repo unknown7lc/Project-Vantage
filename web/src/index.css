@@ -176,10 +176,10 @@ th {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 30% 25%, rgba(210, 153, 34, 0.14), rgba(255, 255, 255, 0.03) 70%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(circle at 30% 25%, var(--accent-subtle), transparent 70%);
+  border: 1px solid var(--border-subtle);
   color: var(--accent);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 18px rgba(210, 153, 34, 0.08);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
   animation: v-float-gentle 4.2s ease-in-out infinite;
 }
 

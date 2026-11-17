@@ -11,6 +11,8 @@ interface AppHeaderProps {
   onToggleWatchlist?: () => void;
   onToggleMobileNav?: () => void;
   isMobileNavOpen?: boolean;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
   connectionStatus?: StreamConnectionStatus;
   lastPulse?: number;
   tickLatencyMs?: number;
@@ -23,6 +25,8 @@ export function AppHeader({
   onToggleWatchlist,
   onToggleMobileNav,
   isMobileNavOpen = false,
+  theme = 'dark',
+  onToggleTheme,
   connectionStatus = 'connected',
   lastPulse,
   tickLatencyMs,
@@ -110,6 +114,18 @@ export function AppHeader({
           >
             <Icon name="activity" size={14} />
             <span className="v-header__watchlist-label">Watchlist</span>
+          </button>
+        )}
+
+        {onToggleTheme && (
+          <button
+            type="button"
+            className="v-header__theme-btn"
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Monochrome Dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Monochrome Dark mode'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
           </button>
         )}
 
