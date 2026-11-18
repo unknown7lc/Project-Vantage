@@ -88,14 +88,22 @@ class HistoricalBar:
         ts = datetime.fromisoformat(candle[0])
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=IST)
-        oi = int(candle[6]) if len(candle) > 6 and candle[6] is not None else 0
+        oi = int(float(candle[6])) if len(candle) > 6 and candle[6] is not None else 0
+        volume = int(float(candle[5])) if len(candle) > 5 and candle[5] is not None else 0
+        o_dec = Decimal(str(candle[1]))
+        h_dec = Decimal(str(candle[2]))
+        l_dec = Decimal(str(candle[3]))
+        c_dec = Decimal(str(candle[4]))
+        # Safety clamp against broker float rounding glitches at ingestion boundary
+        safe_high = max(h_dec, o_dec, c_dec)
+        safe_low = min(l_dec, o_dec, c_dec)
         return cls(
             ts=ts,
-            open=Decimal(str(candle[1])),
-            high=Decimal(str(candle[2])),
-            low=Decimal(str(candle[3])),
-            close=Decimal(str(candle[4])),
-            volume=int(candle[5]),
+            open=o_dec,
+            high=safe_high,
+            low=safe_low,
+            close=c_dec,
+            volume=volume,
             oi=oi,
         )
 

@@ -49,6 +49,10 @@ class HistoricalArchivePipeline:
         today = datetime.now(IST).date()
         effective_to = min(to_date, today - timedelta(days=1)) if to_date >= today else to_date
 
+        if from_date > to_date:
+            raise ValueError(f"from_date ({from_date}) cannot be after to_date ({to_date})")
+
+        no_completed_days = from_date > effective_to
         plan: dict[str, Any] = {
             "from_date": from_date.strftime("%Y-%m-%d"),
             "to_date": effective_to.strftime("%Y-%m-%d"),
@@ -57,7 +61,24 @@ class HistoricalArchivePipeline:
             "intervals": canon_intervals,
             "requests_by_interval": {},
             "total_estimated_requests": 0,
+            "has_completed_days": not no_completed_days,
         }
+
+        if no_completed_days:
+            log.warning(
+                "Requested window [%s..%s] has no completed trading days before today (%s)",
+                from_date,
+                to_date,
+                today,
+            )
+            for intv in canon_intervals:
+                max_chunk = ArchiveInterval.max_chunk_days(intv)
+                plan["requests_by_interval"][intv] = {
+                    "chunks_per_symbol": 0,
+                    "chunk_size_days": max_chunk,
+                    "total_requests": 0,
+                }
+            return plan
 
         total_requests = 0
         for intv in canon_intervals:
@@ -81,7 +102,7 @@ class HistoricalArchivePipeline:
         intervals: list[str] = ["1d", "5m"],  # noqa: B006
         from_date: date | None = None,
         to_date: date | None = None,
-        years: int | None = 2,
+        years: int | float | None = 2,
         dry_run: bool = False,
         merge: bool = True,
         universe: dict[str, str] | None = None,
@@ -92,18 +113,22 @@ class HistoricalArchivePipeline:
 
         # Determine date range
         today = datetime.now(IST).date()
-        effective_to = to_date if to_date is not None else (today - timedelta(days=1))
-        if effective_to >= today:
-            effective_to = today - timedelta(days=1)
+        yesterday = today - timedelta(days=1)
+        user_to = (
+            to_date
+            if to_date is not None
+            else (from_date if (from_date is not None and from_date > yesterday) else yesterday)
+        )
+        effective_to = min(user_to, yesterday) if user_to >= today else user_to
 
         if from_date is not None:
             effective_from = from_date
         elif years is not None:
             effective_from = effective_to - timedelta(days=int(years * 365.25))
         else:
-            effective_from = effective_to - timedelta(days=730)
+            effective_from = yesterday - timedelta(days=730)
 
-        plan = self.plan_backfill(target_symbols, intervals, effective_from, effective_to, univ)
+        plan = self.plan_backfill(target_symbols, intervals, effective_from, user_to, univ)
 
         if dry_run:
             log.info("Dry-run requested. Planned execution: %s", plan)
@@ -113,6 +138,23 @@ class HistoricalArchivePipeline:
                 "success_count": 0,
                 "failure_count": 0,
                 "total_bars": 0,
+            }
+
+        if plan.get("has_completed_days") is False or effective_from > effective_to:
+            msg = (
+                f"No completed trading days in range [{effective_from}..{effective_to}] "
+                f"before today ({today})"
+            )
+            log.warning(msg)
+            return {
+                "dry_run": False,
+                "plan": plan,
+                "success_count": 0,
+                "failure_count": 0,
+                "total_bars": 0,
+                "saved_files": [],
+                "errors": [msg],
+                "elapsed_s": 0.0,
             }
 
         if self.client is None:
@@ -158,7 +200,8 @@ class HistoricalArchivePipeline:
                         effective_to,
                     )
                     path = save_bars_parquet(sym, intv, bars, self.archive_dir, merge=merge)
-                    saved_files.append(str(path))
+                    if path.exists():
+                        saved_files.append(str(path))
                     total_bars += len(bars)
                     success_count += 1
                 except Exception as exc:

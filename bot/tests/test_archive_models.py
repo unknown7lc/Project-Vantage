@@ -121,6 +121,22 @@ def test_historical_bar_from_raw_candle():
     assert bar.oi == 3200
 
 
+def test_historical_bar_from_raw_candle_string_float_vol_and_oi():
+    # Broker sometimes returns float strings in json or float volumes
+    candle = ["2026-11-18T09:15:00+05:30", 2450.5, 2460.0, 2445.0, 2455.25, "10500.0", "3200.0"]
+    bar = HistoricalBar.from_raw_candle(candle)
+    assert bar.volume == 10500
+    assert bar.oi == 3200
+
+
+def test_historical_bar_from_raw_candle_clamps_broker_micro_glitches():
+    # Broker aggregation glitch where high is 2450.0 but open is 2450.05
+    candle = ["2026-11-18T09:15:00+05:30", 2450.05, 2450.00, 2445.0, 2448.00, 500, 10]
+    bar = HistoricalBar.from_raw_candle(candle)
+    assert bar.high == Decimal("2450.05")  # clamped to open
+    assert bar.low == Decimal("2445.0")
+
+
 def test_archive_interval_canonicalization():
     assert ArchiveInterval.canonical("1m") == "1m"
     assert ArchiveInterval.canonical("1min") == "1m"

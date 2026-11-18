@@ -41,6 +41,31 @@ def test_pipeline_plan_backfill():
     assert plan["total_estimated_requests"] == 8
 
 
+def test_pipeline_plan_backfill_today_has_no_completed_days():
+    pipeline = HistoricalArchivePipeline(client=None)
+    today = datetime.now(IST).date()
+    plan = pipeline.plan_backfill(
+        symbols=["RELIANCE"],
+        intervals=["5m"],
+        from_date=today,
+        to_date=today,
+    )
+    assert plan["total_estimated_requests"] == 0
+    assert plan["has_completed_days"] is False
+
+
+def test_pipeline_plan_backfill_inverted_dates_raises():
+    import pytest
+    pipeline = HistoricalArchivePipeline(client=None)
+    with pytest.raises(ValueError, match="cannot be after"):
+        pipeline.plan_backfill(
+            symbols=["RELIANCE"],
+            intervals=["5m"],
+            from_date=date(2026, 5, 10),
+            to_date=date(2026, 5, 1),
+        )
+
+
 def test_pipeline_dry_run_does_not_call_client_or_write(tmp_path):
     mock_client = MagicMock()
     pipeline = HistoricalArchivePipeline(client=mock_client, archive_dir=tmp_path)
@@ -113,3 +138,34 @@ def test_pipeline_error_isolation_on_symbol_failure(tmp_path):
     assert "BAD_SYM" in res["errors"][0]
     # RELIANCE was saved despite BAD_SYM failing
     assert (tmp_path / "5m" / "RELIANCE.parquet").exists()
+
+
+def test_pipeline_run_backfill_no_completed_days_graceful(tmp_path):
+    mock_client = MagicMock()
+    pipeline = HistoricalArchivePipeline(client=mock_client, archive_dir=tmp_path)
+    today = datetime.now(IST).date()
+    res = pipeline.run_backfill(
+        symbols=["RELIANCE"],
+        intervals=["5m"],
+        from_date=today,
+        to_date=today,
+        dry_run=False,
+    )
+    assert res["total_bars"] == 0
+    assert len(res["errors"]) > 0
+    assert "No completed trading days" in res["errors"][0]
+    mock_client.fetch_symbol_history.assert_not_called()
+
+
+def test_pipeline_run_backfill_float_years(tmp_path):
+    mock_client = MagicMock()
+    mock_client.fetch_symbol_history.return_value = [_sample_bar()]
+    pipeline = HistoricalArchivePipeline(client=mock_client, archive_dir=tmp_path)
+    res = pipeline.run_backfill(
+        symbols=["RELIANCE"],
+        intervals=["5m"],
+        years=0.1,  # fractional year (e.g. ~36 days)
+        dry_run=False,
+    )
+    assert res["success_count"] == 1
+    assert res["total_bars"] == 1

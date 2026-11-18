@@ -54,6 +54,15 @@ def _ensure_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
 
 
+def _normalize_filter_ts(ts: datetime | None) -> datetime | None:
+    """Normalize datetime bounds to UTC, treating naive datetimes as IST-aligned."""
+    if ts is None:
+        return None
+    if ts.tzinfo is None:
+        return ts.replace(tzinfo=IST).astimezone(UTC)
+    return ts.astimezone(UTC)
+
+
 def _bar_to_row(symbol: str, bar: HistoricalBar) -> dict[str, Any]:
     # Ensure ts is in UTC for Parquet standard storage
     utc_ts = bar.ts.astimezone(UTC)
@@ -139,8 +148,13 @@ def save_bars_parquet(
     )
 
     tmp_path = target_dir / f"{symbol}.parquet.tmp"
-    pq.write_table(table, tmp_path, compression="snappy")
-    os.replace(tmp_path, target_path)
+    try:
+        pq.write_table(table, tmp_path, compression="snappy")
+        os.replace(tmp_path, target_path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
     log.info(
         "Saved %d bars to %s (size %d bytes)",
         len(sorted_bars),
@@ -166,26 +180,30 @@ def load_bars_parquet(
     table = pq.read_table(target_path)
     bars: list[HistoricalBar] = []
 
-    # Filter bounds in UTC if provided
-    utc_from = from_ts.astimezone(UTC) if from_ts is not None else None
-    utc_to = to_ts.astimezone(UTC) if to_ts is not None else None
+    # Filter bounds in UTC if provided (normalizing naive timestamps to IST first)
+    utc_from = _normalize_filter_ts(from_ts)
+    utc_to = _normalize_filter_ts(to_ts)
 
-    # Read columns
-    ts_col = table["ts"]
-    open_col = table["open"]
-    high_col = table["high"]
-    low_col = table["low"]
-    close_col = table["close"]
-    volume_col = table["volume"]
-    oi_col = table["oi"] if "oi" in table.column_names else None
-    open_paise_col = table["open_paise"] if "open_paise" in table.column_names else None
-    high_paise_col = table["high_paise"] if "high_paise" in table.column_names else None
-    low_paise_col = table["low_paise"] if "low_paise" in table.column_names else None
-    close_paise_col = table["close_paise"] if "close_paise" in table.column_names else None
+    # Read columns via python lists for significantly faster iteration
+    ts_list = table["ts"].to_pylist()
+    open_list = table["open"].to_pylist()
+    high_list = table["high"].to_pylist()
+    low_list = table["low"].to_pylist()
+    close_list = table["close"].to_pylist()
+    vol_list = table["volume"].to_pylist()
+    has_col = table.column_names
+    oi_list = table["oi"].to_pylist() if "oi" in has_col else None
+    open_paise_list = table["open_paise"].to_pylist() if "open_paise" in has_col else None
+    high_paise_list = table["high_paise"].to_pylist() if "high_paise" in has_col else None
+    low_paise_list = table["low_paise"].to_pylist() if "low_paise" in has_col else None
+    close_paise_list = table["close_paise"].to_pylist() if "close_paise" in has_col else None
 
+    paise_divisor = Decimal(100)
+    cent_unit = Decimal("0.01")
     num_rows = table.num_rows
+
     for i in range(num_rows):
-        py_ts = ts_col[i].as_py()
+        py_ts = ts_list[i]
         if py_ts.tzinfo is None:
             py_ts = py_ts.replace(tzinfo=UTC)
 
@@ -194,20 +212,20 @@ def load_bars_parquet(
         if utc_to is not None and py_ts > utc_to:
             continue
 
-        # If paise is present in file, reconstruct Decimal from paise for exact precision
-        if open_paise_col is not None and open_paise_col[i].as_py() is not None:
-            o_dec = Decimal(open_paise_col[i].as_py()) / Decimal(100)
-            h_dec = Decimal(high_paise_col[i].as_py()) / Decimal(100)
-            l_dec = Decimal(low_paise_col[i].as_py()) / Decimal(100)
-            c_dec = Decimal(close_paise_col[i].as_py()) / Decimal(100)
+        # If paise is present in file, reconstruct Decimal from paise with 2-decimal alignment
+        if open_paise_list is not None and open_paise_list[i] is not None:
+            o_dec = (Decimal(open_paise_list[i]) / paise_divisor).quantize(cent_unit)
+            h_dec = (Decimal(high_paise_list[i]) / paise_divisor).quantize(cent_unit)
+            l_dec = (Decimal(low_paise_list[i]) / paise_divisor).quantize(cent_unit)
+            c_dec = (Decimal(close_paise_list[i]) / paise_divisor).quantize(cent_unit)
         else:
-            o_dec = Decimal(f"{open_col[i].as_py():.2f}")
-            h_dec = Decimal(f"{high_col[i].as_py():.2f}")
-            l_dec = Decimal(f"{low_col[i].as_py():.2f}")
-            c_dec = Decimal(f"{close_col[i].as_py():.2f}")
+            o_dec = Decimal(f"{open_list[i]:.2f}")
+            h_dec = Decimal(f"{high_list[i]:.2f}")
+            l_dec = Decimal(f"{low_list[i]:.2f}")
+            c_dec = Decimal(f"{close_list[i]:.2f}")
 
-        vol = int(volume_col[i].as_py() or 0)
-        oi = int(oi_col[i].as_py() or 0) if oi_col is not None else 0
+        vol = int(vol_list[i] or 0)
+        oi = int(oi_list[i] or 0) if oi_list is not None else 0
 
         # Preserve IST timezone convention for trading bars
         ist_ts = py_ts.astimezone(IST)
@@ -249,12 +267,19 @@ def build_archive_manifest(
         found_intervals.add(interval)
 
         file_size = path.stat().st_size
-        total_bytes += file_size
-        sha256 = compute_file_sha256(path)
+        if file_size == 0:
+            log.warning("Skipping 0-byte parquet file: %s", path)
+            continue
 
-        table = pq.read_table(path)
-        bar_count = table.num_rows
-        total_bars += bar_count
+        try:
+            sha256 = compute_file_sha256(path)
+            table = pq.read_table(path)
+            bar_count = table.num_rows
+            total_bars += bar_count
+            total_bytes += file_size
+        except Exception as exc:
+            log.error("Failed to read parquet file %s for manifest: %s", path, exc)
+            continue
 
         from_ts_str = ""
         to_ts_str = ""
@@ -265,7 +290,7 @@ def build_archive_manifest(
             from_ts_str = first_ts.isoformat() if hasattr(first_ts, "isoformat") else str(first_ts)
             to_ts_str = last_ts.isoformat() if hasattr(last_ts, "isoformat") else str(last_ts)
 
-        rel_path = f"{interval}/{path.name}"
+        rel_path = path.relative_to(root).as_posix()
         files_dict[rel_path] = ManifestFileEntry(
             symbol=symbol,
             interval=interval,
@@ -368,16 +393,16 @@ def verify_archive_integrity(archive_dir: Path | str) -> dict[str, Any]:
                 )
             total_bars += table.num_rows
 
-            # Check timestamp ordering
+            # Check timestamp ordering (must be strictly monotonically increasing)
             if table.num_rows > 1:
                 ts_col = table["ts"]
                 prev_ts = ts_col[0].as_py()
                 for i in range(1, table.num_rows):
                     curr_ts = ts_col[i].as_py()
-                    if curr_ts < prev_ts:
+                    if curr_ts <= prev_ts:
                         errors.append(
                             f"Non-monotonic timestamp in {rel_path} at row {i}: "
-                            f"{prev_ts} > {curr_ts}"
+                            f"{prev_ts} >= {curr_ts}"
                         )
                         break
                     prev_ts = curr_ts
@@ -387,7 +412,7 @@ def verify_archive_integrity(archive_dir: Path | str) -> dict[str, Any]:
 
     # 2. Check for unmanifested parquet files
     disk_files = {
-        f"{p.parent.name}/{p.name}"
+        p.relative_to(root).as_posix()
         for p in root.glob("*/*.parquet")
         if not p.name.endswith(".tmp")
     }

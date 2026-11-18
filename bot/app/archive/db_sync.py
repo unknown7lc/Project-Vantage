@@ -9,7 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.archive.models import HistoricalBar
-from app.archive.storage import load_bars_parquet, save_bars_parquet
+from app.archive.storage import (
+    build_archive_manifest,
+    load_bars_parquet,
+    save_bars_parquet,
+    verify_archive_integrity,
+)
 from app.candles_store import _recent_trading_days, upsert_candles_5m
 from app.market_clock import CLOSE, IST, OPEN
 from app.models import Candle5m
@@ -25,12 +30,18 @@ def import_archive_to_candles_5m(
     symbols: Sequence[str] | None = None,
     n_sessions: int = 5,
     today: date | None = None,
+    verify_manifest: bool = False,
 ) -> int:
     """Import recent 5-minute bars from Parquet archive into DB candles_5m table.
 
     Useful for seeding local or dev database with indicator warm-up bars
     directly from the historical parquet archive without hitting Upstox API.
     """
+    if verify_manifest:
+        check = verify_archive_integrity(archive_dir)
+        if not check["valid"]:
+            raise ValueError(f"Archive integrity verification failed: {check['errors']}")
+
     ref_today = today or datetime.now(IST).date()
     days = _recent_trading_days(ref_today, n_sessions)
     if not days:
@@ -101,6 +112,9 @@ def export_candles_5m_to_archive(
 
         save_bars_parquet(sym, "5m", hist_bars, archive_dir, merge=True)
         total_exported += len(hist_bars)
+
+    if total_exported > 0:
+        build_archive_manifest(archive_dir)
 
     log.info("Exported %d bars from candles_5m to archive at %s", total_exported, archive_dir)
     return total_exported

@@ -123,6 +123,17 @@ def main() -> None:
         action="store_true",
         help="Sync recent 5m bars from archive into database candles_5m table",
     )
+    parser.add_argument(
+        "--sync-db-only",
+        action="store_true",
+        help="Sync recent 5m bars from local Parquet archive to DB without hitting Upstox API",
+    )
+    parser.add_argument(
+        "--sessions",
+        type=int,
+        default=5,
+        help="Number of completed sessions to sync into candles_5m (default: 5)",
+    )
 
     args = parser.parse_args()
 
@@ -171,17 +182,40 @@ def main() -> None:
     else:
         intervals = [i.strip() for i in args.intervals.split(",") if i.strip()]
 
+    # 3. Dedicated offline DB sync mode
+    if args.sync_db_only:
+        db_url = os.environ.get("DATABASE_URL")
+        if not db_url:
+            log.error("--sync-db-only requested but DATABASE_URL is not set.")
+            sys.exit(1)
+        sessionmaker = get_sessionmaker()
+        with sessionmaker() as db_session:
+            n_synced = import_archive_to_candles_5m(
+                db_session,
+                archive_path,
+                symbols=symbols,
+                n_sessions=args.sessions,
+            )
+            db_session.commit()
+            log.info("Synced %d bars into candles_5m database table from archive.", n_synced)
+        sys.exit(0)
+
     # 4. Dry-run mode
     if args.dry_run:
         pipeline = HistoricalArchivePipeline(client=None, archive_dir=archive_path)
-        result = pipeline.run_backfill(
-            symbols=symbols,
-            intervals=intervals,
-            from_date=args.from_date,
-            to_date=args.to_date,
-            years=args.years,
-            dry_run=True,
-        )
+        try:
+            result = pipeline.run_backfill(
+                symbols=symbols,
+                intervals=intervals,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                years=args.years,
+                dry_run=True,
+            )
+        except ValueError as exc:
+            log.error("Invalid backfill parameters: %s", exc)
+            sys.exit(1)
+
         plan = result["plan"]
         syms_sample = ", ".join(plan["symbols"][:10])
         if len(plan["symbols"]) > 10:
@@ -196,12 +230,32 @@ def main() -> None:
                 f"  - {intv:4s}: {details['chunks_per_symbol']:2d} chunks/symbol "
                 f"({details['chunk_size_days']}d/chunk) -> {details['total_requests']:4d} requests"
             )
+        if not plan.get("has_completed_days", True):
+            print("Notice: Requested range has no completed trading days before today.")
         print("========================================\n")
         sys.exit(0)
 
     # 5. Active download requires token
     token = os.environ.get("UPSTOX_ANALYTICS_TOKEN")
     if not token:
+        if args.sync_db_5m:
+            log.info("UPSTOX_ANALYTICS_TOKEN not set; falling back to offline archive DB sync.")
+            db_url = os.environ.get("DATABASE_URL")
+            if not db_url:
+                log.error("DATABASE_URL is not set.")
+                sys.exit(1)
+            sessionmaker = get_sessionmaker()
+            with sessionmaker() as db_session:
+                n_synced = import_archive_to_candles_5m(
+                    db_session,
+                    archive_path,
+                    symbols=symbols,
+                    n_sessions=args.sessions,
+                )
+                db_session.commit()
+                log.info("Synced %d bars into candles_5m database table.", n_synced)
+            sys.exit(0)
+
         log.error("UPSTOX_ANALYTICS_TOKEN is not set in environment.")
         sys.exit(1)
 
@@ -217,15 +271,19 @@ def main() -> None:
         intervals,
     )
 
-    result = pipeline.run_backfill(
-        symbols=symbols,
-        intervals=intervals,
-        from_date=args.from_date,
-        to_date=args.to_date,
-        years=args.years,
-        dry_run=False,
-        merge=not args.no_merge,
-    )
+    try:
+        result = pipeline.run_backfill(
+            symbols=symbols,
+            intervals=intervals,
+            from_date=args.from_date,
+            to_date=args.to_date,
+            years=args.years,
+            dry_run=False,
+            merge=not args.no_merge,
+        )
+    except ValueError as exc:
+        log.error("Backfill aborted due to invalid arguments: %s", exc)
+        sys.exit(1)
 
     log.info(
         "Backfill complete: %d successes, %d failures, %d total bars written in %.1fs",
@@ -247,7 +305,7 @@ def main() -> None:
                 db_session,
                 archive_path,
                 symbols=symbols,
-                n_sessions=5,
+                n_sessions=args.sessions,
             )
             db_session.commit()
             log.info("Synced %d bars into candles_5m database table.", n_synced)

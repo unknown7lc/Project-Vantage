@@ -109,6 +109,16 @@ class UpstoxHistoricalClient:
             try:
                 with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # noqa: S310
                     payload = json.loads(resp.read().decode("utf-8"))
+                if payload.get("status") != "success" and "errors" in payload:
+                    log.error(
+                        "Upstox API returned error for key=%s %s/%s [%s..%s]: %s",
+                        instrument_key,
+                        unit,
+                        interval,
+                        from_date,
+                        to_date,
+                        payload.get("errors"),
+                    )
                 raw_candles = (payload.get("data") or {}).get("candles") or []
                 # Upstox returns newest candles first; reverse to chronological order
                 raw_candles.reverse()

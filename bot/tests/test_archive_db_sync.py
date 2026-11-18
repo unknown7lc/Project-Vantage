@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.archive.db_sync import export_candles_5m_to_archive, import_archive_to_candles_5m
 from app.archive.models import HistoricalBar
-from app.archive.storage import load_bars_parquet, save_bars_parquet
+from app.archive.storage import (
+    build_archive_manifest,
+    load_bars_parquet,
+    save_bars_parquet,
+    verify_archive_integrity,
+)
 from app.market_clock import IST
 from app.models import Base, Candle5m
 
@@ -98,3 +103,41 @@ def test_export_candles_5m_to_archive(tmp_path, db_session):
     assert len(loaded) == 1
     assert loaded[0].close == Decimal("3510.00")
     assert loaded[0].volume == 8000
+
+    # Ensure manifest was updated and integrity passes
+    assert (tmp_path / "manifest.json").exists()
+    check = verify_archive_integrity(tmp_path)
+    assert check["valid"] is True
+    assert check["verified_files"] == 1
+
+
+def test_import_archive_verify_manifest_flag(tmp_path, db_session):
+    day = date(2026, 11, 17)
+    bars = [_make_hist_bar(day, 9, 15, 100)]
+    save_bars_parquet("RELIANCE", "5m", bars, tmp_path)
+    build_archive_manifest(tmp_path)
+
+    # Valid manifest import succeeds
+    count = import_archive_to_candles_5m(
+        db_session,
+        tmp_path,
+        symbols=["RELIANCE"],
+        n_sessions=1,
+        today=date(2026, 11, 18),
+        verify_manifest=True,
+    )
+    assert count == 1
+
+    # Corrupted manifest raises
+    with open(tmp_path / "5m" / "RELIANCE.parquet", "ab") as f:
+        f.write(b"corrupt")
+
+    with pytest.raises(ValueError, match="Archive integrity verification failed"):
+        import_archive_to_candles_5m(
+            db_session,
+            tmp_path,
+            symbols=["RELIANCE"],
+            n_sessions=1,
+            today=date(2026, 11, 18),
+            verify_manifest=True,
+        )

@@ -163,3 +163,67 @@ def test_integrity_detects_unmanifested_file(tmp_path):
     res = verify_archive_integrity(tmp_path)
     assert res["valid"] is False
     assert any("Unmanifested file found" in err for err in res["errors"])
+
+
+def test_integrity_detects_duplicate_timestamps(tmp_path):
+    import pyarrow as pa
+
+    # Create a parquet file with identical consecutive timestamps
+    t_dir = tmp_path / "5m"
+    t_dir.mkdir(parents=True)
+    ts = datetime(2026, 11, 10, 9, 15, tzinfo=IST)
+    table = pa.Table.from_arrays(
+        [
+            pa.array(["TCS", "TCS"]),
+            pa.array([ts, ts]),
+            pa.array([100.0, 100.0]),
+            pa.array([105.0, 105.0]),
+            pa.array([95.0, 95.0]),
+            pa.array([102.0, 102.0]),
+            pa.array([1000, 1000]),
+            pa.array([0, 0]),
+            pa.array([10000, 10000]),
+            pa.array([10500, 10500]),
+            pa.array([9500, 9500]),
+            pa.array([10200, 10200]),
+        ],
+        schema=CANDLE_SCHEMA,
+    )
+    pq.write_table(table, t_dir / "TCS.parquet")
+    build_archive_manifest(tmp_path)
+
+    res = verify_archive_integrity(tmp_path)
+    assert res["valid"] is False
+    assert any("Non-monotonic timestamp" in err for err in res["errors"])
+
+
+def test_build_manifest_handles_zero_byte_file_gracefully(tmp_path):
+    bars = _sample_bars()
+    save_bars_parquet("RELIANCE", "5m", bars, tmp_path)
+
+    # Add a zero-byte corrupted parquet file
+    corrupt_dir = tmp_path / "5m"
+    (corrupt_dir / "CORRUPT.parquet").touch()
+
+    # Manifest should build without crashing on 0-byte file
+    manifest = build_archive_manifest(tmp_path)
+    assert "5m/RELIANCE.parquet" in manifest.files
+    assert "5m/CORRUPT.parquet" not in manifest.files
+    assert manifest.total_bars == 3
+
+
+def test_load_parquet_naive_filter_and_quantization(tmp_path):
+    bars = _sample_bars()
+    save_bars_parquet("RELIANCE", "5m", bars, tmp_path)
+
+    # Naive datetimes (without tzinfo) should be treated as IST
+    naive_from = datetime(2026, 11, 10, 9, 18)
+    naive_to = datetime(2026, 11, 10, 9, 22)
+    filtered = load_bars_parquet("RELIANCE", "5m", tmp_path, from_ts=naive_from, to_ts=naive_to)
+    assert len(filtered) == 1
+    assert filtered[0].ts == bars[1].ts
+
+    # Verify decimal quantization
+    b = filtered[0]
+    assert str(b.open) == "2508.75"
+    assert str(b.close) == "2512.50"
