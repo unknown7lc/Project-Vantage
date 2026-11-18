@@ -6,16 +6,17 @@ The engine itself (app.engine.tick) is pure; this module wires it to the tables.
 import logging
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from time import monotonic
 
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from app.candles_store import persist_session_bars
 from app.engine.ports import AccountStore, BarSource, ProfileSpec, Strategy
 from app.engine.rss import FIRST_TICK, format_tick_log, over_budget, read_rss_mb
 from app.engine.tick import EngineSettings, TickResult, run_tick
-from app.market_clock import in_tick_window
+from app.market_clock import CLOSE, IST, in_tick_window, ist_midnight
 from app.models import ConfigRegistry, Profile, SystemState, TickRun
 from app.token_expiry import check_token_expiry
 
@@ -110,6 +111,38 @@ def _warn_token_expiry(session: Session, now: datetime) -> None:
         session.rollback()
 
 
+# Module-level flag: set to the IST date once we have persisted bars for that day,
+# so we do not repeat the aggregation on every tick after 15:30.
+_persisted_date: date | None = None
+
+
+def _persist_after_close(
+    session: Session, now: datetime, bars: BarSource
+) -> None:
+    """D-035: aggregate today's 1-minute bars into 5-minute and upsert into candles_5m.
+
+    Called once per IST day on the first tick at or after 15:30. Wrapped so it can never
+    fail a tick.
+    """
+    global _persisted_date
+    local = now.astimezone(IST)
+    if local.time() < CLOSE:
+        return
+    if _persisted_date == local.date():
+        return  # already persisted today
+
+    try:
+        floor = ist_midnight(now)
+        fetched = bars.bars_between(floor, now)
+        count = persist_session_bars(session, fetched)
+        session.commit()
+        _persisted_date = local.date()
+        log.info("D-035: persisted %d 5-minute candles for %s", count, local.date())
+    except Exception:
+        log.exception("D-035: after-close candle persistence failed (non-fatal)")
+        session.rollback()
+
+
 def handle_tick(
     session: Session,
     now: datetime,
@@ -159,5 +192,6 @@ def handle_tick(
     log.info(format_tick_log(status, latency_ms, profiles, rss_mb, peak_mb, cold))
     if over_budget(rss_mb):
         log.warning("RSS %s MB is over the 250 MB budget (D-019)", rss_mb)
+    _persist_after_close(session, now, bars)
     _warn_token_expiry(session, now)
     return TickOutcome(status, error, latency_ms, profiles, bars_processed, cold)
