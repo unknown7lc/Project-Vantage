@@ -40,18 +40,19 @@ def test_admin_auth_rate_limits_after_five_failures(client):
         auth_failure_limiter.clear()
 
 
-def test_http_burst_rate_limit_triggers_429(monkeypatch):
-    # Create an app and verify HTTP burst limiter triggers 429 after 120 hits from same IP
+def test_http_burst_rate_limit_triggers_429_with_cors():
+    # Create an app and verify HTTP burst limiter triggers 429 after 300 hits from same IP
     app = create_app()
     test_client = TestClient(app)
-    headers = {"X-Forwarded-For": "198.51.100.42"}
-    for _ in range(120):
+    headers = {"X-Forwarded-For": "198.51.100.42", "Origin": "http://localhost:5173"}
+    for _ in range(300):
         resp = test_client.get("/api/v1/health", headers=headers)
         assert resp.status_code != 429
 
     limited = test_client.get("/api/v1/health", headers=headers)
     assert limited.status_code == 429
     assert limited.headers.get("Retry-After") == "60"
+    assert limited.headers.get("Access-Control-Allow-Origin") == "http://localhost:5173"
 
 
 def test_auth_verify_endpoint_accepts_valid_and_rate_limits_failures(client, admin):
