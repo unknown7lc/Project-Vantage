@@ -392,3 +392,61 @@ class LLMCache(Base):
     created_at: Mapped[datetime] = TsCol(default=utcnow)
     expires_at: Mapped[datetime | None] = TsCol(index=True)
 
+
+# ---------------------------------------------------------------------- news & social (WP-41)
+
+
+class NewsItem(Base):
+    """Raw and processed financial news items with point-in-time timestamps (WP-41)."""
+
+    __tablename__ = "news_items"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    title: Mapped[str] = mapped_column(String(512))
+    summary: Mapped[str | None] = mapped_column(Text)
+    content: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(String(1024))
+    url_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    source: Mapped[str] = mapped_column(String(64), index=True)
+    published_at: Mapped[datetime] = TsCol(index=True)
+    fetched_at: Mapped[datetime] = TsCol(index=True)
+    primary_ticker: Mapped[str | None] = mapped_column(String(32), index=True)
+    tickers: Mapped[Any] = mapped_column(JsonType)
+    is_relevant: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_duplicate: Mapped[bool] = mapped_column(Boolean, default=False)
+    duplicate_of_id: Mapped[str | None] = mapped_column(String(40))
+    category: Mapped[str] = mapped_column(String(32), default="BUSINESS_NEWS")
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
+class NewsScore(Base):
+    """LLM scored sentiment and event classification per ticker (WP-42, linked to news_items)."""
+
+    __tablename__ = "news_scores"
+    __table_args__ = (
+        CheckConstraint(
+            "sentiment_label IN ('BULLISH', 'BEARISH', 'NEUTRAL')",
+            name="sentiment_label",
+        ),
+        CheckConstraint(
+            "materiality IN ('LOW', 'MEDIUM', 'HIGH')",
+            name="materiality",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    news_id: Mapped[str] = mapped_column(ForeignKey("news_items.id"), index=True)
+    ticker: Mapped[str] = mapped_column(String(32), index=True)
+    sentiment_score: Mapped[Decimal] = mapped_column(Numeric(4, 2))
+    sentiment_label: Mapped[str] = mapped_column(String(16))
+    materiality: Mapped[str] = mapped_column(String(16))
+    event_type: Mapped[str] = mapped_column(String(32))
+    horizon: Mapped[str] = mapped_column(String(16), default="INTRADAY")
+    confidence: Mapped[Decimal] = mapped_column(Numeric(4, 2))
+    rationale: Mapped[str] = mapped_column(Text)
+    source_reliability: Mapped[Decimal] = mapped_column(
+        Numeric(4, 2), default=Decimal("0.80")
+    )
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+
+

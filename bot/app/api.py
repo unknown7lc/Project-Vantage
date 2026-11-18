@@ -23,12 +23,15 @@ from app.market_clock import (
 from app.models import (
     AuditLog,
     DecisionJournal,
+    NewsItem,
+    NewsScore,
     PaperAccountState,
     Profile,
     SystemState,
     TickRun,
     utcnow,
 )
+from app.news import NewsIngestionPipeline
 from app.paper.account import PaperAccount
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.schemas import (
@@ -41,6 +44,8 @@ from app.schemas import (
     ExitAlertRequest,
     FreeTierMeters,
     HealthResponse,
+    NewsFetchResponse,
+    NewsItemResponse,
     ProfileResponse,
     RiskMetricsResponse,
     SystemStatusResponse,
@@ -412,5 +417,98 @@ def get_risk_metrics(
     return engine.compute_risk_metrics(
         portfolio, market_state, config=entries, halt_triggered=is_halted
     )
+
+
+@router.get(
+    "/news",
+    response_model=list[NewsItemResponse],
+    summary="AI-scored financial news stream with sentiment and materiality classification",
+    operation_id="getNews",
+    tags=["news"],
+)
+def get_news(
+    ticker: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    since: datetime | None = None,
+    session: Session = Depends(get_session),
+) -> list[NewsItemResponse]:
+    """Retrieve scored financial news items conforming to OpenAPI NewsItem schema."""
+    query = (
+        select(NewsItem, NewsScore)
+        .outerjoin(NewsScore, NewsScore.news_id == NewsItem.id)
+        .where(NewsItem.is_duplicate.is_(False))
+    )
+
+    if ticker:
+        sym = ticker.upper()
+        query = query.where(
+            (NewsItem.primary_ticker == sym) | (NewsScore.ticker == sym)
+        )
+
+    if since:
+        since_utc = since if since.tzinfo else since.replace(tzinfo=UTC)
+        query = query.where(NewsItem.published_at >= since_utc)
+
+    query = query.order_by(NewsItem.published_at.desc()).limit(limit)
+    rows = session.execute(query).all()
+
+    results: list[NewsItemResponse] = []
+    for item, score in rows:
+        target_ticker = (
+            score.ticker
+            if score
+            else (item.primary_ticker or (item.tickers[0] if item.tickers else "NIFTY50"))
+        )
+        sentiment_score = float(score.sentiment_score) if score else 0.0
+        sentiment_label = score.sentiment_label if score else "NEUTRAL"
+        materiality = score.materiality if score else "LOW"
+
+        # Map event_type to OpenAPI enum or item category
+        if score:
+            event_type = score.event_type
+        elif item.category == "EXCHANGE":
+            event_type = "CONTRACT_WIN"
+        elif item.category == "REGULATOR":
+            event_type = "REGULATORY"
+        else:
+            event_type = "MACRO"
+
+        results.append(
+            NewsItemResponse(
+                id=item.id,
+                headline=item.title,
+                source=item.source,
+                timestamp=item.published_at,
+                ticker=target_ticker,
+                sentiment_score=sentiment_score,
+                sentiment_label=sentiment_label,
+                materiality=materiality,
+                event_type=event_type,
+            )
+        )
+    return results
+
+
+@router.post(
+    "/news/fetch",
+    response_model=NewsFetchResponse,
+    tags=["news"],
+)
+def trigger_news_fetch(
+    session: Session = Depends(get_session),
+) -> NewsFetchResponse:
+    """Manually triggers news ingestion pipeline across all configured active feeds."""
+    pipeline = NewsIngestionPipeline()
+    stats = pipeline.run(session=session)
+    return NewsFetchResponse(
+        fetched_count=stats.fetched_count,
+        normalized_count=stats.normalized_count,
+        linked_count=stats.linked_count,
+        relevant_count=stats.relevant_count,
+        duplicate_count=stats.duplicate_count,
+        persisted_count=stats.persisted_count,
+        errors=stats.errors,
+    )
+
 
 
