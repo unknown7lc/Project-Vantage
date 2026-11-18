@@ -41,18 +41,17 @@ export function OperatorUnlockModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = passphrase.trim();
-    if (!trimmed) {
+    if (passphrase.length === 0) {
       setError('Enter the operator passphrase.');
       return;
     }
 
-    if (isMock && !verifyDemoPassphrase(trimmed)) {
+    if (isMock && !verifyDemoPassphrase(passphrase)) {
       setError('Invalid passphrase. Demo passphrase: vantage-admin');
       return;
     }
 
-    onUnlock(trimmed);
+    onUnlock(passphrase);
     setPassphrase('');
     setError(null);
     onClose();

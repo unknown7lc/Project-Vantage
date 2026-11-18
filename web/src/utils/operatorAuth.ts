@@ -34,5 +34,5 @@ export function isMockApiMode(): boolean {
 }
 
 export function verifyDemoPassphrase(passphrase: string): boolean {
-  return passphrase.trim() === DEMO_PASSPHRASE;
+  return passphrase === DEMO_PASSPHRASE;
 }

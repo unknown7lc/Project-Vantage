@@ -15,6 +15,12 @@ interface PositionsViewProps {
   onUpdateTradeHistory?: (trades: ClosedPosition[]) => void;
   onFlattenAll?: () => void;
   canMutate?: () => boolean;
+  onRequestConfirm?: (opts: {
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  }) => void;
 }
 
 type TabType = 'positions' | 'working_orders' | 'order_history' | 'closed_trades';
@@ -40,6 +46,7 @@ export function PositionsView({
   onUpdateTradeHistory,
   onFlattenAll,
   canMutate,
+  onRequestConfirm,
 }: PositionsViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>('positions');
   const [search, setSearch] = useState('');
@@ -147,17 +154,33 @@ export function PositionsView({
 
   const handleCancelOrder = (orderId: string) => {
     if (canMutate && !canMutate()) return;
-    const updatedOrders = orders.map((o) =>
-      o.id === orderId ? { ...o, status: 'CANCELLED' as const } : o
-    );
-    onUpdateOrders?.(updatedOrders);
-    setToast(`Order ${orderId} cancelled.`);
-    setTimeout(() => setToast(null), 5000);
+    const exec = () => {
+      const updatedOrders = orders.map((o) =>
+        o.id === orderId ? { ...o, status: 'CANCELLED' as const } : o
+      );
+      onUpdateOrders?.(updatedOrders);
+      setToast(`Order ${orderId} cancelled.`);
+      setTimeout(() => setToast(null), 5000);
+    };
+    if (onRequestConfirm) {
+      onRequestConfirm({
+        title: 'Cancel Working Order',
+        message: `Cancel pending order ${orderId}?`,
+        confirmLabel: 'Cancel Order',
+        onConfirm: exec,
+      });
+    } else {
+      exec();
+    }
   };
 
   const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
     if (canMutate && !canMutate()) return;
+    if (!Number.isInteger(orderQty) || orderQty <= 0 || orderQty > 100000) {
+      setOrderError('Quantity must be a positive whole number (1–100,000).');
+      return;
+    }
     const selectedStock = NIFTY_UNIVERSE.find((s) => s.symbol === orderSymbol);
     const ltp = selectedStock ? selectedStock.ltp.toFixed(2) : orderPrice;
     const effPrice = orderType === 'MARKET' ? parseFloat(ltp) : parseFloat(orderPrice);

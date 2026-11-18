@@ -1,4 +1,4 @@
-import { getOperatorToken } from '../utils/operatorAuth';
+import { clearOperatorToken, getOperatorToken } from '../utils/operatorAuth';
 import type {
   HealthResponse,
   SystemStatusResponse,
@@ -105,35 +105,37 @@ function saveToStorage<T>(key: string, data: T): void {
   }
 }
 
-async function request<T>(endpoint: string, fallbackMock: T): Promise<T> {
+async function request<T>(endpoint: string, getFallbackMock: () => T): Promise<T> {
   if (IS_MOCK) {
     // Artificial 100ms delay for realistic UI transition testing
     await new Promise((r) => setTimeout(r, 100));
-    return fallbackMock;
+    return getFallbackMock();
   }
 
-  try {
-    const token = getOperatorToken();
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-    const res = await fetch(`${API_BASE}${endpoint}`, { headers });
-    if (!res.ok) {
-      console.warn(`[API] ${endpoint} returned ${res.status}. Falling back to mock data.`);
-      return fallbackMock;
-    }
-    return (await res.json()) as T;
-  } catch (err) {
-    console.warn(`[API] Failed to fetch ${endpoint}. Falling back to mock data.`, err);
-    return fallbackMock;
+  const token = getOperatorToken();
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
+
+  const res = await fetch(`${API_BASE}${endpoint}`, { headers });
+  if (res.status === 401) {
+    clearOperatorToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vantage:unauthorized'));
+    }
+    throw new Error(`Unauthorized (${endpoint})`);
+  }
+  if (!res.ok) {
+    throw new Error(`API ${endpoint} failed with status ${res.status}`);
+  }
+  return (await res.json()) as T;
 }
 
 export const api = {
-  getHealth: () => request<HealthResponse>('/api/v1/health', mockHealth),
-  getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', mockSystemStatus),
-  getProfiles: () => request<Profile[]>('/api/v1/profiles', loadFromStorage('profiles', mockProfiles)),
+  getHealth: () => request<HealthResponse>('/api/v1/health', () => mockHealth),
+  getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', () => mockSystemStatus),
+  getProfiles: () => request<Profile[]>('/api/v1/profiles', () => loadFromStorage('profiles', mockProfiles)),
   saveProfiles: (data: Profile[]) => {
     saveToStorage('profiles', data);
     return Promise.resolve(data);
@@ -141,12 +143,12 @@ export const api = {
   getPortfolioSummary: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<PortfolioSummary>(`/api/v1/portfolio/summary${qs}`, mockPortfolioSummary);
+    return request<PortfolioSummary>(`/api/v1/portfolio/summary${qs}`, () => mockPortfolioSummary);
   },
   getPositions: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<Position[]>(`/api/v1/positions${qs}`, loadFromStorage('positions', mockPositions));
+    return request<Position[]>(`/api/v1/positions${qs}`, () => loadFromStorage('positions', mockPositions));
   },
   savePositions: (data: Position[]) => {
     saveToStorage('positions', data);
@@ -155,7 +157,7 @@ export const api = {
   getOrders: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<Order[]>(`/api/v1/orders${qs}`, loadFromStorage('orders', mockOrders));
+    return request<Order[]>(`/api/v1/orders${qs}`, () => loadFromStorage('orders', mockOrders));
   },
   saveOrders: (data: Order[]) => {
     saveToStorage('orders', data);
@@ -164,57 +166,59 @@ export const api = {
   getTradeHistory: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<ClosedPosition[]>(`/api/v1/trades/history${qs}`, loadFromStorage('trade_history', mockClosedPositions));
+    return request<ClosedPosition[]>(`/api/v1/trades/history${qs}`, () => loadFromStorage('trade_history', mockClosedPositions));
   },
   saveTradeHistory: (data: ClosedPosition[]) => {
     saveToStorage('trade_history', data);
     return Promise.resolve(data);
   },
-  getConfig: () => request<ConfigEntry[]>('/api/v1/config', loadFromStorage('config', mockConfig)),
+  getConfig: () => request<ConfigEntry[]>('/api/v1/config', () => loadFromStorage('config', mockConfig)),
   saveConfig: (data: ConfigEntry[]) => {
     saveToStorage('config', data);
     return Promise.resolve(data);
   },
-  getRiskMetrics: () => request<RiskMetricsResponse>('/api/v1/risk/metrics', loadFromStorage('risk_metrics', mockRiskMetrics)),
+  getRiskMetrics: () => request<RiskMetricsResponse>('/api/v1/risk/metrics', () => loadFromStorage('risk_metrics', mockRiskMetrics)),
   saveRiskMetrics: (data: RiskMetricsResponse) => {
     saveToStorage('risk_metrics', data);
     return Promise.resolve(data);
   },
-  getNews: () => request<NewsItem[]>('/api/v1/news', loadFromStorage('news', mockNews)),
+  getNews: () => request<NewsItem[]>('/api/v1/news', () => loadFromStorage('news', mockNews)),
   saveNews: (data: NewsItem[]) => {
     saveToStorage('news', data);
     return Promise.resolve(data);
   },
-  getDecisionJournal: () => request<DecisionJournalEntry[]>('/api/v1/journal/decisions', loadFromStorage('decision_journal', mockDecisionJournal)),
+  getDecisionJournal: () => request<DecisionJournalEntry[]>('/api/v1/journal/decisions', () => loadFromStorage('decision_journal', mockDecisionJournal)),
   saveDecisionJournal: (data: DecisionJournalEntry[]) => {
     saveToStorage('decision_journal', data);
     return Promise.resolve(data);
   },
-  getEarningsCalendar: () => request<EarningsEvent[]>('/api/v1/earnings/calendar', loadFromStorage('earnings', mockEarnings)),
+  getEarningsCalendar: () => request<EarningsEvent[]>('/api/v1/earnings/calendar', () => loadFromStorage('earnings', mockEarnings)),
   saveEarningsCalendar: (data: EarningsEvent[]) => {
     saveToStorage('earnings', data);
     return Promise.resolve(data);
   },
-  getEarningsBlackouts: () => request<EarningsEvent[]>('/api/v1/earnings/blackouts', loadFromStorage('earnings', mockEarnings).filter(e => e.blackout_active)),
-  getBacktestRuns: () => request<BacktestSummary[]>('/api/v1/backtest/runs', loadFromStorage('backtest_runs', mockBacktestSummaries)),
+  getEarningsBlackouts: () => request<EarningsEvent[]>('/api/v1/earnings/blackouts', () => loadFromStorage('earnings', mockEarnings).filter(e => e.blackout_active)),
+  getBacktestRuns: () => request<BacktestSummary[]>('/api/v1/backtest/runs', () => loadFromStorage('backtest_runs', mockBacktestSummaries)),
   saveBacktestRuns: (data: BacktestSummary[]) => {
     saveToStorage('backtest_runs', data);
     return Promise.resolve(data);
   },
   getBacktestDetail: (id: string) => {
-    const defaultDetail = mockBacktestDetails[id] || mockBacktestDetails.bt_2y_production_v1;
-    return request<BacktestDetail>(`/api/v1/backtest/runs/${id}`, loadFromStorage(`backtest_detail_${id}`, defaultDetail));
+    return request<BacktestDetail>(`/api/v1/backtest/runs/${encodeURIComponent(id)}`, () => {
+      const defaultDetail = mockBacktestDetails[id] || mockBacktestDetails.bt_2y_production_v1;
+      return loadFromStorage(`backtest_detail_${id}`, defaultDetail);
+    });
   },
   saveBacktestDetail: (id: string, data: BacktestDetail) => {
     saveToStorage(`backtest_detail_${id}`, data);
     return Promise.resolve(data);
   },
-  getGatewayStatus: () => request<LiveGatewayStatus>('/api/v1/live/status', loadFromStorage('gateway_status', mockGatewayStatus)),
+  getGatewayStatus: () => request<LiveGatewayStatus>('/api/v1/live/status', () => loadFromStorage('gateway_status', mockGatewayStatus)),
   saveGatewayStatus: (data: LiveGatewayStatus) => {
     saveToStorage('gateway_status', data);
     return Promise.resolve(data);
   },
-  getLiveGates: () => request<Phase9Gate[]>('/api/v1/live/gates', loadFromStorage('live_gates', mockPhase9Gates)),
+  getLiveGates: () => request<Phase9Gate[]>('/api/v1/live/gates', () => loadFromStorage('live_gates', mockPhase9Gates)),
   saveLiveGates: (data: Phase9Gate[]) => {
     saveToStorage('live_gates', data);
     return Promise.resolve(data);
@@ -289,7 +293,7 @@ export const api = {
     };
     return Promise.resolve(res);
   },
-  getReconciliation: () => request<ReconciliationSummary>('/api/v1/live/reconciliation', loadFromStorage('reconciliation_summary', mockReconciliationSummary)),
+  getReconciliation: () => request<ReconciliationSummary>('/api/v1/live/reconciliation', () => loadFromStorage('reconciliation_summary', mockReconciliationSummary)),
   saveReconciliation: (data: ReconciliationSummary) => {
     saveToStorage('reconciliation_summary', data);
     return Promise.resolve(data);

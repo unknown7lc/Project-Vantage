@@ -155,3 +155,28 @@ export function getMarketSessionInfo(): MarketSessionInfo {
   };
 }
 
+/** True during NSE active tick window (08:55–16:00 IST, Mon–Fri). */
+export function isNseTickWindow(): boolean {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour12: false,
+    hour: 'numeric',
+    minute: 'numeric',
+    weekday: 'short',
+  }).formatToParts(now);
+
+  let hours = 0;
+  let minutes = 0;
+  let weekdayStr = '';
+  for (const p of parts) {
+    if (p.type === 'hour') hours = parseInt(p.value, 10);
+    if (p.type === 'minute') minutes = parseInt(p.value, 10);
+    if (p.type === 'weekday') weekdayStr = p.value;
+  }
+
+  if (weekdayStr === 'Sat' || weekdayStr === 'Sun') return false;
+  const totalMinutes = hours * 60 + minutes;
+  return totalMinutes >= 8 * 60 + 55 && totalMinutes <= 16 * 60;
+}
+

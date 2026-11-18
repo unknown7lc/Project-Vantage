@@ -9,7 +9,8 @@ import { CommandPalette, type CommandItem } from './components/common/CommandPal
 import { ConfirmDialog } from './components/common/ConfirmDialog';
 import { ToastStack, type ToastItem } from './components/common/ToastStack';
 import { OperatorUnlockModal } from './components/common/OperatorUnlockModal';
-import { clearOperatorToken, getOperatorToken, setOperatorToken } from './utils/operatorAuth';
+import { clearOperatorToken, getOperatorToken, isMockApiMode, setOperatorToken } from './utils/operatorAuth';
+import { isNseTickWindow } from './utils/session';
 import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest, LiveArmResponse } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { SidebarNav, type TabId, type PaperProfileId } from './components/layout/SidebarNav';
@@ -136,6 +137,52 @@ export function VantageShell() {
     Boolean(getOperatorToken())
   );
   const [isUnlockModalOpen, setIsUnlockModalOpen] = useState<boolean>(false);
+  const isMock = isMockApiMode();
+  const [pollingActive, setPollingActive] = useState<boolean>(() =>
+    isMock || (typeof document !== 'undefined' && !document.hidden && isNseTickWindow())
+  );
+
+  useEffect(() => {
+    const refreshPolling = () => {
+      setPollingActive(isMock || (!document.hidden && isNseTickWindow()));
+    };
+    document.addEventListener('visibilitychange', refreshPolling);
+    const timer = setInterval(refreshPolling, 60000);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshPolling);
+      clearInterval(timer);
+    };
+  }, [isMock]);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setIsOperatorUnlocked(false);
+      addToast('Session locked: invalid or expired operator credentials.', 'danger');
+    };
+    window.addEventListener('vantage:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('vantage:unauthorized', onUnauthorized);
+  }, []);
+
+  useEffect(() => {
+    if (!isOperatorUnlocked) return;
+    let idleTimer: ReturnType<typeof setTimeout>;
+    const resetIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        clearOperatorToken();
+        setIsOperatorUnlocked(false);
+        addToast('Locked to Read-Only mode due to 15m inactivity.', 'info');
+      }, 15 * 60 * 1000);
+    };
+    resetIdle();
+    window.addEventListener('pointerdown', resetIdle);
+    window.addEventListener('keydown', resetIdle);
+    return () => {
+      clearTimeout(idleTimer);
+      window.removeEventListener('pointerdown', resetIdle);
+      window.removeEventListener('keydown', resetIdle);
+    };
+  }, [isOperatorUnlocked]);
 
   const requireOperator = (): boolean => {
     if (isOperatorUnlocked) return true;
@@ -233,40 +280,40 @@ export function VantageShell() {
     };
   }, [activeTab, intelSubTab, systemSubTab]);
 
-  const { data: health } = useQuery({
+  const { data: health, isError: healthError } = useQuery({
     queryKey: ['health'],
     queryFn: api.getHealth,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
-  const { data: systemStatus } = useQuery({
+  const { data: systemStatus, isError: statusError } = useQuery({
     queryKey: ['systemStatus'],
     queryFn: api.getSystemStatus,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: portfolio } = useQuery({
     queryKey: ['portfolio'],
     queryFn: api.getPortfolioSummary,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: positions } = useQuery({
     queryKey: ['positions'],
     queryFn: api.getPositions,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: orders } = useQuery({
     queryKey: ['orders'],
     queryFn: api.getOrders,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: tradeHistory } = useQuery({
     queryKey: ['tradeHistory'],
     queryFn: api.getTradeHistory,
-    refetchInterval: 10000,
+    refetchInterval: pollingActive ? 10000 : false,
   });
 
   const { data: configList } = useQuery({
@@ -277,25 +324,25 @@ export function VantageShell() {
   const { data: riskMetrics } = useQuery({
     queryKey: ['riskMetrics'],
     queryFn: api.getRiskMetrics,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: newsList } = useQuery({
     queryKey: ['news'],
     queryFn: api.getNews,
-    refetchInterval: 10000,
+    refetchInterval: pollingActive ? 10000 : false,
   });
 
   const { data: decisionsList } = useQuery({
     queryKey: ['decisionJournal'],
     queryFn: api.getDecisionJournal,
-    refetchInterval: 10000,
+    refetchInterval: pollingActive ? 10000 : false,
   });
 
   const { data: earningsList } = useQuery({
     queryKey: ['earnings'],
     queryFn: api.getEarningsCalendar,
-    refetchInterval: 10000,
+    refetchInterval: pollingActive ? 10000 : false,
   });
 
   const [activeBacktestId, setActiveBacktestId] = useState<string>('bt_2y_production_v1');
@@ -313,7 +360,7 @@ export function VantageShell() {
   const { data: gatewayStatus } = useQuery({
     queryKey: ['gatewayStatus'],
     queryFn: api.getGatewayStatus,
-    refetchInterval: 5000,
+    refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: liveGates } = useQuery({
@@ -324,7 +371,7 @@ export function VantageShell() {
   const { data: reconciliation } = useQuery({
     queryKey: ['reconciliation'],
     queryFn: api.getReconciliation,
-    refetchInterval: 10000,
+    refetchInterval: pollingActive ? 10000 : false,
   });
 
   const handleArmGateway = async (req: LiveArmRequest): Promise<LiveArmResponse> => {
@@ -568,6 +615,23 @@ export function VantageShell() {
 
         {/* Main Content Body */}
         <main className="main-content">
+        {!isMock && (healthError || statusError) && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '16px',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--loss-subtle)',
+              border: '1px solid var(--loss-border)',
+              color: 'var(--loss)',
+              fontSize: '12px',
+              fontWeight: 600,
+            }}
+          >
+            API Disconnected: Unable to reach live backend. Trading data may be stale.
+          </div>
+        )}
         <div key={`${activeTab}-${intelSubTab}-${systemSubTab}`} className="v-view-enter">
         <Suspense fallback={<div className="v-view-loading">Loading workspace…</div>}>
         {activeTab === 'overview' && (
@@ -619,6 +683,20 @@ export function VantageShell() {
             onUpdateTradeHistory={handleUpdateTradeHistory}
             onFlattenAll={handleFlattenAll}
             canMutate={requireOperator}
+            onRequestConfirm={(opts) => {
+              if (!requireOperator()) return;
+              setConfirmState({
+                isOpen: true,
+                title: opts.title,
+                message: opts.message,
+                confirmLabel: opts.confirmLabel,
+                variant: 'danger',
+                onConfirm: () => {
+                  setConfirmState((prev) => ({ ...prev, isOpen: false }));
+                  opts.onConfirm();
+                },
+              });
+            }}
           />
         )}
 
@@ -714,7 +792,23 @@ export function VantageShell() {
         positions={positions}
         orders={orders}
         reconciliation={reconciliation}
-        onSquareOff={handleSquareOffSingle}
+        onSquareOff={(posId) => {
+          if (!requireOperator()) return;
+          const p = positions?.find((item) => item.id === posId);
+          if (!p) return;
+          setConfirmState({
+            isOpen: true,
+            title: `Square Off ${p.symbol}`,
+            message: `Close open position for ${p.symbol} (${p.quantity} shares) at market?`,
+            confirmLabel: 'Square Off',
+            variant: 'danger',
+            onConfirm: () => {
+              setConfirmState((prev) => ({ ...prev, isOpen: false }));
+              handleSquareOffSingle(posId);
+              addToast(`Position ${p.symbol} squared off.`, 'success');
+            },
+          });
+        }}
         onFlattenAll={() => {
           if (!requireOperator()) return;
           setConfirmState({
@@ -758,21 +852,23 @@ export function VantageShell() {
           >
             [ ? ] Hotkeys
           </button>
-          <button
-            type="button"
-            onClick={handleResetDemo}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              fontSize: '10px',
-              fontFamily: 'var(--font-mono)',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-            }}
-          >
-            Reset Demo State
-          </button>
+          {isMock && (
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-muted)',
+                fontSize: '10px',
+                fontFamily: 'var(--font-mono)',
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+            >
+              Reset Demo State
+            </button>
+          )}
           <span className="tnum">Live Gateway &amp; Institutional Risk Gates · Cloudflare Pages</span>
         </div>
       </footer>
