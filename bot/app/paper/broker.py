@@ -9,8 +9,8 @@ from typing import Any, Protocol
 
 from app.paper.account import EntryOrder, PaperAccount
 from app.risk.hmac import (
+    DEFAULT_DEV_SECRET,
     InvalidRiskApprovalError,
-    get_approval_secret,
     verify_approval,
 )
 from app.risk.models import RiskApproval
@@ -66,8 +66,8 @@ class PaperBroker:
                 msg = f"PaperBroker requires signed RiskApproval, got {type(approval).__name__}"
                 raise InvalidRiskApprovalError(msg)
 
-        effective_secret = secret or self.secret or get_approval_secret()
+        effective_secret = secret or self.secret or DEFAULT_DEV_SECRET
         verify_approval(approval, effective_secret, now=now)
 
         order = approval.to_order()
-        return self.account.submit_entry(order, approval=approval)
+        return self.account.submit_entry(order, approval=approval, now=now)

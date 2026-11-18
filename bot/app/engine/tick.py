@@ -28,6 +28,7 @@ from app.engine.ports import (
 )
 from app.market_clock import CLOSING, IST, OPEN, in_tick_window, ist_midnight
 from app.paper.account import PaperAccount
+from app.paper.broker import PaperBroker
 from app.paper.common import ExitReason, Horizon
 from app.paper.fills import Bar, FillModel
 from app.paper.slippage import SlippageModel
@@ -73,6 +74,7 @@ class EngineSettings:
     squareoff_time: time = DEFAULT_SQUAREOFF
     slippage_bps: Decimal = DEFAULT_SLIPPAGE_BPS
     decision_timeframe: str = "5m"
+    enforce_approval: bool = False
 
     @classmethod
     def from_config(
@@ -81,6 +83,7 @@ class EngineSettings:
         squareoff_time: Any = None,
         slippage_bps: Any = None,
         decision_timeframe: Any = None,
+        enforce_approval: Any = False,
     ) -> Self:
         """Build from raw config values; bad values fall back to safe defaults with a warning."""
         timeframe = decision_timeframe
@@ -92,6 +95,7 @@ class EngineSettings:
             squareoff_time=parse_squareoff(squareoff_time),
             slippage_bps=_parse_slippage(slippage_bps),
             decision_timeframe=timeframe,
+            enforce_approval=bool(enforce_approval),
         )
 
 
@@ -198,8 +202,12 @@ def _run_profile(
     if halted or not in_entry_hours:
         _cancel_pending_entries(account, out)  # halted, or square-off time reached
     elif strategy is not None and _is_decision_time(local, settings.decision_timeframe):
+        broker = PaperBroker(account)
         for order in strategy.decide(now, spec, account, due):
-            order_id = account.submit_entry(order)
+            if order.approval is not None or settings.enforce_approval:
+                order_id = broker.submit(order, now=now)
+            else:
+                order_id = account.submit_entry(order, now=now)
             out.submitted.append(SubmittedEntry(order_id, order, now))
         if hasattr(strategy, "drain_decisions"):
             out.decisions.extend(strategy.drain_decisions())

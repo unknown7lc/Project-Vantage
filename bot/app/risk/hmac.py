@@ -7,7 +7,7 @@ import hashlib
 import hmac
 import logging
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -114,6 +114,7 @@ def verify_approval(
     approval: Any,
     secret: str | bytes,
     now: datetime | None = None,
+    verify_expiry: bool = True,
 ) -> bool:
     """Verify HMAC signature and expiry for a RiskApproval object.
 
@@ -129,11 +130,18 @@ def verify_approval(
             f"Expected RiskApproval instance, got {type(approval).__name__}"
         )
 
-    if now is not None and approval.is_expired(now):
-        raise RiskApprovalExpiredError(
-            f"RiskApproval #{approval.approval_id} expired at {approval.expires_at.isoformat()} "
-            f"(evaluated at {now.isoformat()})"
-        )
+    if verify_expiry:
+        eval_time = now if now is not None else datetime.now(UTC)
+        if eval_time.tzinfo is None and approval.expires_at.tzinfo is not None:
+            eval_time = eval_time.replace(tzinfo=approval.expires_at.tzinfo)
+        elif eval_time.tzinfo is not None and approval.expires_at.tzinfo is None:
+            eval_time = eval_time.astimezone(UTC).replace(tzinfo=None)
+
+        if approval.is_expired(eval_time):
+            raise RiskApprovalExpiredError(
+                f"RiskApproval #{approval.approval_id} expired at "
+                f"{approval.expires_at.isoformat()} (evaluated at {eval_time.isoformat()})"
+            )
 
     expected_sig = sign_approval(
         approval_id=approval.approval_id,

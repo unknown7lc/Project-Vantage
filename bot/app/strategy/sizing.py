@@ -32,8 +32,6 @@ def size_and_audit(
             now=now,
             quote_timestamps={candidate.symbol: now},
         )
-    elif candidate.symbol not in market_state.quote_timestamps:
-        market_state.quote_timestamps[candidate.symbol] = now
 
     portfolio = PortfolioRiskContext.from_account(account)
     engine = risk_engine or RiskEngine(config=config, fee_schedule=account.fee_schedule)

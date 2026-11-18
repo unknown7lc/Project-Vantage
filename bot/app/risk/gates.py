@@ -46,6 +46,66 @@ def eval_rc01_per_trade_risk(
     # Hard cap 1.0% per Master Plan M8
     effective_risk_pct = min(per_trade_risk_pct, Decimal("1.0"))
 
+    # Validate bracket direction relative to candidate side
+    if candidate.side is Side.BUY:
+        if candidate.stop_loss >= entry_price:
+            return GateResult(
+                gate_id="RC-01",
+                name="Per-Trade Risk Cap",
+                limit=f"{effective_risk_pct:.2f}% of equity",
+                current="0.00%",
+                status=GateStatus.BREACHED,
+                description="Stop distance × quantity max equity risk (hard cap 1.0%).",
+                passed=False,
+                message=(
+                    f"Invalid stop distance <= 0: BUY stop loss ₹{candidate.stop_loss:.2f} "
+                    f">= entry ₹{entry_price:.2f}"
+                ),
+            ), 0, 0
+        if candidate.target <= entry_price:
+            return GateResult(
+                gate_id="RC-01",
+                name="Per-Trade Risk Cap",
+                limit=f"{effective_risk_pct:.2f}% of equity",
+                current="0.00%",
+                status=GateStatus.BREACHED,
+                description="Stop distance × quantity max equity risk (hard cap 1.0%).",
+                passed=False,
+                message=(
+                    f"Invalid target: BUY target ₹{candidate.target:.2f} "
+                    f"<= entry ₹{entry_price:.2f}"
+                ),
+            ), 0, 0
+    elif candidate.side is Side.SELL:
+        if candidate.stop_loss <= entry_price:
+            return GateResult(
+                gate_id="RC-01",
+                name="Per-Trade Risk Cap",
+                limit=f"{effective_risk_pct:.2f}% of equity",
+                current="0.00%",
+                status=GateStatus.BREACHED,
+                description="Stop distance × quantity max equity risk (hard cap 1.0%).",
+                passed=False,
+                message=(
+                    f"Invalid stop distance <= 0: SHORT stop loss ₹{candidate.stop_loss:.2f} "
+                    f"<= entry ₹{entry_price:.2f}"
+                ),
+            ), 0, 0
+        if candidate.target >= entry_price:
+            return GateResult(
+                gate_id="RC-01",
+                name="Per-Trade Risk Cap",
+                limit=f"{effective_risk_pct:.2f}% of equity",
+                current="0.00%",
+                status=GateStatus.BREACHED,
+                description="Stop distance × quantity max equity risk (hard cap 1.0%).",
+                passed=False,
+                message=(
+                    f"Invalid target: SHORT target ₹{candidate.target:.2f} "
+                    f">= entry ₹{entry_price:.2f}"
+                ),
+            ), 0, 0
+
     stop_dist = abs(entry_price - candidate.stop_loss)
     stop_dist_paise = int(stop_dist * 100)
 
@@ -240,7 +300,18 @@ def eval_rc04_sector_allocation(
 
     for pos in portfolio.positions.values():
         if get_symbol_sector(pos.symbol, market_state.sector_map) == target_sector:
-            current_sector_val += int(pos.entry_price * pos.quantity * 100)
+            current_sector_val += turnover_paise(pos.entry_price, pos.quantity)
+
+    for item in portfolio.pending_entries:
+        p_order = getattr(item, "order", item)
+        p_sym = getattr(p_order, "symbol", None)
+        if p_sym and get_symbol_sector(p_sym, market_state.sector_map) == target_sector:
+            p_price = (
+                getattr(p_order, "limit_price", None)
+                or getattr(p_order, "stop_loss", Decimal("0"))
+            )
+            p_qty = getattr(p_order, "quantity", 0)
+            current_sector_val += turnover_paise(p_price, p_qty)
 
     new_order_val = turnover_paise(entry_price, quantity)
     projected_val = current_sector_val + new_order_val

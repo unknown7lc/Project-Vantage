@@ -34,6 +34,7 @@ from app.risk.hmac import (
 )
 from app.risk.models import (
     GateResult,
+    GateStatus,
     MarketRiskState,
     PortfolioRiskContext,
     RiskApproval,
@@ -86,7 +87,13 @@ class RiskEngine:
 
         signing_secret = secret or self.approval_secret or get_approval_secret()
         now = market_state.now
-        entry_price = candidate.limit_price or candidate.stop_loss
+
+        # Resolve entry price: limit_price -> candidate.entry_price -> market_state.latest_prices
+        entry_price = (
+            candidate.limit_price
+            or getattr(candidate, "entry_price", None)
+            or market_state.latest_prices.get(candidate.symbol)
+        )
 
         evaluated_gates: list[GateResult] = []
 
@@ -100,6 +107,19 @@ class RiskEngine:
                 gate_results=tuple(evaluated_gates),
                 ts=now,
             )
+
+        if entry_price is None or entry_price <= Decimal("0"):
+            price_err = GateResult(
+                gate_id="RC-01",
+                name="Per-Trade Risk Cap",
+                limit="Valid entry price required",
+                current="None",
+                status=GateStatus.BREACHED,
+                description="Stop distance × quantity max equity risk (hard cap 1.0%).",
+                passed=False,
+                message=f"Cannot assess risk: missing entry/market price for {candidate.symbol}",
+            )
+            return reject(price_err)
 
         # 1. Gate RC-08: Session Timing Rules
         g8 = eval_rc08_session_timing(market_state, cfg)
@@ -265,6 +285,31 @@ class RiskEngine:
             if not market_state.sector_map and not NIFTY50_SECTOR_MAP:
                 errors.append("market_state.sector_map: Missing sector mapping input")
 
+        if config is not None:
+            effective_cfg = dict(self.config)
+            effective_cfg.update(config)
+            required_numeric_keys = [
+                ("risk.per_trade_risk_pct", 0.0, 100.0),
+                ("risk.max_position_size_pct", 0.0, 100.0),
+                ("risk.daily_loss_limit_pct", 0.0, 100.0),
+                ("risk.max_drawdown_limit_pct", 0.0, 100.0),
+                ("risk.quote_freshness_sec", 0.0, 86400.0),
+                ("risk.max_open_positions", 1.0, 100.0),
+                ("risk.strategy_cooldown_losses", 1.0, 50.0),
+                ("universe.sector_cap_pct", 0.0, 100.0),
+            ]
+            for k, min_v, max_v in required_numeric_keys:
+                if k not in effective_cfg:
+                    errors.append(f"config.{k}: Missing required risk configuration key")
+                else:
+                    try:
+                        v = float(effective_cfg[k])
+                        if v < min_v or v > max_v:
+                            msg = f"config.{k}: Value {v} outside bounds [{min_v}, {max_v}]"
+                            errors.append(msg)
+                    except (ValueError, TypeError):
+                        errors.append(f"config.{k}: Invalid numeric value {effective_cfg[k]!r}")
+
         return errors
 
     def verify_inputs_or_raise(
@@ -329,6 +374,31 @@ class RiskEngine:
             (s.exposure_pct for s in sector_exposures if "Cash" not in s.sector),
             default=0.0,
         )
+
+        fresh_sec = float(cfg.get("risk.quote_freshness_sec", 90))
+        if market_state.quote_timestamps:
+            max_lat = max(
+                int((market_state.now - ts).total_seconds())
+                for ts in market_state.quote_timestamps.values()
+            )
+            lat_sec = max(0, max_lat)
+            rc07_status = "BREACHED" if lat_sec > fresh_sec else "PASS"
+            rc07_current = f"{lat_sec}s latency"
+        else:
+            rc07_status = "PASS"
+            rc07_current = "0s latency"
+
+        cooldown_losses = int(cfg.get("risk.strategy_cooldown_losses", 3))
+        loss_streak = 0
+        for trade in reversed(list(portfolio.closed_trades)):
+            pnl = getattr(trade, "realized_pnl_paise", getattr(trade, "net_pnl_paise", 0))
+            if pnl < 0:
+                loss_streak += 1
+            else:
+                break
+        rc11_status = "BREACHED" if loss_streak >= cooldown_losses else "PASS"
+        rc11_current = f"{loss_streak} consecutive"
+
         gates: list[RiskGateCheck] = [
             RiskGateCheck(
                 id="RC-01",
@@ -381,9 +451,9 @@ class RiskEngine:
             RiskGateCheck(
                 id="RC-07",
                 name="Quote Freshness Gate",
-                limit=f"< {int(cfg.get('risk.quote_freshness_sec', 90))} seconds",
-                current="18s latency",
-                status="PASS",
+                limit=f"< {int(fresh_sec)} seconds",
+                current=rc07_current,
+                status=rc07_status,
                 description="Block new entries if market quote data latency exceeds limit.",
             ),
             RiskGateCheck(
@@ -414,8 +484,8 @@ class RiskEngine:
                 id="RC-11",
                 name="Strategy Cooldown Breaker",
                 limit="3 consecutive losses",
-                current="0 consecutive",
-                status="PASS",
+                current=rc11_current,
+                status=rc11_status,
                 description="Pauses offending strategy engine for 1 trading session.",
             ),
         ]

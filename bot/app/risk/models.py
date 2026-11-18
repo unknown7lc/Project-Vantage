@@ -86,11 +86,21 @@ class PortfolioRiskContext:
             if start_of_day_equity_paise is not None
             else account.starting_capital_paise
         )
-        peak = peak_equity_paise if peak_equity_paise is not None else max(sod, current_equity)
+        peak_recorded = getattr(account, "peak_equity_paise", sod)
+        peak = (
+            peak_equity_paise
+            if peak_equity_paise is not None
+            else max(peak_recorded, current_equity)
+        )
         daily_realized = (
             daily_realized_pnl_paise
             if daily_realized_pnl_paise is not None
             else account.realized_net_pnl_paise
+        )
+        trades = (
+            closed_trades
+            if closed_trades
+            else getattr(account, "closed_trades", ())
         )
         return cls(
             equity_paise=current_equity,
@@ -100,7 +110,7 @@ class PortfolioRiskContext:
             peak_equity_paise=peak,
             daily_realized_pnl_paise=daily_realized,
             unrealized_pnl_paise=account.unrealized_paise(),
-            closed_trades=closed_trades,
+            closed_trades=list(trades),
             pending_entries=list(getattr(account, "_pending_entries", ())),
         )
 
@@ -111,6 +121,7 @@ class MarketRiskState:
 
     now: datetime
     quote_timestamps: dict[str, datetime] = field(default_factory=dict)
+    latest_prices: dict[str, Decimal] = field(default_factory=dict)
     earnings_calendar: dict[str, date] = field(default_factory=dict)
     news_scores: list[NewsScoreItem] = field(default_factory=list)
     sector_map: dict[str, str] = field(default_factory=dict)

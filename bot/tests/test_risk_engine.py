@@ -914,3 +914,392 @@ def test_get_risk_metrics_api_endpoint_contract():
         assert "Cash & Free Margin" in sectors
     finally:
         app.dependency_overrides.clear()
+
+
+# ===========================================================================
+# 8. Skeptical Hardening Tests: Edge Cases, Bugs & Deep Tick Integration
+# ===========================================================================
+
+
+def test_expired_risk_approval_rejected_when_now_is_none():
+    """Verify Bug 1 fix: verify_approval must reject expired approvals even if now is None."""
+    now = datetime(2025, 1, 1, 10, 0, tzinfo=IST)
+    exp = now + timedelta(seconds=30)
+    sig = sign_approval(
+        "ra_exp",
+        "RELIANCE",
+        "BUY",
+        10,
+        Decimal("2500"),
+        Decimal("2450"),
+        Decimal("2600"),
+        "trend_breakout",
+        "INTRADAY",
+        now,
+        exp,
+        50000,
+        DEFAULT_DEV_SECRET,
+    )
+    appr = RiskApproval(
+        approval_id="ra_exp",
+        symbol="RELIANCE",
+        side=Side.BUY,
+        quantity=10,
+        entry_price=Decimal("2500"),
+        stop_loss=Decimal("2450"),
+        target=Decimal("2600"),
+        strategy="trend_breakout",
+        horizon=Horizon.INTRADAY,
+        approved_at=now,
+        expires_at=exp,
+        risk_paise=50000,
+        risk_pct=Decimal("0.5"),
+        size_pct=Decimal("2.5"),
+        signature=sig,
+    )
+    # 1. verify_approval without now raises RiskApprovalExpiredError
+    with pytest.raises(RiskApprovalExpiredError):
+        verify_approval(appr, DEFAULT_DEV_SECRET)
+
+    # 2. PaperBroker.submit without now raises RiskApprovalExpiredError
+    acct = PaperAccount("test", 100_000_00)
+    broker = PaperBroker(acct, secret=DEFAULT_DEV_SECRET)
+    with pytest.raises(RiskApprovalExpiredError):
+        broker.submit(appr)
+
+    # 3. PaperAccount.submit_entry with enforce_approval raises RiskApprovalExpiredError
+    strict_acct = PaperAccount(
+        "test_strict", 100_000_00, enforce_approval=True, approval_secret=DEFAULT_DEV_SECRET
+    )
+    with pytest.raises(RiskApprovalExpiredError):
+        strict_acct.submit_entry(appr.to_order())
+
+
+def test_market_order_assessed_and_sized_with_latest_market_price():
+    """Verify Fatal Bug 1 fix: candidate with limit_price=None uses market price, not stop loss."""
+    cand = SignalCandidate(
+        symbol="RELIANCE",
+        side=Side.BUY,
+        strategy="trend_breakout",
+        stop_loss=Decimal("2450.00"),
+        target=Decimal("2600.00"),
+        confidence=0.8,
+        horizon=Horizon.INTRADAY,
+        limit_price=None,  # Market order!
+    )
+    now = _ts(hour=11, minute=0)
+    market = MarketRiskState(
+        now=now,
+        quote_timestamps={"RELIANCE": now},
+        latest_prices={"RELIANCE": Decimal("2500.00")},
+    )
+    engine = RiskEngine()
+    result = engine.assess(cand, _portfolio(), market)
+
+    assert isinstance(result, RiskApproval)
+    assert result.limit_price is None  # Remains a market order
+    assert result.entry_price == Decimal("2500.00")  # Evaluated against ₹2500, not stop ₹2450!
+    assert result.quantity > 0
+    order = result.to_order()
+    assert order.order_type.value == "MARKET"
+
+
+def test_inverted_stop_loss_or_target_bracket_rejected():
+    """Verify Gate RC-01 bracket direction validation."""
+    engine = RiskEngine()
+    market = _market()
+    port = _portfolio()
+
+    # 1. BUY stop loss above entry price
+    cand_bad_buy_stop = _cand(
+        side=Side.BUY,
+        stop_loss=Decimal("2600.00"),  # Above entry!
+        limit_price=Decimal("2500.00"),
+        target=Decimal("2700.00"),
+    )
+    res = engine.assess(cand_bad_buy_stop, port, market)
+    assert isinstance(res, RiskRejection)
+    assert res.failed_gate == "RC-01"
+    assert "Invalid stop distance <= 0" in res.reasons[0]
+
+    # 2. BUY target below entry price
+    cand_bad_buy_target = _cand(
+        side=Side.BUY,
+        stop_loss=Decimal("2400.00"),
+        limit_price=Decimal("2500.00"),
+        target=Decimal("2300.00"),  # Below entry!
+    )
+    res2 = engine.assess(cand_bad_buy_target, port, market)
+    assert isinstance(res2, RiskRejection)
+    assert res2.failed_gate == "RC-01"
+    assert "Invalid target" in res2.reasons[0]
+
+    # 3. SHORT stop loss below entry price
+    cand_bad_sell_stop = _cand(
+        side=Side.SELL,
+        stop_loss=Decimal("2400.00"),  # Below entry!
+        limit_price=Decimal("2500.00"),
+        target=Decimal("2300.00"),
+    )
+    res3 = engine.assess(cand_bad_sell_stop, port, market)
+    assert isinstance(res3, RiskRejection)
+    assert res3.failed_gate == "RC-01"
+    assert "Invalid stop distance <= 0" in res3.reasons[0]
+
+
+def test_sector_allocation_accounts_for_pending_orders_in_same_sector():
+    """Verify Gate RC-04 includes pending queued orders in projected sector exposure."""
+    engine = RiskEngine()
+    market = _market()  # TCS and INFY are both in IT sector
+    market.quote_timestamps["INFY"] = market.now
+
+    # TCS pending entry: 100 shares @ ₹2500 = ₹2.5L (25% of ₹10L equity)
+    pending_order = EntryOrder(
+        symbol="TCS",
+        side=Side.BUY,
+        quantity=100,
+        stop_loss=Decimal("2400.00"),
+        target=Decimal("2700.00"),
+        strategy="trend_breakout",
+        horizon=Horizon.INTRADAY,
+        limit_price=Decimal("2500.00"),
+    )
+    port = PortfolioRiskContext(
+        equity_paise=10_000_000,
+        cash_paise=10_000_000,
+        positions={},
+        start_of_day_equity_paise=10_000_000,
+        peak_equity_paise=10_000_000,
+        daily_realized_pnl_paise=0,
+        unrealized_pnl_paise=0,
+        pending_entries=[pending_order],
+    )
+
+    # Candidate order in INFY (also IT): 50 shares @ ₹1500 = ₹75,000 (7.5% equity)
+    # Projected sector: 25% + 7.5% = 32.5% > 30% cap!
+    cand_infy = _cand(symbol="INFY", limit_price=Decimal("1500.00"), stop_loss=Decimal("1480.00"))
+    res = engine.assess(cand_infy, port, market)
+
+    assert isinstance(res, RiskRejection)
+    assert res.failed_gate == "RC-04"
+    assert "exceeds 30.0% cap" in res.reasons[0]
+
+
+def test_startup_self_check_validates_config_bounds():
+    """Verify startup self-check validates config tunables and reports invalid bounds."""
+    engine = RiskEngine()
+    port = _portfolio()
+    market = _market()
+
+    # Non-positive or out-of-bounds config values
+    bad_cfg = {
+        "risk.per_trade_risk_pct": -0.5,
+        "risk.max_open_positions": "NOT_A_NUMBER",
+    }
+    errors = engine.self_check(port, market, config=bad_cfg)
+    assert any("risk.per_trade_risk_pct" in e for e in errors)
+    assert any("risk.max_open_positions" in e for e in errors)
+
+
+def test_tick_integration_stale_quote_trips_rc07():
+    """Integration test: Stale bar data trips RC-07 inside run_tick execution."""
+    from app.indicators import Indicators
+    from app.strategy.breakout import TrendBreakoutStrategy
+    from app.strategy.engine import VantageStrategyV1
+
+    acct_store = InMemoryAccountStore()
+    strat = VantageStrategyV1(
+        strategies=[TrendBreakoutStrategy()],
+        config={
+            "strategy.trend_breakout.enabled": True,
+            "strategy.trend_breakout.lookback_bars": 20,
+            "strategy.trend_breakout.volume_multiplier": 1.5,
+            "risk.quote_freshness_sec": 90,
+        },
+    )
+    now = _ts(hour=11, minute=0)
+
+    # Feed breakout setup where the indicator's latest bar is 10 minutes stale
+    stale_ts = now - timedelta(minutes=10)
+    strat._latest_indicators["RELIANCE"] = Indicators(
+        ts=stale_ts,  # 10m old!
+        close=Decimal("2500"),
+        ema_fast=Decimal("2480"),
+        ema_slow=Decimal("2450"),
+        rsi=Decimal("60"),
+        atr=Decimal("15.0"),
+        vwap=Decimal("2470"),
+        volume_avg=Decimal("1000"),
+    )
+    bars_5m = [
+        Bar(
+            ts=stale_ts - timedelta(minutes=(20 - i) * 5),
+            open=Decimal("2450"),
+            high=Decimal("2490"),
+            low=Decimal("2440"),
+            close=Decimal("2480"),
+            volume=1000,
+        )
+        for i in range(20)
+    ]
+    bars_5m.append(
+        Bar(ts=stale_ts, open=Decimal("2485"), high=Decimal("2510"),
+            low=Decimal("2480"), close=Decimal("2500"), volume=2000)
+    )
+    strat._bars_5m["RELIANCE"] = bars_5m
+
+    bar_source = InMemoryBarSource()
+    result = run_tick(
+        now,
+        profiles=[ProfileSpec("default", 100_000_00)],
+        settings=EngineSettings(decision_timeframe="5m"),
+        halted=False,
+        bars=bar_source,
+        store=acct_store,
+        strategy=strat,
+        universe=["RELIANCE"],
+    )
+
+    assert result.status == "OK"
+    p_res = result.profiles[0]
+    # No order submitted due to stale quote!
+    assert len(p_res.submitted) == 0
+    assert len(p_res.decisions) == 1
+    dec = p_res.decisions[0]
+    assert dec.action == "SKIP_ENTRY"
+    assert dec.risk_gate_result == "BLOCKED"
+    assert "Quote Freshness Gate" in dec.llm_reasoning or "latency" in dec.llm_reasoning
+
+
+def test_tick_integration_strategy_cooldown_trips_rc11():
+    """Integration test: 3 consecutive losses pause strategy via RC-11 in run_tick."""
+    from app.indicators import Indicators
+    from app.paper.accounting import ClosedTrade
+    from app.paper.common import ExitReason
+    from app.strategy.breakout import TrendBreakoutStrategy
+    from app.strategy.engine import VantageStrategyV1
+
+    acct_store = InMemoryAccountStore()
+    strat = VantageStrategyV1(
+        strategies=[TrendBreakoutStrategy()],
+        config={
+            "strategy.trend_breakout.enabled": True,
+            "strategy.trend_breakout.lookback_bars": 20,
+            "strategy.trend_breakout.volume_multiplier": 1.5,
+            "risk.strategy_cooldown_losses": 3,
+        },
+    )
+    now = _ts(hour=11, minute=0)
+
+    # Setup 3 prior closed losing trades for trend_breakout
+    losing_trades = [
+        ClosedTrade(
+            position_id=i,
+            symbol="RELIANCE",
+            side=Side.BUY,
+            quantity=10,
+            entry_price=Decimal("2500"),
+            exit_price=Decimal("2450"),
+            opened_at=now - timedelta(hours=i + 1),
+            closed_at=now - timedelta(hours=i),
+            strategy="trend_breakout",
+            horizon=Horizon.INTRADAY,
+            exit_reason=ExitReason.STOP_LOSS,
+            gross_pnl_paise=-50000,
+            fees_paise=1000,
+            net_pnl_paise=-51000,
+            r_multiple=Decimal("-1.0"),
+        )
+        for i in range(1, 4)
+    ]
+    # Pre-populate account with these closed trades in snapshot
+    init_acct = PaperAccount("default", 100_000_00)
+    init_acct.closed_trades = list(losing_trades)
+    acct_store.save(
+        "default",
+        {"version": 1, "last_bar_ts": None, "account": init_acct.snapshot()},
+        ProfileSpec("default", 100_000_00),
+    )
+
+    # Setup valid fresh indicators
+    strat._latest_indicators["RELIANCE"] = Indicators(
+        ts=now,
+        close=Decimal("2500"),
+        ema_fast=Decimal("2480"),
+        ema_slow=Decimal("2450"),
+        rsi=Decimal("60"),
+        atr=Decimal("15.0"),
+        vwap=Decimal("2470"),
+        volume_avg=Decimal("1000"),
+    )
+    bars_5m = [
+        Bar(ts=now - timedelta(minutes=(20 - i) * 5), open=Decimal("2450"), high=Decimal("2490"),
+            low=Decimal("2440"), close=Decimal("2480"), volume=1000)
+        for i in range(20)
+    ]
+    bars_5m.append(
+        Bar(ts=now, open=Decimal("2485"), high=Decimal("2510"), low=Decimal("2480"),
+            close=Decimal("2500"), volume=2000)
+    )
+    strat._bars_5m["RELIANCE"] = bars_5m
+
+    result = run_tick(
+        now,
+        profiles=[ProfileSpec("default", 100_000_00)],
+        settings=EngineSettings(decision_timeframe="5m"),
+        halted=False,
+        bars=InMemoryBarSource(),
+        store=acct_store,
+        strategy=strat,
+        universe=["RELIANCE"],
+    )
+
+    assert result.status == "OK"
+    p_res = result.profiles[0]
+    assert len(p_res.submitted) == 0
+    assert len(p_res.decisions) == 1
+    dec = p_res.decisions[0]
+    assert dec.action == "SKIP_ENTRY"
+    assert dec.risk_gate_result == "BLOCKED"
+    cooldown_blocked = (
+        "Strategy Cooldown Breaker" in dec.llm_reasoning
+        or "consecutive losses" in dec.llm_reasoning
+    )
+    assert cooldown_blocked
+
+
+def test_tick_integration_enforces_paper_broker_approval():
+    """Integration test: run_tick rejects orders without valid signed RiskApproval when enforced."""
+    class BadStrategy:
+        def decide(self, now, profile, account, bars):
+            return [
+                EntryOrder(
+                    symbol="RELIANCE",
+                    side=Side.BUY,
+                    quantity=10,
+                    stop_loss=Decimal("2400"),
+                    target=Decimal("2600"),
+                    strategy="rogue",
+                    horizon=Horizon.INTRADAY,
+                    approval=None,  # No approval!
+                )
+            ]
+
+    acct_store = InMemoryAccountStore()
+    now = _ts(hour=11, minute=0)
+
+    # When enforce_approval=True, paper broker rejects the unapproved order
+    result = run_tick(
+        now,
+        profiles=[ProfileSpec("default", 100_000_00)],
+        settings=EngineSettings(decision_timeframe="5m", enforce_approval=True),
+        halted=False,
+        bars=InMemoryBarSource(),
+        store=acct_store,
+        strategy=BadStrategy(),
+        universe=["RELIANCE"],
+    )
+    assert "default" in result.errors
+    err = result.errors["default"]
+    assert "InvalidRiskApprovalError" in err or "PaperBroker requires signed RiskApproval" in err
+
