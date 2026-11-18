@@ -281,7 +281,7 @@ Repo: Project-Vantage (private).
 - /scripts  one-off tools (archive_historical.py, backfill_candles_5m.py, spike_history_depth.py, spike_nifty50_check.py, spike_intraday_check.py, neon_claim_tick_check.py, local_tick_check.py, send_tick.py, show_tick_runs.py; scratch output in scripts/_scratch, gitignored)
 
 ## 10. SESSION LOG (last 10, newest first)
-- 2026-11-18 (session 5) - WP-24 Historical backfill and backtest data archive completed on branch wp-24-historical-backfill (bot/app/archive/, scripts/archive_historical.py, 25 tests, 362 total passing tests, ruff clean) - antigravity (shaan)
+- 2026-11-18 (session 5) - WP-24 Historical backfill and backtest data archive completed on branch wp-24-historical-backfill (bot/app/archive/, scripts/archive_historical.py, 52 tests, 389 total passing tests, ruff clean) - antigravity (shaan)
 - 2026-11-18 (session 4) - WP-30 Risk engine v1 + RiskApproval + 11 autonomous risk gates completed and hardened on branch wp-30-risk-engine-v1 (bot/app/risk/, bot/app/paper/broker.py execution gate, PaperAccount peak equity & trade history persistence, GET /api/v1/risk/metrics, 31 risk tests, 337 passing tests, ruff clean) - antigravity (shaan)
 - 2026-11-18 (session 3) - WP-23 Strategy engine v1 + decision journal merged as PR #42 (3a6aa5c, 8 new tests, ruff and pytest clean) - antigravity (shaan)
 - 2026-11-18 (session 2) - WP-21 D-035 warm-up history persistence built and verified on branch wp-21-warmup-persistence (bot/app/candles_store.py, after-close hook in service.py, backfill_candles_5m.py, 17 new tests, ruff and pytest clean); 18 Nov morning read clean (62 ticks OK, median 857 ms, RSS 99 MB, b12d1cf active); WP-21 complete; next chat starts WP-23 - antigravity (shaan)
