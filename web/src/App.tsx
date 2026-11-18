@@ -618,6 +618,7 @@ export function VantageShell() {
             onUpdateOrders={handleUpdateOrders}
             onUpdateTradeHistory={handleUpdateTradeHistory}
             onFlattenAll={handleFlattenAll}
+            canMutate={requireOperator}
           />
         )}
 
@@ -639,10 +640,10 @@ export function VantageShell() {
             ]}
           >
             {intelSubTab === 'news' && (
-              <NewsView news={newsList} onUpdateNews={handleUpdateNews} />
+              <NewsView news={newsList} onUpdateNews={handleUpdateNews} canMutate={requireOperator} />
             )}
             {intelSubTab === 'earnings' && (
-              <EarningsView earnings={earningsList} onUpdateEarnings={handleUpdateEarnings} />
+              <EarningsView earnings={earningsList} onUpdateEarnings={handleUpdateEarnings} canMutate={requireOperator} />
             )}
             {intelSubTab === 'journal' && (
               <JournalView decisions={decisionsList} onUpdateDecisions={handleUpdateDecisions} />
@@ -656,6 +657,7 @@ export function VantageShell() {
             activeRunDetail={backtestDetail}
             onSelectRun={setActiveBacktestId}
             onSaveNewRun={handleSaveNewRun}
+            canMutate={requireOperator}
           />
         )}
 
@@ -684,7 +686,7 @@ export function VantageShell() {
               />
             )}
             {systemSubTab === 'strategies' && (
-              <StrategiesView configList={configList} onUpdateConfig={handleUpdateConfig} />
+              <StrategiesView configList={configList} onUpdateConfig={handleUpdateConfig} canMutate={requireOperator} />
             )}
             {systemSubTab === 'gateway' && (
               <GatewayView
@@ -696,6 +698,7 @@ export function VantageShell() {
                 onRequestDailyToken={handleRequestDailyToken}
                 onVerifyDailyToken={handleVerifyDailyToken}
                 onTriggerReconcile={handleTriggerReconcile}
+                canMutate={requireOperator}
               />
             )}
           </SegmentedWorkspace>

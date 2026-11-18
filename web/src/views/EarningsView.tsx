@@ -9,12 +9,13 @@ import './EarningsView.css';
 interface EarningsViewProps {
   earnings?: EarningsEvent[];
   onUpdateEarnings?: (earnings: EarningsEvent[]) => void;
+  canMutate?: () => boolean;
 }
 
 type ViewMode = 'calendar' | 'history';
 type StatusFilter = 'ALL' | EarningsStatus;
 
-export function EarningsView({ earnings = mockEarnings, onUpdateEarnings }: EarningsViewProps) {
+export function EarningsView({ earnings = mockEarnings, onUpdateEarnings, canMutate }: EarningsViewProps) {
   const [items, setItems] = useState<EarningsEvent[]>(earnings);
   const [activeView, setActiveView] = useState<ViewMode>('calendar');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -25,6 +26,7 @@ export function EarningsView({ earnings = mockEarnings, onUpdateEarnings }: Earn
   const [toast, setToast] = useState<string | null>(null);
 
   const updateList = (newItems: EarningsEvent[]) => {
+    if (canMutate && !canMutate()) return;
     setItems(newItems);
     onUpdateEarnings?.(newItems);
   };

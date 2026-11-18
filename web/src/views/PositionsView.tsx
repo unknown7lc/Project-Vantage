@@ -14,6 +14,7 @@ interface PositionsViewProps {
   onUpdateOrders?: (orders: Order[]) => void;
   onUpdateTradeHistory?: (trades: ClosedPosition[]) => void;
   onFlattenAll?: () => void;
+  canMutate?: () => boolean;
 }
 
 type TabType = 'positions' | 'working_orders' | 'order_history' | 'closed_trades';
@@ -38,6 +39,7 @@ export function PositionsView({
   onUpdateOrders,
   onUpdateTradeHistory,
   onFlattenAll,
+  canMutate,
 }: PositionsViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>('positions');
   const [search, setSearch] = useState('');
@@ -77,6 +79,7 @@ export function PositionsView({
 
   // Handlers
   const handleFlattenAll = () => {
+    if (canMutate && !canMutate()) return;
     if (!flattenArmed) {
       setFlattenArmed(true);
       setTimeout(() => setFlattenArmed(false), 5000);
@@ -110,6 +113,10 @@ export function PositionsView({
   };
 
   const confirmSquareOff = () => {
+    if (canMutate && !canMutate()) {
+      setSquareOffTarget(null);
+      return;
+    }
     if (!squareOffTarget) return;
     const p = squareOffTarget;
     const now = new Date().toISOString();
@@ -139,6 +146,7 @@ export function PositionsView({
   };
 
   const handleCancelOrder = (orderId: string) => {
+    if (canMutate && !canMutate()) return;
     const updatedOrders = orders.map((o) =>
       o.id === orderId ? { ...o, status: 'CANCELLED' as const } : o
     );
@@ -149,6 +157,7 @@ export function PositionsView({
 
   const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
+    if (canMutate && !canMutate()) return;
     const selectedStock = NIFTY_UNIVERSE.find((s) => s.symbol === orderSymbol);
     const ltp = selectedStock ? selectedStock.ltp.toFixed(2) : orderPrice;
     const effPrice = orderType === 'MARKET' ? parseFloat(ltp) : parseFloat(orderPrice);

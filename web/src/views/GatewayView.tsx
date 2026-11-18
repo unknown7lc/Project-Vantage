@@ -25,6 +25,7 @@ interface GatewayViewProps {
   onRequestDailyToken?: () => Promise<unknown>;
   onVerifyDailyToken?: (otp: string) => Promise<unknown>;
   onTriggerReconcile?: () => Promise<unknown>;
+  canMutate?: () => boolean;
 }
 
 type GatewaySubTab = 'gates' | 'token_flow' | 'static_ip' | 'reconciliation' | 'comparison';
@@ -39,6 +40,7 @@ export function GatewayView({
   onRequestDailyToken,
   onVerifyDailyToken,
   onTriggerReconcile,
+  canMutate,
 }: GatewayViewProps) {
   const [gatewayStatus, setGatewayStatus] = useState<LiveGatewayStatus>(initialStatus);
   const [gatesList] = useState<Phase9Gate[]>(initialGates);
@@ -66,6 +68,7 @@ export function GatewayView({
 
   // Request Daily Token
   const handleRequestToken = async () => {
+    if (canMutate && !canMutate()) return;
     setIsActionLoading(true);
     try {
       if (onRequestDailyToken) {
@@ -91,6 +94,7 @@ export function GatewayView({
 
   // Submit OTP
   const handleVerifyOtp = async () => {
+    if (canMutate && !canMutate()) return;
     if (!otpInput.trim()) {
       showToast('Please enter the 6-digit OTP.');
       return;
@@ -121,6 +125,7 @@ export function GatewayView({
 
   // Arm Live Execution (3-step confirmation)
   const handleArmGateway = async () => {
+    if (canMutate && !canMutate()) return;
     if (!riskAcknowledged || !lossAcknowledged) {
       showToast('You must acknowledge all risk and capital cap terms.');
       return;
@@ -154,6 +159,7 @@ export function GatewayView({
 
   // Emergency Disarm
   const handleDisarmGateway = async () => {
+    if (canMutate && !canMutate()) return;
     setIsActionLoading(true);
     try {
       if (onDisarmGateway) {
@@ -175,6 +181,7 @@ export function GatewayView({
 
   // Trigger on-demand reconciliation
   const handleTriggerReconcile = async () => {
+    if (canMutate && !canMutate()) return;
     setIsActionLoading(true);
     try {
       if (onTriggerReconcile) {

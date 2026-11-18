@@ -8,6 +8,7 @@ import { Badge } from '../components/common/Badge';
 interface StrategiesViewProps {
   configList?: ConfigEntry[];
   onUpdateConfig?: (config: ConfigEntry[]) => void;
+  canMutate?: () => boolean;
 }
 
 const GROUPS = [
@@ -21,13 +22,14 @@ const GROUPS = [
 
 type GroupId = (typeof GROUPS)[number]['id'];
 
-export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesViewProps) {
+export function StrategiesView({ configList = [], onUpdateConfig, canMutate }: StrategiesViewProps) {
   const items = configList;
   const [activeGroup, setActiveGroup] = useState<GroupId>('all');
   const [search, setSearch] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
 
   const handleSave = (key: string, newValue: number | string | boolean, reason: string) => {
+    if (canMutate && !canMutate()) return;
     const updated = items.map((item) =>
       item.key === key
         ? {
