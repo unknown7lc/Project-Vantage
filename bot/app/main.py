@@ -2,10 +2,12 @@
 
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api import router
+from app.rate_limit import SlidingWindowLimiter, get_client_ip
 from app.settings import get_settings
 from app.tick_api import router as tick_router
 
@@ -28,6 +30,21 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "PUT", "POST"],
         allow_headers=["Authorization", "Content-Type"],
     )
+
+    http_limiter = SlidingWindowLimiter(max_requests=120, window_seconds=60.0)
+
+    @app.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        if request.url.path != "/api/v1/tick":
+            client_ip = get_client_ip(request)
+            if not http_limiter.allow(client_ip):
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Try again shortly."},
+                    headers={"Retry-After": "60"},
+                )
+        return await call_next(request)
+
     app.include_router(router)
     app.include_router(tick_router)
     return app

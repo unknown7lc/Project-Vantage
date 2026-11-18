@@ -11,9 +11,10 @@ import hashlib
 import hmac
 import secrets
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.rate_limit import auth_failure_limiter, get_client_ip
 from app.settings import Settings, get_settings
 
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
@@ -38,13 +39,22 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def require_admin(
+    request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
     settings: Settings = Depends(get_settings),
 ) -> str:
     """Returns the actor id written to audit_log."""
+    client_ip = get_client_ip(request)
+    if auth_failure_limiter.is_limited(client_ip):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many failed admin auth attempts; try again later",
+            headers={"Retry-After": "60"},
+        )
     if not settings.admin_password_hash:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "admin auth not configured")
     if creds is None or not verify_password(creds.credentials, settings.admin_password_hash):
+        auth_failure_limiter.record(client_ip)
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             "invalid admin credentials",
