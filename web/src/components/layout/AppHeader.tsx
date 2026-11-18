@@ -12,6 +12,8 @@ interface AppHeaderProps {
   onToggleMobileNav?: () => void;
   isMobileNavOpen?: boolean;
   onOpenCommandPalette?: () => void;
+  isOperatorUnlocked?: boolean;
+  onToggleOperatorLock?: () => void;
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
   connectionStatus?: StreamConnectionStatus;
@@ -27,6 +29,8 @@ export function AppHeader({
   onToggleMobileNav,
   isMobileNavOpen = false,
   onOpenCommandPalette,
+  isOperatorUnlocked = false,
+  onToggleOperatorLock,
   theme = 'dark',
   onToggleTheme,
   connectionStatus = 'connected',
@@ -150,6 +154,24 @@ export function AppHeader({
             aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Monochrome Dark mode'}
           >
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
+          </button>
+        )}
+
+        {onToggleOperatorLock && (
+          <button
+            type="button"
+            className={`v-header__auth-pill ${isOperatorUnlocked ? 'is-unlocked' : 'is-locked'}`}
+            onClick={onToggleOperatorLock}
+            title={
+              isOperatorUnlocked
+                ? 'Operator unlocked — click to lock to Read-Only mode'
+                : 'Read-Only mode — click to unlock Operator controls'
+            }
+          >
+            <Icon name={isOperatorUnlocked ? 'unlock' : 'lock'} size={12} />
+            <span className="v-header__auth-label">
+              {isOperatorUnlocked ? 'Operator' : 'Read-Only'}
+            </span>
           </button>
         )}
 

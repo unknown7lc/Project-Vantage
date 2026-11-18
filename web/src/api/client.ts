@@ -1,3 +1,4 @@
+import { getOperatorToken } from '../utils/operatorAuth';
 import type {
   HealthResponse,
   SystemStatusResponse,
@@ -107,9 +108,12 @@ async function request<T>(endpoint: string, fallbackMock: T): Promise<T> {
   }
 
   try {
-    const res = await fetch(`${API_BASE}${endpoint}`, {
-      headers: { 'Accept': 'application/json' },
-    });
+    const token = getOperatorToken();
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE}${endpoint}`, { headers });
     if (!res.ok) {
       console.warn(`[API] ${endpoint} returned ${res.status}. Falling back to mock data.`);
       return fallbackMock;

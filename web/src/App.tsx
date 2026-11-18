@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api/client';
 import { setupScrollReveal } from './utils/scrollReveal';
@@ -8,7 +8,9 @@ import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { CommandPalette, type CommandItem } from './components/common/CommandPalette';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
 import { ToastStack, type ToastItem } from './components/common/ToastStack';
-import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest } from './types/api';
+import { OperatorUnlockModal } from './components/common/OperatorUnlockModal';
+import { clearOperatorToken, getOperatorToken, setOperatorToken } from './utils/operatorAuth';
+import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest, LiveArmResponse } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { SidebarNav, type TabId, type PaperProfileId } from './components/layout/SidebarNav';
 import { SegmentedWorkspace } from './components/layout/SegmentedWorkspace';
@@ -130,6 +132,27 @@ export function VantageShell() {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [isCmdkOpen, setIsCmdkOpen] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
+  const [isOperatorUnlocked, setIsOperatorUnlocked] = useState<boolean>(() =>
+    Boolean(getOperatorToken())
+  );
+  const [isUnlockModalOpen, setIsUnlockModalOpen] = useState<boolean>(false);
+
+  const requireOperator = (): boolean => {
+    if (isOperatorUnlocked) return true;
+    addToast('Read-only mode: unlock Operator access to make changes.', 'info');
+    setIsUnlockModalOpen(true);
+    return false;
+  };
+
+  const handleToggleOperatorLock = useCallback(() => {
+    if (isOperatorUnlocked) {
+      clearOperatorToken();
+      setIsOperatorUnlocked(false);
+      addToast('Locked to Read-Only mode.', 'info');
+    } else {
+      setIsUnlockModalOpen(true);
+    }
+  }, [isOperatorUnlocked]);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       const saved = localStorage.getItem('vantage_theme');
@@ -181,6 +204,7 @@ export function VantageShell() {
       { id: 'nav-gateway', label: 'Live Gateway', group: 'System & Risk', icon: 'server', action: () => { setActiveTab('system'); setSystemSubTab('gateway'); } },
     ];
     const actionCommands: CommandItem[] = [
+      { id: 'act-auth', label: isOperatorUnlocked ? 'Lock to Read-Only Mode' : 'Unlock Operator Controls', group: 'Security', icon: isOperatorUnlocked ? 'lock' : 'unlock', action: handleToggleOperatorLock },
       { id: 'act-theme', label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Monochrome Dark Mode', group: 'Appearance', icon: theme === 'dark' ? 'sun' : 'moon', action: () => setTheme((p) => (p === 'dark' ? 'light' : 'dark')) },
       { id: 'act-watchlist', label: isWatchlistOpen ? 'Hide Watchlist' : 'Show NIFTY 50 Watchlist', group: 'View', icon: 'activity', action: () => setIsWatchlistOpen((p) => !p) },
       { id: 'act-shortcuts', label: 'Keyboard Shortcuts', group: 'Help', hint: '?', icon: 'info', action: () => setIsShortcutsOpen(true) },
@@ -196,7 +220,7 @@ export function VantageShell() {
       },
     }));
     return [...navCommands, ...actionCommands, ...symbolCommands];
-  }, [theme, isWatchlistOpen]);
+  }, [theme, isWatchlistOpen, isOperatorUnlocked, handleToggleOperatorLock]);
 
   useEffect(() => {
     let cleanupRef: (() => void) | undefined;
@@ -303,37 +327,47 @@ export function VantageShell() {
     refetchInterval: 10000,
   });
 
-  const handleArmGateway = async (req: LiveArmRequest) => {
+  const handleArmGateway = async (req: LiveArmRequest): Promise<LiveArmResponse> => {
+    if (!requireOperator()) {
+      return { success: false, mode: gatewayStatus?.mode ?? 'PAPER', message: 'Operator unlock required', armed_at: '' };
+    }
     const res = await api.armLiveGateway(req);
     qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
     return res;
   };
 
-  const handleDisarmGateway = async () => {
+  const handleDisarmGateway = async (): Promise<LiveArmResponse> => {
+    if (!requireOperator()) {
+      return { success: false, mode: gatewayStatus?.mode ?? 'PAPER', message: 'Operator unlock required', armed_at: '' };
+    }
     const res = await api.disarmLiveGateway();
     qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
     return res;
   };
 
   const handleRequestDailyToken = async () => {
+    if (!requireOperator()) return { status: 'EXPIRED' as const };
     const res = await api.requestDailyToken();
     qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
     return res;
   };
 
   const handleVerifyDailyToken = async (otp: string) => {
+    if (!requireOperator()) return { status: 'EXPIRED' as const };
     const res = await api.verifyDailyToken(otp);
     qc.invalidateQueries({ queryKey: ['gatewayStatus'] });
     return res;
   };
 
   const handleTriggerReconcile = async () => {
+    if (!requireOperator()) return reconciliation!;
     const res = await api.triggerReconcile();
     qc.invalidateQueries({ queryKey: ['reconciliation'] });
     return res;
   };
 
   const handleSaveNewRun = (summary: BacktestSummary, detail: BacktestDetail) => {
+    if (!requireOperator()) return;
     const updated = [summary, ...(backtestRuns || [])];
     qc.setQueryData(['backtestRuns'], updated);
     qc.setQueryData(['backtestDetail', summary.id], detail);
@@ -343,45 +377,55 @@ export function VantageShell() {
   };
 
   const handleKillSwitch = () => {
-    alert('HALT TRIGGERED: Telegram /kill dispatched. Halting bot ticks and closing open orders.');
+    if (!requireOperator()) return;
+    addToast('HALT TRIGGERED: Halting bot ticks and closing open orders.', 'danger');
   };
 
   const handleUpdatePositions = (newPositions: Position[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['positions'], newPositions);
     api.savePositions(newPositions);
   };
 
   const handleUpdateOrders = (newOrders: Order[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['orders'], newOrders);
     api.saveOrders(newOrders);
   };
 
   const handleUpdateTradeHistory = (newHistory: ClosedPosition[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['tradeHistory'], newHistory);
     api.saveTradeHistory(newHistory);
   };
 
   const handleUpdateConfig = (newConfig: ConfigEntry[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['configList'], newConfig);
     api.saveConfig(newConfig);
+    addToast('Configuration updated.', 'success');
   };
 
   const handleUpdateRiskMetrics = (newMetrics: RiskMetricsResponse) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['riskMetrics'], newMetrics);
     api.saveRiskMetrics(newMetrics);
   };
 
   const handleUpdateNews = (newNews: NewsItem[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['news'], newNews);
     api.saveNews(newNews);
   };
 
   const handleUpdateDecisions = (newDecisions: DecisionJournalEntry[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['decisionJournal'], newDecisions);
     api.saveDecisionJournal(newDecisions);
   };
 
   const handleUpdateEarnings = (newEarnings: EarningsEvent[]) => {
+    if (!requireOperator()) return;
     qc.setQueryData(['earnings'], newEarnings);
     api.saveEarningsCalendar(newEarnings);
   };
@@ -389,6 +433,7 @@ export function VantageShell() {
   const activeBlackoutsCount = earningsList?.filter((e) => e.blackout_active).length ?? 0;
 
   const handleFlattenAll = () => {
+    if (!requireOperator()) return;
     if (!positions || positions.length === 0) return;
     const now = new Date().toISOString();
     const newlyClosed: ClosedPosition[] = positions.map((p) => ({
@@ -413,6 +458,7 @@ export function VantageShell() {
   };
 
   const handleSquareOffSingle = (posId: string) => {
+    if (!requireOperator()) return;
     const p = positions?.find((item) => item.id === posId);
     if (!p) return;
     const now = new Date().toISOString();
@@ -438,6 +484,7 @@ export function VantageShell() {
   };
 
   const handleResetDemo = () => {
+    if (!requireOperator()) return;
     setConfirmState({
       isOpen: true,
       title: 'Reset Demo State',
@@ -481,6 +528,8 @@ export function VantageShell() {
         onToggleMobileNav={() => setIsMobileNavOpen((prev) => !prev)}
         isMobileNavOpen={isMobileNavOpen}
         onOpenCommandPalette={() => setIsCmdkOpen(true)}
+        isOperatorUnlocked={isOperatorUnlocked}
+        onToggleOperatorLock={handleToggleOperatorLock}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         connectionStatus={stream.connectionStatus}
@@ -532,7 +581,8 @@ export function VantageShell() {
               setActiveTab('charts');
             }}
             onToast={addToast}
-            onRequestConfirm={(opts) =>
+            onRequestConfirm={(opts) => {
+              if (!requireOperator()) return;
               setConfirmState({
                 isOpen: true,
                 title: opts.title,
@@ -543,13 +593,16 @@ export function VantageShell() {
                   setConfirmState((prev) => ({ ...prev, isOpen: false }));
                   opts.onConfirm();
                 },
-              })
-            }
+              });
+            }}
             connectionStatus={stream.connectionStatus}
             lastPulse={stream.lastPulse}
             tickLatencyMs={stream.tickLatencyMs}
             activities={stream.activities}
-            triggerManualTick={stream.triggerManualTick}
+            triggerManualTick={() => {
+              if (!requireOperator()) return;
+              stream.triggerManualTick();
+            }}
             onSquareOffPosition={handleSquareOffSingle}
             onFlattenAll={handleFlattenAll}
           />
@@ -659,6 +712,7 @@ export function VantageShell() {
         reconciliation={reconciliation}
         onSquareOff={handleSquareOffSingle}
         onFlattenAll={() => {
+          if (!requireOperator()) return;
           setConfirmState({
             isOpen: true,
             title: 'Emergency Flatten All',
@@ -741,6 +795,17 @@ export function VantageShell() {
         variant={confirmState.variant}
         onConfirm={confirmState.onConfirm}
         onCancel={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
+      />
+
+      {/* Operator Unlock Modal */}
+      <OperatorUnlockModal
+        isOpen={isUnlockModalOpen}
+        onClose={() => setIsUnlockModalOpen(false)}
+        onUnlock={(token) => {
+          setOperatorToken(token);
+          setIsOperatorUnlocked(true);
+          addToast('Operator controls unlocked for this session.', 'success');
+        }}
       />
 
       {/* Non-Blocking Toast Notifications */}
