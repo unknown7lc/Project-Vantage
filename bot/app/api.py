@@ -20,7 +20,17 @@ from app.market_clock import (
     now_ist,
     session_phase,
 )
-from app.models import AuditLog, DecisionJournal, Profile, SystemState, TickRun
+from app.models import (
+    AuditLog,
+    DecisionJournal,
+    PaperAccountState,
+    Profile,
+    SystemState,
+    TickRun,
+    utcnow,
+)
+from app.paper.account import PaperAccount
+from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.schemas import (
     AuditLogEntry,
     ConfigEntry,
@@ -32,6 +42,7 @@ from app.schemas import (
     FreeTierMeters,
     HealthResponse,
     ProfileResponse,
+    RiskMetricsResponse,
     SystemStatusResponse,
     TradeAlertRequest,
 )
@@ -349,4 +360,41 @@ def get_decision_journal(
         )
         for r in rows
     ]
+
+
+@router.get(
+    "/risk/metrics",
+    response_model=RiskMetricsResponse,
+    tags=["risk"],
+)
+def get_risk_metrics(
+    profile_id: str = "default",
+    session: Session = Depends(get_session),
+) -> RiskMetricsResponse:
+    """Real-time risk metrics, leverage, drawdown circuit breakers, and gate statuses."""
+    # 1. Config entries
+    entries = {e.key: e.value for e in cfg.list_entries(session)}
+
+    # 2. Halt status
+    sys_state = session.get(SystemState, 1)
+    is_halted = sys_state.halted if sys_state is not None else False
+
+    # 3. Account state
+    row = session.get(PaperAccountState, profile_id)
+    if row is not None and "account" in row.snapshot:
+        acct = PaperAccount.from_snapshot(row.snapshot["account"])
+    else:
+        profile_row = session.get(Profile, profile_id)
+        capital = profile_row.starting_capital_paise if profile_row else 100_000_00
+        acct = PaperAccount(profile_id, capital)
+
+    now = utcnow()
+    portfolio = PortfolioRiskContext.from_account(acct)
+    market_state = MarketRiskState(now=now)
+
+    engine = RiskEngine(config=entries)
+    return engine.compute_risk_metrics(
+        portfolio, market_state, config=entries, halt_triggered=is_halted
+    )
+
 

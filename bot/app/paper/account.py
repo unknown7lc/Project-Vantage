@@ -47,6 +47,7 @@ class EntryOrder:
     strategy: str
     horizon: Horizon
     limit_price: Decimal | None = None
+    approval: Any | None = None
 
     @property
     def order_type(self) -> OrderType:
@@ -185,6 +186,8 @@ class PaperAccount:
         *,
         fill_model: FillModel | None = None,
         fee_schedule: FeeSchedule | None = None,
+        enforce_approval: bool = False,
+        approval_secret: str | bytes | None = None,
     ) -> None:
         if starting_capital_paise <= 0:
             raise ValueError("starting capital must be positive")
@@ -193,9 +196,13 @@ class PaperAccount:
         self.cash_paise = starting_capital_paise
         self.fill_model = fill_model or FillModel()
         self.fee_schedule = fee_schedule or DEFAULT_FEE_SCHEDULE
+        self.enforce_approval = enforce_approval
+        self.approval_secret = approval_secret
         self.positions: dict[int, Position] = {}
         self.realized_net_pnl_paise = 0
         self.total_fees_paise = 0
+        self.peak_equity_paise = starting_capital_paise
+        self.closed_trades: list[ClosedTrade] = []
         self._pending_entries: list[_PendingEntry] = []
         self._pending_exits: list[_PendingExit] = []
         self._last_close: dict[str, Decimal] = {}
@@ -219,8 +226,26 @@ class PaperAccount:
     def has_pending_exit(self, position_id: int) -> bool:
         return any(x.position_id == position_id for x in self._pending_exits)
 
-    def submit_entry(self, order: EntryOrder) -> int:
+    def submit_entry(
+        self,
+        order: EntryOrder,
+        approval: Any | None = None,
+        now: datetime | None = None,
+    ) -> int:
         """Queue an entry; it executes on the next bar for its symbol. Returns the order id."""
+        if self.enforce_approval:
+            from app.risk.hmac import (
+                DEFAULT_DEV_SECRET,
+                InvalidRiskApprovalError,
+                verify_approval,
+            )
+
+            effective_approval = approval or getattr(order, "approval", None)
+            if effective_approval is None:
+                raise InvalidRiskApprovalError("submit_entry requires a valid signed RiskApproval")
+            sec = self.approval_secret or DEFAULT_DEV_SECRET
+            verify_approval(effective_approval, sec, now=now)
+
         if order.quantity <= 0:
             raise ValueError("quantity must be positive")
         for price in (order.limit_price, order.stop_loss, order.target):
@@ -229,6 +254,20 @@ class PaperAccount:
         order_id = self._take_order_id()
         self._pending_entries.append(_PendingEntry(order_id, order))
         return order_id
+
+    def submit_approval(
+        self,
+        approval: Any,
+        secret: str | bytes | None = None,
+        now: datetime | None = None,
+    ) -> int:
+        """Submit an order authorized by a signed RiskApproval."""
+        from app.risk.hmac import DEFAULT_DEV_SECRET, verify_approval
+
+        sec = secret or self.approval_secret or DEFAULT_DEV_SECRET
+        verify_approval(approval, sec, now=now)
+        order = approval.to_order()
+        return self.submit_entry(order, approval=approval, now=now)
 
     def request_exit(
         self, position_id: int, reason: ExitReason, quantity: int | None = None
@@ -311,7 +350,14 @@ class PaperAccount:
             )
 
         self._last_close[symbol] = bar.close
+        self.update_peak_equity()
         return events
+
+    def update_peak_equity(self, marks: Mapping[str, Decimal] | None = None) -> int:
+        eq = self.equity_paise(marks=marks)
+        if eq > self.peak_equity_paise:
+            self.peak_equity_paise = eq
+        return self.peak_equity_paise
 
     # ---- valuation ------------------------------------------------------------------------
 
@@ -363,6 +409,27 @@ class PaperAccount:
             ],
             "last_close": {symbol: str(price) for symbol, price in self._last_close.items()},
             "dp_charged": sorted([symbol, day] for symbol, day in self._dp_charged),
+            "peak_equity_paise": self.peak_equity_paise,
+            "closed_trades": [
+                {
+                    "position_id": t.position_id,
+                    "symbol": t.symbol,
+                    "side": t.side.value,
+                    "quantity": t.quantity,
+                    "entry_price": str(t.entry_price),
+                    "exit_price": str(t.exit_price),
+                    "opened_at": t.opened_at.isoformat(),
+                    "closed_at": t.closed_at.isoformat(),
+                    "strategy": t.strategy,
+                    "horizon": t.horizon.value,
+                    "exit_reason": t.exit_reason.value,
+                    "gross_pnl_paise": t.gross_pnl_paise,
+                    "fees_paise": t.fees_paise,
+                    "net_pnl_paise": t.net_pnl_paise,
+                    "r_multiple": str(t.r_multiple),
+                }
+                for t in self.closed_trades[-50:]
+            ],
         }
 
     @classmethod
@@ -385,6 +452,9 @@ class PaperAccount:
         acct.cash_paise = int(data["cash_paise"])
         acct.realized_net_pnl_paise = int(data["realized_net_pnl_paise"])
         acct.total_fees_paise = int(data["total_fees_paise"])
+        acct.peak_equity_paise = int(
+            data.get("peak_equity_paise", data["starting_capital_paise"])
+        )
         acct._next_order_id = int(data["next_order_id"])
         acct._next_position_id = int(data["next_position_id"])
         acct.positions = {
@@ -407,6 +477,29 @@ class PaperAccount:
         ]
         acct._last_close = {symbol: Decimal(price) for symbol, price in data["last_close"].items()}
         acct._dp_charged = {(symbol, day) for symbol, day in data["dp_charged"]}
+        if "closed_trades" in data:
+            acct.closed_trades = [
+                ClosedTrade(
+                    position_id=int(d.get("position_id", 0)),
+                    symbol=d["symbol"],
+                    side=Side(d.get("side", Side.BUY.value)),
+                    quantity=int(d.get("quantity", 1)),
+                    entry_price=Decimal(str(d.get("entry_price", "0"))),
+                    exit_price=Decimal(str(d.get("exit_price", "0"))),
+                    opened_at=datetime.fromisoformat(d["opened_at"]),
+                    closed_at=datetime.fromisoformat(d["closed_at"]),
+                    strategy=d["strategy"],
+                    horizon=Horizon(d.get("horizon", Horizon.INTRADAY.value)),
+                    exit_reason=ExitReason(
+                        d.get("exit_reason", d.get("reason", ExitReason.TARGET_HIT.value))
+                    ),
+                    gross_pnl_paise=int(d.get("gross_pnl_paise", d["net_pnl_paise"])),
+                    fees_paise=int(d.get("fees_paise", 0)),
+                    net_pnl_paise=int(d["net_pnl_paise"]),
+                    r_multiple=Decimal(str(d.get("r_multiple", "0"))),
+                )
+                for d in data["closed_trades"]
+            ]
         return acct
 
     # ---- internals ------------------------------------------------------------------------
@@ -550,6 +643,7 @@ class PaperAccount:
             self.positions[position.id] = remaining
         self.realized_net_pnl_paise += trade.net_pnl_paise
         self.total_fees_paise += fees.total
+        self.closed_trades.append(trade)
         return OrderEvent(
             order_id=order_id if order_id is not None else self._take_order_id(),
             symbol=position.symbol,

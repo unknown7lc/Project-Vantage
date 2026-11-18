@@ -7,6 +7,7 @@ Plugs into app.engine.ports.Strategy protocol.
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from app.bars import aggregate_5m_by_symbol
@@ -14,6 +15,7 @@ from app.engine.ports import ProfileSpec
 from app.indicators import IndicatorCalculator, Indicators
 from app.paper.account import EntryOrder, PaperAccount
 from app.paper.fills import Bar
+from app.risk.models import MarketRiskState
 from app.strategy.base import BaseStrategy, SignalCandidate
 from app.strategy.breakout import TrendBreakoutStrategy
 from app.strategy.journal import DecisionRecord
@@ -87,6 +89,23 @@ class VantageStrategyV1:
         orders: list[EntryOrder] = []
         seq = 1
 
+        # Populate real market risk state from latest indicators and bars
+        quote_ts: dict[str, datetime] = {}
+        latest_prices: dict[str, Decimal] = {}
+        daily_vols: dict[str, int] = {}
+        for s, ind in self._latest_indicators.items():
+            quote_ts[s] = ind.ts
+            latest_prices[s] = ind.close
+            if ind.volume_avg is not None:
+                daily_vols[s] = int(ind.volume_avg)
+
+        market_state = MarketRiskState(
+            now=now,
+            quote_timestamps=quote_ts,
+            latest_prices=latest_prices,
+            daily_volumes=daily_vols,
+        )
+
         # Evaluate all universe symbols that have valid indicators
         for symbol, ind in sorted(self._latest_indicators.items()):
             symbol_bars_5m = self._bars_5m[symbol]
@@ -96,7 +115,7 @@ class VantageStrategyV1:
                 )
                 for candidate in candidates:
                     order, decision = size_and_audit(
-                        candidate, account, now, self.config, seq=seq
+                        candidate, account, now, self.config, seq=seq, market_state=market_state
                     )
                     seq += 1
                     self._pending_decisions.append(decision)
