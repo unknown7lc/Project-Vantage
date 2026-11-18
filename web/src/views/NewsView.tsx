@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { NewsItem, NewsEventType, SentimentLabel, MaterialityLevel } from '../types/api';
+import { isMockApiMode } from '../utils/operatorAuth';
 import { mockNews } from '../mocks/fixtures';
 import './NewsView.css';
 
@@ -105,8 +106,10 @@ const INGEST_TEMPLATES: IngestTemplate[] = [
   },
 ];
 
-export function NewsView({ news = mockNews, onUpdateNews, canMutate }: NewsViewProps) {
-  const [items, setItems] = useState<NewsItem[]>(news);
+export function NewsView({ news, onUpdateNews, canMutate }: NewsViewProps) {
+  const isMock = isMockApiMode();
+  const [localItems, setLocalItems] = useState<NewsItem[] | null>(null);
+  const items = news ?? localItems ?? (isMock ? mockNews : []);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('ALL');
   const [selectedEvent, setSelectedEvent] = useState<'ALL' | NewsEventType>('ALL');
   const [selectedSentiment, setSelectedSentiment] = useState<'ALL' | SentimentLabel>('ALL');
@@ -118,7 +121,7 @@ export function NewsView({ news = mockNews, onUpdateNews, canMutate }: NewsViewP
   // Sync when prop updates
   const updateList = (newItems: NewsItem[]) => {
     if (canMutate && !canMutate()) return;
-    setItems(newItems);
+    setLocalItems(newItems);
     onUpdateNews?.(newItems);
   };
 
@@ -479,14 +482,16 @@ export function NewsView({ news = mockNews, onUpdateNews, canMutate }: NewsViewP
               className="v-news-search-input"
             />
 
-            <button
-              type="button"
-              className="v-btn-simulate-news"
-              onClick={handleSimulateBreakingNews}
-              title="Simulate incoming real-time news stream item"
-            >
-              <span>+ SIMULATE INGEST</span>
-            </button>
+            {isMock && (
+              <button
+                type="button"
+                className="v-btn-simulate-news"
+                onClick={handleSimulateBreakingNews}
+                title="Simulate incoming real-time news stream item"
+              >
+                <span>+ SIMULATE INGEST</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

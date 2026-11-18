@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CandleChart } from '../components/charts/CandleChart';
 import { mockChartData, resampleCandles, type ChartTimeframe } from '../mocks/candles';
 import { Badge } from '../components/common/Badge';
+import { isMockApiMode } from '../utils/operatorAuth';
 import './ChartsView.css';
 
 const SYMBOLS = ['RELIANCE', 'INFY', 'HDFCBANK', 'TCS'] as const;
@@ -16,11 +17,25 @@ export function ChartsView() {
   const [showVolume, setShowVolume] = useState<boolean>(true);
   const [showMarkers, setShowMarkers] = useState<boolean>(true);
 
+  const isMock = isMockApiMode();
   const data = mockChartData[selectedSymbol] || mockChartData.RELIANCE;
   const displayCandles = useMemo(
     () => resampleCandles(data.candles, selectedTf),
     [data.candles, selectedTf]
   );
+
+  if (!isMock) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">Intraday Market Charts</span>
+        </div>
+        <div className="panel-body" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+          Live intraday candle endpoint (<code>/api/v1/charts/candles</code>) is not yet available from the backend. Market data continues to be evaluated inside the bot tick engine.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="v-charts-view">

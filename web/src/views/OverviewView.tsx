@@ -101,12 +101,14 @@ export function OverviewView({
     }
   };
 
+  const isMock = isMockApiMode();
+
   // Portfolio calculations
-  const totalEquity = portfolio?.total_equity_paise ?? 101425000;
-  const initialCap = portfolio?.initial_capital_paise ?? 100000000;
-  const availableMargin = portfolio?.available_margin_paise ?? 73850000;
-  const dayPnlPaise = portfolio?.day_pnl_paise ?? 1425000;
-  const dayPnlPct = portfolio?.day_pnl_pct ?? 1.42;
+  const totalEquity = portfolio?.total_equity_paise ?? (isMock ? 101425000 : 0);
+  const initialCap = portfolio?.initial_capital_paise ?? (isMock ? 100000000 : 0);
+  const availableMargin = portfolio?.available_margin_paise ?? (isMock ? 73850000 : 0);
+  const dayPnlPaise = portfolio?.day_pnl_paise ?? (isMock ? 1425000 : 0);
+  const dayPnlPct = portfolio?.day_pnl_pct ?? (isMock ? 1.42 : 0);
 
   const totalUnrealizedPaise = positions.reduce((acc, p) => acc + p.unrealized_pnl_paise, 0);
   const totalRealizedPaise = dayPnlPaise - totalUnrealizedPaise;
@@ -119,7 +121,7 @@ export function OverviewView({
   const leverageFormatted = leverageRatio.toFixed(2);
   const leveragePct = Math.min(Math.round((leverageRatio / 1.0) * 100), 100);
 
-  const freeMarginPct = totalEquity > 0 ? ((availableMargin / totalEquity) * 100).toFixed(1) : '72.8';
+  const freeMarginPct = totalEquity > 0 ? ((availableMargin / totalEquity) * 100).toFixed(1) : (isMock ? '72.8' : '0.0');
 
   const isPnlPositive = dayPnlPaise > 0;
   const isPnlNegative = dayPnlPaise < 0;

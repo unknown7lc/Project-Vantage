@@ -3,6 +3,7 @@ import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
 import { PnlDisplay } from '../components/common/PnlDisplay';
 import type { Position, Order, ClosedPosition, PortfolioSummary } from '../types/api';
+import { isMockApiMode } from '../utils/operatorAuth';
 import './PositionsView.css';
 
 interface PositionsViewProps {
@@ -48,6 +49,7 @@ export function PositionsView({
   canMutate,
   onRequestConfirm,
 }: PositionsViewProps) {
+  const isMock = isMockApiMode();
   const [activeTab, setActiveTab] = useState<TabType>('positions');
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export function PositionsView({
   const [orderError, setOrderError] = useState<string | null>(null);
 
   // Compute dynamic capital and live KPIs
-  const initialCapPaise = portfolio?.initial_capital_paise || 100000000;
+  const initialCapPaise = portfolio?.initial_capital_paise ?? (isMock ? 100000000 : 0);
   const totalUnrealizedPaise = positions.reduce((acc, p) => acc + p.unrealized_pnl_paise, 0);
   const totalRealizedPaise = tradeHistory.reduce((acc, t) => acc + t.realized_pnl_paise, 0);
   const netDayPnLPaise = totalUnrealizedPaise + totalRealizedPaise;
@@ -773,18 +775,20 @@ export function PositionsView({
             className="v-pos-search-input"
           />
 
-          <button
-            type="button"
-            onClick={() => {
-              setOrderError(null);
-              setShowOrderModal(true);
-            }}
-            className="v-btn-new-order"
-          >
-            + NEW PAPER ORDER
-          </button>
+          {isMock && (
+            <button
+              type="button"
+              onClick={() => {
+                setOrderError(null);
+                setShowOrderModal(true);
+              }}
+              className="v-btn-new-order"
+            >
+              + NEW PAPER ORDER
+            </button>
+          )}
 
-          {positions.length > 0 && (
+          {isMock && positions.length > 0 && (
             <button
               type="button"
               onClick={handleFlattenAll}
@@ -899,7 +903,7 @@ export function PositionsView({
       )}
 
       {/* Modal 2: New Paper Order */}
-      {showOrderModal && (
+      {isMock && showOrderModal && (
         <div className="v-pos-modal-overlay" onClick={() => setShowOrderModal(false)}>
           <div className="v-pos-modal" onClick={(e) => e.stopPropagation()}>
             <div className="v-pos-modal-header">

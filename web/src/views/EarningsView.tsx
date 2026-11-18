@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { EarningsEvent, EarningsStatus } from '../types/api';
+import { isMockApiMode } from '../utils/operatorAuth';
 import { mockEarnings } from '../mocks/fixtures';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
@@ -15,8 +16,10 @@ interface EarningsViewProps {
 type ViewMode = 'calendar' | 'history';
 type StatusFilter = 'ALL' | EarningsStatus;
 
-export function EarningsView({ earnings = mockEarnings, onUpdateEarnings, canMutate }: EarningsViewProps) {
-  const [items, setItems] = useState<EarningsEvent[]>(earnings);
+export function EarningsView({ earnings, onUpdateEarnings, canMutate }: EarningsViewProps) {
+  const isMock = isMockApiMode();
+  const [localItems, setLocalItems] = useState<EarningsEvent[] | null>(null);
+  const items = earnings ?? localItems ?? (isMock ? mockEarnings : []);
   const [activeView, setActiveView] = useState<ViewMode>('calendar');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [symbolFilter, setSymbolFilter] = useState<string>('ALL');
@@ -27,7 +30,7 @@ export function EarningsView({ earnings = mockEarnings, onUpdateEarnings, canMut
 
   const updateList = (newItems: EarningsEvent[]) => {
     if (canMutate && !canMutate()) return;
-    setItems(newItems);
+    setLocalItems(newItems);
     onUpdateEarnings?.(newItems);
   };
 
@@ -190,24 +193,28 @@ export function EarningsView({ earnings = mockEarnings, onUpdateEarnings, canMut
         </span>
       ),
     },
-    {
-      key: 'action',
-      header: 'Simulate',
-      align: 'center',
-      render: (r) =>
-        r.blackout_active ? (
-          <button
-            type="button"
-            className="v-btn-inspect-earnings"
-            onClick={() => handleSimulateAnnouncement(r.id)}
-            title="Simulate results announcement and lift Gate RC-09 blackout"
-          >
-            ANNOUNCE &amp; LIFT →
-          </button>
-        ) : (
-          <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Scheduled</span>
-        ),
-    },
+    ...(isMock
+      ? [
+          {
+            key: 'action',
+            header: 'Simulate',
+            align: 'center' as const,
+            render: (r: EarningsEvent) =>
+              r.blackout_active ? (
+                <button
+                  type="button"
+                  className="v-btn-inspect-earnings"
+                  onClick={() => handleSimulateAnnouncement(r.id)}
+                  title="Simulate results announcement and lift Gate RC-09 blackout"
+                >
+                  ANNOUNCE &amp; LIFT →
+                </button>
+              ) : (
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Scheduled</span>
+              ),
+          },
+        ]
+      : []),
   ];
 
   // Columns for Reported Earnings & History

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
-import { isMockApiMode, verifyDemoPassphrase } from '../../utils/operatorAuth';
+import { api, ApiHttpError } from '../../api/client';
+import { isMockApiMode } from '../../utils/operatorAuth';
 import './OperatorUnlockModal.css';
 
 interface OperatorUnlockModalProps {
@@ -16,6 +17,7 @@ export function OperatorUnlockModal({
 }: OperatorUnlockModalProps) {
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,22 +41,39 @@ export function OperatorUnlockModal({
     onClose();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isVerifying) return;
     if (passphrase.length === 0) {
       setError('Enter the operator passphrase.');
       return;
     }
 
-    if (isMock && !verifyDemoPassphrase(passphrase)) {
-      setError('Invalid passphrase. Demo passphrase: vantage-admin');
-      return;
-    }
-
-    onUnlock(passphrase);
-    setPassphrase('');
+    setIsVerifying(true);
     setError(null);
-    onClose();
+    try {
+      await api.verifyOperatorToken(passphrase);
+      onUnlock(passphrase);
+      setPassphrase('');
+      setError(null);
+      onClose();
+    } catch (err: unknown) {
+      if (err instanceof ApiHttpError) {
+        if (err.status === 401) {
+          setError(isMock ? 'Invalid passphrase. Demo passphrase: vantage-admin' : 'Invalid operator passphrase.');
+        } else if (err.status === 429) {
+          setError('Too many failed attempts. Please wait 60 seconds and try again.');
+        } else if (err.status === 503) {
+          setError('Operator authentication is not configured on the backend.');
+        } else {
+          setError(err.detail || `Verification failed (HTTP ${err.status}).`);
+        }
+      } else {
+        setError('Unable to reach backend to verify credentials.');
+      }
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
@@ -113,11 +132,11 @@ export function OperatorUnlockModal({
           {error && <div className="v-unlock-error">{error}</div>}
 
           <div className="v-unlock-actions">
-            <button type="button" className="v-unlock-btn-cancel" onClick={handleClose}>
+            <button type="button" className="v-unlock-btn-cancel" onClick={handleClose} disabled={isVerifying}>
               Stay Read-Only
             </button>
-            <button type="submit" className="v-unlock-btn-submit">
-              Unlock
+            <button type="submit" className="v-unlock-btn-submit" disabled={isVerifying}>
+              {isVerifying ? 'Verifying…' : 'Unlock'}
             </button>
           </div>
         </form>

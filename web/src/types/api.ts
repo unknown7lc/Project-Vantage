@@ -434,4 +434,33 @@ export interface LiveArmResponse {
   armed_at: string;
 }
 
+export interface ConfigUpdateRequest {
+  value: number | string | boolean;
+  expected_version: number;
+  reason?: string | null;
+}
+
+export interface ConfigUpdateResponse {
+  status: 'APPLIED' | 'PENDING_CONFIRMATION';
+  entry: ConfigEntry;
+  change_request_id?: string | null;
+  expires_at?: string | null;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  ts: string;
+  actor: string;
+  action: string;
+  target?: string | null;
+  before?: unknown;
+  after?: unknown;
+  detail?: string | null;
+}
+
+export interface AuthVerifyResponse {
+  ok: boolean;
+  actor: string;
+}
+
 

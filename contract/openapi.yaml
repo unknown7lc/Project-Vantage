@@ -100,6 +100,32 @@ paths:
         '422':
           description: Value fails type, min/max, step or options validation
 
+  /auth/verify:
+    post:
+      summary: Verify operator admin Bearer credentials without mutating state
+      operationId: verifyAdminAuth
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          description: Admin credentials verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, actor]
+                properties:
+                  ok:
+                    type: boolean
+                  actor:
+                    type: string
+        '401':
+          description: Missing or invalid admin credentials
+        '429':
+          description: Too many failed admin authentication attempts
+        '503':
+          description: Admin authentication not configured on backend
+
   /audit:
     get:
       summary: Append-only audit trail of control actions (newest first)

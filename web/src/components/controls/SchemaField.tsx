@@ -6,7 +6,7 @@ import './SchemaField.css';
 
 interface SchemaFieldProps {
   entry: ConfigEntry;
-  onSave: (key: string, newValue: number | string | boolean, reason: string) => void;
+  onSave: (key: string, newValue: number | string | boolean, reason: string) => Promise<void> | void;
   disabled?: boolean;
 }
 
@@ -14,17 +14,30 @@ export function SchemaField({ entry, onSave, disabled = false }: SchemaFieldProp
   const [val, setVal] = useState<number | string | boolean>(entry.value);
   const [reason, setReason] = useState<string>('');
   const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
 
   const hasChanged = val !== entry.value;
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (isSaving) return;
     if (entry.level === 'sensitive' && !reason.trim()) {
       alert('Audit Requirement: Please provide a brief reason for changing sensitive configuration.');
       return;
     }
-    onSave(entry.key, val, reason.trim() || 'Updated via Web Control Console');
-    setIsEditing(false);
-    setReason('');
+    setIsSaving(true);
+    try {
+      await onSave(entry.key, val, reason.trim() || 'Updated via Web Control Console');
+      if (entry.level === 'sensitive') {
+        // Sensitive keys return 202 PENDING_CONFIRMATION; revert displayed value until Telegram /confirm
+        setVal(entry.value);
+      }
+      setIsEditing(false);
+      setReason('');
+    } catch {
+      // Keep editing state open so operator can retry or discard
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleReset = () => {
@@ -81,7 +94,7 @@ export function SchemaField({ entry, onSave, disabled = false }: SchemaFieldProp
               type="range"
               min={entry.min ?? 0}
               max={entry.max ?? 100}
-              step={(entry.max ?? 100) > 10 ? 1 : 0.05}
+              step={entry.step ?? ((entry.max ?? 100) > 10 ? 1 : 0.05)}
               value={Number(val)}
               disabled={disabled}
               onChange={(e) => {
@@ -98,7 +111,7 @@ export function SchemaField({ entry, onSave, disabled = false }: SchemaFieldProp
                 type="number"
                 min={entry.min ?? 0}
                 max={entry.max ?? 100}
-                step={(entry.max ?? 100) > 10 ? 1 : 0.05}
+                step={entry.step ?? ((entry.max ?? 100) > 10 ? 1 : 0.05)}
                 value={Number(val)}
                 disabled={disabled}
                 onChange={(e) => {
@@ -132,6 +145,26 @@ export function SchemaField({ entry, onSave, disabled = false }: SchemaFieldProp
             />
           </div>
         )}
+
+        {entry.type === 'select' && (
+          <div className="v-string-control">
+            <select
+              value={String(val)}
+              disabled={disabled}
+              onChange={(e) => {
+                setVal(e.target.value);
+                setIsEditing(true);
+              }}
+              className="v-string-box tnum"
+            >
+              {(entry.options ?? [String(val)]).map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Sensitive telegram warning & reason input when modified */}
@@ -153,10 +186,10 @@ export function SchemaField({ entry, onSave, disabled = false }: SchemaFieldProp
           />
 
           <div className="v-edit-btns">
-            <button type="button" onClick={handleSave} className="v-btn-save">
-              SAVE &amp; APPLY v{entry.version + 1}
+            <button type="button" onClick={handleSave} className="v-btn-save" disabled={isSaving}>
+              {isSaving ? 'SAVING…' : `SAVE & APPLY v${entry.version + 1}`}
             </button>
-            <button type="button" onClick={handleReset} className="v-btn-reset">
+            <button type="button" onClick={handleReset} className="v-btn-reset" disabled={isSaving}>
               DISCARD
             </button>
           </div>

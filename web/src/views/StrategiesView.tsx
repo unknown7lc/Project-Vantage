@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import type { ConfigEntry } from '../types/api';
+import { useEffect, useState } from 'react';
+import type { AuditLogEntry, ConfigEntry, ConfigUpdateResponse } from '../types/api';
+import { api, ApiHttpError } from '../api/client';
+import { isMockApiMode } from '../utils/operatorAuth';
 import { SchemaField } from '../components/controls/SchemaField';
 import { mockConfigAuditTrail } from '../mocks/audit';
 import { DenseTable, type Column } from '../components/common/DenseTable';
@@ -7,7 +9,12 @@ import { Badge } from '../components/common/Badge';
 
 interface StrategiesViewProps {
   configList?: ConfigEntry[];
-  onUpdateConfig?: (config: ConfigEntry[]) => void;
+  onSaveConfigKey?: (
+    key: string,
+    newValue: number | string | boolean,
+    expectedVersion: number,
+    reason: string
+  ) => Promise<ConfigUpdateResponse>;
   canMutate?: () => boolean;
   isReadOnly?: boolean;
 }
@@ -23,35 +30,79 @@ const GROUPS = [
 
 type GroupId = (typeof GROUPS)[number]['id'];
 
-export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isReadOnly = false }: StrategiesViewProps) {
+export function StrategiesView({
+  configList = [],
+  onSaveConfigKey,
+  canMutate,
+  isReadOnly = false,
+}: StrategiesViewProps) {
+  const isMock = isMockApiMode();
   const items = configList;
   const [activeGroup, setActiveGroup] = useState<GroupId>('all');
   const [search, setSearch] = useState<string>('');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'info' | 'danger' } | null>(null);
+  const [liveAudit, setLiveAudit] = useState<AuditLogEntry[]>([]);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
-  const handleSave = (key: string, newValue: number | string | boolean, reason: string) => {
-    if (canMutate && !canMutate()) return;
-    const updated = items.map((item) =>
-      item.key === key
-        ? {
-            ...item,
-            value: newValue,
-            version: item.version + 1,
-          }
-        : item
-    );
-    onUpdateConfig?.(updated);
+  useEffect(() => {
+    if (isMock || activeGroup !== 'audit' || isReadOnly) return;
+    let cancelled = false;
+    api
+      .getAudit(100)
+      .then((rows) => {
+        if (!cancelled) {
+          setAuditError(null);
+          setLiveAudit(rows);
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : 'Failed to load audit log.';
+        setAuditError(msg);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMock, activeGroup, isReadOnly]);
 
-    const changedItem = items.find((i) => i.key === key);
-    const isSensitive = changedItem?.level === 'sensitive';
+  const showNotice = (message: string, tone: 'info' | 'danger' = 'info') => {
+    setToast({ message, tone });
+    setTimeout(() => setToast(null), 6000);
+  };
 
-    if (isSensitive) {
-      setToast(`Dispatched Telegram Confirmation code for ${key} (v${(changedItem?.version ?? 0) + 1}). Pending approval.`);
-    } else {
-      setToast(`Successfully updated ${key} to ${String(newValue)} (v${(changedItem?.version ?? 0) + 1}). Reason: ${reason}`);
+  const handleSave = async (key: string, newValue: number | string | boolean, reason: string) => {
+    if (canMutate && !canMutate()) {
+      throw new Error('Operator unlock required');
     }
+    const targetItem = items.find((i) => i.key === key);
+    if (!targetItem || !onSaveConfigKey) return;
 
-    setTimeout(() => setToast(null), 5000);
+    try {
+      const res = await onSaveConfigKey(key, newValue, targetItem.version, reason);
+      if (res.status === 'PENDING_CONFIRMATION') {
+        const reqId = res.change_request_id ? ` [${res.change_request_id}]` : '';
+        showNotice(
+          `Telegram 2FA required for ${key}${reqId}. Approve via /confirm_${res.change_request_id ?? '<id>'} in Telegram (value remains ${String(res.entry.value)} until confirmed).`
+        );
+      } else {
+        showNotice(
+          `Updated ${key} to ${String(res.entry.value)} (v${res.entry.version}). Reason: ${reason}`
+        );
+      }
+    } catch (err: unknown) {
+      if (err instanceof ApiHttpError) {
+        if (err.status === 409) {
+          showNotice(`Version conflict on ${key}: someone else updated it. Reloaded latest values.`, 'danger');
+        } else if (err.status === 422) {
+          showNotice(`Validation failed for ${key}: ${err.detail || err.message}`, 'danger');
+        } else {
+          showNotice(err.detail || err.message, 'danger');
+        }
+      } else {
+        showNotice(err instanceof Error ? err.message : `Failed to update ${key}.`, 'danger');
+      }
+      throw err;
+    }
   };
 
   const filteredItems = items.filter((item) => {
@@ -64,7 +115,7 @@ export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isR
     return matchesGroup && matchesSearch;
   });
 
-  const auditColumns: Column<(typeof mockConfigAuditTrail)[0]>[] = [
+  const mockAuditColumns: Column<(typeof mockConfigAuditTrail)[0]>[] = [
     {
       key: 'id',
       header: 'Audit ID',
@@ -120,15 +171,66 @@ export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isR
     },
   ];
 
+  const liveAuditColumns: Column<AuditLogEntry>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      width: '70px',
+      render: (a) => <span className="tnum" style={{ color: 'var(--text-muted)' }}>#{a.id}</span>,
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      render: (a) => <Badge variant="neutral">{a.action}</Badge>,
+    },
+    {
+      key: 'target',
+      header: 'Target',
+      render: (a) => <strong className="tnum">{a.target ?? '—'}</strong>,
+    },
+    {
+      key: 'before',
+      header: 'Before',
+      align: 'right',
+      render: (a) => <span className="tnum" style={{ color: 'var(--loss)' }}>{a.before !== null && a.before !== undefined ? JSON.stringify(a.before) : '—'}</span>,
+    },
+    {
+      key: 'after',
+      header: 'After',
+      align: 'right',
+      render: (a) => <span className="tnum" style={{ color: 'var(--gain)' }}>{a.after !== null && a.after !== undefined ? JSON.stringify(a.after) : '—'}</span>,
+    },
+    {
+      key: 'actor',
+      header: 'Actor',
+      render: (a) => <Badge variant="neutral">{a.actor}</Badge>,
+    },
+    {
+      key: 'detail',
+      header: 'Detail',
+      render: (a) => <span style={{ color: 'var(--text-secondary)' }}>{a.detail ?? '—'}</span>,
+    },
+    {
+      key: 'ts',
+      header: 'Timestamp (IST)',
+      align: 'right',
+      render: (a) => (
+        <span className="tnum" style={{ color: 'var(--text-muted)' }}>
+          {new Date(a.ts).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false })}
+        </span>
+      ),
+    },
+  ];
+
   return (
     <div className="v-strategies-view">
       {/* Toast Notification */}
       {toast && (
         <div
           style={{
-            backgroundColor: 'var(--accent-subtle)',
-            border: '1px solid var(--accent-border)',
-            color: 'var(--accent)',
+            backgroundColor: toast.tone === 'danger' ? 'var(--loss-subtle)' : 'var(--accent-subtle)',
+            border: `1px solid ${toast.tone === 'danger' ? 'var(--loss-border)' : 'var(--accent-border)'}`,
+            color: toast.tone === 'danger' ? 'var(--loss)' : 'var(--accent)',
             padding: 'var(--space-2) var(--space-4)',
             borderRadius: 'var(--radius-sm)',
             fontSize: '12px',
@@ -138,8 +240,8 @@ export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isR
             gap: '8px',
           }}
         >
-          <span>ℹ️</span>
-          <span>{toast}</span>
+          <span>{toast.tone === 'danger' ? '⚠️' : 'ℹ️'}</span>
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -201,11 +303,28 @@ export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isR
             <span className="tnum" style={{ color: 'var(--text-secondary)' }}>VERSIONED POSTGRES AUDIT TRAIL</span>
           </div>
           <div className="panel-body" style={{ padding: 0 }}>
-            <DenseTable
-              columns={auditColumns}
-              data={mockConfigAuditTrail}
-              rowKey={(a) => a.id}
-            />
+            {isMock ? (
+              <DenseTable
+                columns={mockAuditColumns}
+                data={mockConfigAuditTrail}
+                rowKey={(a) => a.id}
+              />
+            ) : isReadOnly ? (
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                Unlock Operator controls to view the live Postgres audit trail.
+              </div>
+            ) : auditError ? (
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--loss)', fontSize: '12px' }}>
+                {auditError}
+              </div>
+            ) : (
+              <DenseTable
+                columns={liveAuditColumns}
+                data={liveAudit}
+                rowKey={(a) => String(a.id)}
+                emptyMessage="No audit log entries recorded yet."
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -231,4 +350,3 @@ export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isR
     </div>
   );
 }
-

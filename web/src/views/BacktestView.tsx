@@ -3,6 +3,7 @@ import { Badge } from '../components/common/Badge';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { PnlDisplay } from '../components/common/PnlDisplay';
 import { paiseToInr } from '../utils/format';
+import { isMockApiMode } from '../utils/operatorAuth';
 import { mockBacktestDetails } from '../mocks/fixtures';
 import type {
   BacktestSummary,
@@ -28,6 +29,7 @@ export function BacktestView({
   onSaveNewRun,
   canMutate,
 }: BacktestViewProps) {
+  const isMock = isMockApiMode();
   const [activeTab, setActiveTab] = useState<SubTabId>('equity');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [tradeSearch, setTradeSearch] = useState<string>('');
@@ -308,6 +310,19 @@ export function BacktestView({
     },
   ];
 
+  if (!isMock && runs.length === 0 && !detail) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">Phase 7 Backtest Lab &amp; Equity Curves</span>
+        </div>
+        <div className="panel-body" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+          Live backtest telemetry endpoints (<code>/api/v1/backtest/*</code>) are not yet available from the backend. Historical simulation controls are disabled in live paper-trading mode.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="v-backtest">
       {/* 1. Top Header Strip */}
@@ -322,16 +337,18 @@ export function BacktestView({
           </div>
         </div>
 
-        <div className="backtest-actions">
-          <button
-            type="button"
-            className="backtest-run-btn"
-            onClick={() => setIsModalOpen(true)}
-            title="Configure and trigger a new historical simulation"
-          >
-            + RUN SIMULATION
-          </button>
-        </div>
+        {isMock && (
+          <div className="backtest-actions">
+            <button
+              type="button"
+              className="backtest-run-btn"
+              onClick={() => setIsModalOpen(true)}
+              title="Configure and trigger a new historical simulation"
+            >
+              + RUN SIMULATION
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Run Selector Chips */}
@@ -922,7 +939,7 @@ export function BacktestView({
       )}
 
       {/* Simulation Parameter Modal */}
-      {isModalOpen && (
+      {isMock && isModalOpen && (
         <div className="bt-modal-backdrop" onClick={() => !isSimulating && setIsModalOpen(false)}>
           <div className="bt-modal" onClick={(e) => e.stopPropagation()}>
             <div className="bt-modal__header">
