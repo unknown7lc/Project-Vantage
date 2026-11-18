@@ -50,6 +50,10 @@ export function AppHeader({
   }, []);
 
   const handleKillClick = () => {
+    if (!isOperatorUnlocked) {
+      onKillSwitch?.();
+      return;
+    }
     if (!killArmed) {
       setKillArmed(true);
       setTimeout(() => setKillArmed(false), 5000);

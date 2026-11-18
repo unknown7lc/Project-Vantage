@@ -679,6 +679,7 @@ export function VantageShell() {
               <RiskView
                 riskMetrics={riskMetrics}
                 onUpdateRiskMetrics={handleUpdateRiskMetrics}
+                canMutate={requireOperator}
                 portfolio={portfolio}
               />
             )}
