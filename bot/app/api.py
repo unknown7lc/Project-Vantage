@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func, select, text
+from sqlalchemy import String, and_, cast, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -433,16 +433,27 @@ def get_news(
     session: Session = Depends(get_session),
 ) -> list[NewsItemResponse]:
     """Retrieve scored financial news items conforming to OpenAPI NewsItem schema."""
-    query = (
-        select(NewsItem, NewsScore)
-        .outerjoin(NewsScore, NewsScore.news_id == NewsItem.id)
-        .where(NewsItem.is_duplicate.is_(False))
-    )
-
     if ticker:
         sym = ticker.upper()
-        query = query.where(
-            (NewsItem.primary_ticker == sym) | (NewsScore.ticker == sym)
+        # Join specifically matching scores for this symbol
+        query = (
+            select(NewsItem, NewsScore)
+            .outerjoin(
+                NewsScore,
+                and_(NewsScore.news_id == NewsItem.id, NewsScore.ticker == sym),
+            )
+            .where(
+                NewsItem.is_duplicate.is_(False),
+                (NewsItem.primary_ticker == sym)
+                | (NewsScore.ticker == sym)
+                | (cast(NewsItem.tickers, String).like(f'%"{sym}"%')),
+            )
+        )
+    else:
+        query = (
+            select(NewsItem, NewsScore)
+            .outerjoin(NewsScore, NewsScore.news_id == NewsItem.id)
+            .where(NewsItem.is_duplicate.is_(False))
         )
 
     if since:
@@ -454,11 +465,20 @@ def get_news(
 
     results: list[NewsItemResponse] = []
     for item, score in rows:
-        target_ticker = (
-            score.ticker
-            if score
-            else (item.primary_ticker or (item.tickers[0] if item.tickers else "NIFTY50"))
-        )
+        if ticker:
+            sym = ticker.upper()
+            if score:
+                target_ticker = score.ticker
+            elif item.tickers and sym in item.tickers:
+                target_ticker = sym
+            else:
+                target_ticker = item.primary_ticker or "NIFTY50"
+        else:
+            target_ticker = (
+                score.ticker
+                if score
+                else (item.primary_ticker or (item.tickers[0] if item.tickers else "NIFTY50"))
+            )
         sentiment_score = float(score.sentiment_score) if score else 0.0
         sentiment_label = score.sentiment_label if score else "NEUTRAL"
         materiality = score.materiality if score else "LOW"

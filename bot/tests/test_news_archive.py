@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from app.models import Base, NewsItem
+from app.models import Base, NewsItem, NewsScore
 from app.news.archive import (
     export_news_to_parquet,
     load_news_parquet,
@@ -165,3 +165,47 @@ def test_prune_old_news():
     remaining = session.scalars(select(NewsItem)).all()
     assert len(remaining) == 1
     assert remaining[0].id == "n2"
+
+
+def test_prune_old_news_preserves_news_scores():
+    session = make_test_db()
+    now = datetime.now(UTC)
+
+    # News item from 80 days ago
+    old_item = NewsItem(
+        id="news_to_prune",
+        title="Historical Q1 result",
+        source="Reuters",
+        published_at=now - timedelta(days=80),
+        fetched_at=now - timedelta(days=80),
+        tickers=["RELIANCE"],
+        is_relevant=True,
+    )
+    # Scored record referencing this news item
+    score = NewsScore(
+        id="score_permanent",
+        news_id="news_to_prune",
+        ticker="RELIANCE",
+        sentiment_score=0.75,
+        sentiment_label="BULLISH",
+        materiality="HIGH",
+        event_type="EARNINGS",
+        horizon="INTRADAY",
+        confidence=0.9,
+        rationale="Strong refinery margin beat.",
+    )
+    session.add_all([old_item, score])
+    session.commit()
+
+    # Prune news older than 60 days
+    pruned = prune_old_news(session, retention_days=60)
+    assert pruned == 1
+
+    # Raw news item must be pruned
+    assert session.scalar(select(NewsItem).where(NewsItem.id == "news_to_prune")) is None
+
+    # Score must be preserved forever per Master Plan retention specs
+    preserved_score = session.scalar(select(NewsScore).where(NewsScore.id == "score_permanent"))
+    assert preserved_score is not None
+    assert preserved_score.news_id == "news_to_prune"
+    assert preserved_score.ticker == "RELIANCE"

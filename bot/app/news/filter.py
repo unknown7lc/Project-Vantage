@@ -72,6 +72,7 @@ class NewsRelevanceFilter:
         title: str,
         text: str | None,
         entity_result: EntityLinkResult,
+        category: str = "BUSINESS_NEWS",
     ) -> tuple[bool, str]:
         """Evaluates relevance of a news item.
 
@@ -82,19 +83,16 @@ class NewsRelevanceFilter:
         if not title or len(title.strip()) < self.min_title_length:
             return False, "title_too_short"
 
-        combined = f"{title}\n{text}" if text else title
+        # Official regulator or exchange announcements are always relevant
+        if category in ("REGULATOR", "EXCHANGE"):
+            return True, f"official_category:{category}"
 
-        # 2. Check noise patterns (unless explicitly linked to NIFTY 50 ticker)
-        if not entity_result.tickers:
-            for np in self.noise_patterns:
-                if np.search(combined):
-                    return False, "noise_keyword_detected"
-
-        # 3. Direct NIFTY 50 entity match
+        # 2. Direct NIFTY 50 entity match
         if entity_result.tickers:
             return True, f"linked_tickers:{','.join(entity_result.tickers)}"
 
-        # 4. Macroeconomic / Market indicator match
+        # 3. Macroeconomic / Market indicator match
+        combined = f"{title}\n{text}" if text else title
         matched_macro: list[str] = []
         for mp in self.macro_patterns:
             match = mp.search(combined)
@@ -103,6 +101,11 @@ class NewsRelevanceFilter:
 
         if matched_macro:
             return True, f"macro_keywords:{','.join(matched_macro[:3])}"
+
+        # 4. Check noise patterns on unlinked, non-macro items
+        for np in self.noise_patterns:
+            if np.search(title):
+                return False, "noise_keyword_detected"
 
         # 5. Default: irrelevant / unlinked general prose
         return False, "unlinked_non_macro"

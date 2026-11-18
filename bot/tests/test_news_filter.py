@@ -53,6 +53,21 @@ def test_filter_rejects_noise_and_lifestyle():
         assert reason in ("noise_keyword_detected", "unlinked_non_macro")
 
 
+def test_filter_accepts_regulator_and_exchange_category_unconditionally():
+    flt = NewsRelevanceFilter()
+    unlinked = EntityLinkResult(primary_ticker=None, tickers=[])
+
+    # SEBI circular mentioning cricket betting platforms must NOT be discarded
+    is_rel, reason = flt.is_relevant(
+        title="SEBI cautions investors against unregulated cricket betting and derivative tips",
+        text="Market surveillance detected illicit schemes targeting retail accounts.",
+        entity_result=unlinked,
+        category="REGULATOR",
+    )
+    assert is_rel is True
+    assert "official_category" in reason
+
+
 def test_filter_rejects_very_short_headlines():
     flt = NewsRelevanceFilter()
     unlinked = EntityLinkResult(primary_ticker=None, tickers=[])

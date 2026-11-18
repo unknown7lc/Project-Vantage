@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import NewsItem
-from app.news.dedupe import NewsDeduplicator
+from app.news.dedupe import NewsDeduplicator, clean_title_for_similarity
 from app.news.entity_linker import NewsEntityLinker
 from app.news.filter import NewsRelevanceFilter
 from app.news.models import (
@@ -18,7 +18,7 @@ from app.news.models import (
     ProcessedNewsItem,
     RawNewsItem,
 )
-from app.news.normalizer import normalize_news_item
+from app.news.normalizer import compute_sha256, normalize_news_item
 from app.news.sources import NewsFetcher
 
 logger = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ class NewsIngestionPipeline:
                 if row.fetched_at.tzinfo
                 else row.fetched_at.replace(tzinfo=UTC)
             )
+            title_hash = compute_sha256(clean_title_for_similarity(row.title))
             recent.append(
                 NormalizedNewsItem(
                     id=row.id,
@@ -76,7 +77,7 @@ class NewsIngestionPipeline:
                     url=row.url,
                     canonical_url=row.url,
                     url_hash=row.url_hash,
-                    title_hash="",
+                    title_hash=title_hash,
                     published_at=pub,
                     fetched_at=fetched,
                     category=row.category,
@@ -99,39 +100,7 @@ class NewsIngestionPipeline:
         normalized_items: list[NormalizedNewsItem] = []
         for raw in raw_items:
             try:
-                # Use pubDate from raw_payload if published_at is not already a datetime
-                pub_val = raw.published_at or raw.raw_payload.get("pubDate")
-                raw_with_date = RawNewsItem(
-                    source=raw.source,
-                    title=raw.title,
-                    url=raw.url,
-                    published_at=pub_val if isinstance(pub_val, datetime) else None,
-                    summary=raw.summary,
-                    content=raw.content,
-                    category=raw.category,
-                    raw_payload=raw.raw_payload,
-                )
-                norm = normalize_news_item(raw_with_date, fetched_at=fetched_at)
-                # If pubDate was a string in raw_payload, normalize_news_item parsed it
-                if not raw.published_at and raw.raw_payload.get("pubDate"):
-                    from app.news.normalizer import parse_datetime
-
-                    parsed_pub = parse_datetime(raw.raw_payload["pubDate"], fallback=fetched_at)
-                    norm = NormalizedNewsItem(
-                        id=norm.id,
-                        source=norm.source,
-                        title=norm.title,
-                        cleaned_title=norm.cleaned_title,
-                        summary=norm.summary,
-                        content=norm.content,
-                        url=norm.url,
-                        canonical_url=norm.canonical_url,
-                        url_hash=norm.url_hash,
-                        title_hash=norm.title_hash,
-                        published_at=parsed_pub,
-                        fetched_at=norm.fetched_at,
-                        category=norm.category,
-                    )
+                norm = normalize_news_item(raw, fetched_at=fetched_at)
                 normalized_items.append(norm)
             except Exception as exc:
                 stats.errors.append(f"Normalization error for '{raw.title[:40]}': {exc}")
@@ -157,7 +126,7 @@ class NewsIngestionPipeline:
 
             # Relevance filtering
             is_relevant, _ = self.relevance_filter.is_relevant(
-                norm.title, text_for_linking, entity_res
+                norm.title, text_for_linking, entity_res, category=norm.category
             )
             if is_relevant:
                 stats.relevant_count += 1
@@ -197,15 +166,34 @@ class NewsIngestionPipeline:
         processed_items: Sequence[ProcessedNewsItem],
     ) -> int:
         """Persists processed news items to the database in a single transaction."""
+        if not processed_items:
+            return 0
+
+        # Query existing hashes and IDs in one round trip instead of N individual queries
+        url_hashes = {item.url_hash for item in processed_items if item.url_hash}
+        item_ids = {item.id for item in processed_items}
+
+        existing_hashes: set[str] = set()
+        if url_hashes:
+            stmt = select(NewsItem.url_hash).where(NewsItem.url_hash.in_(url_hashes))
+            existing_hashes = set(session.scalars(stmt).all())
+
+        existing_ids: set[str] = set()
+        if item_ids:
+            stmt = select(NewsItem.id).where(NewsItem.id.in_(item_ids))
+            existing_ids = set(session.scalars(stmt).all())
+
+        seen_hashes = set(existing_hashes)
         persisted = 0
+
         for item in processed_items:
-            # Avoid duplicate primary key or duplicate exact URL insertion
+            if item.id in existing_ids:
+                continue
+            if item.url_hash and item.url_hash in seen_hashes:
+                continue
+
             if item.url_hash:
-                existing = session.scalar(
-                    select(NewsItem).where(NewsItem.url_hash == item.url_hash).limit(1)
-                )
-                if existing:
-                    continue
+                seen_hashes.add(item.url_hash)
 
             db_item = NewsItem(
                 id=item.id,

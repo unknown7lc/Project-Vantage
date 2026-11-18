@@ -124,6 +124,29 @@ def test_entity_linker_false_positive_prevention():
     res_lt = linker.link(text_lt)
     assert "LT" not in res_lt.tickers
 
+    # LT military/governmental titles should NOT link to Larsen & Toubro
+    res_lt_gov = linker.link("LT GOVERNOR VK SAXENA CLEARS LAND ACQUISITION IN DELHI")
+    assert "LT" not in res_lt_gov.tickers
+    res_lt_gen = linker.link("LT Gen Manoj Pande addresses annual army commanders conference")
+    assert "LT" not in res_lt_gen.tickers
+
+    # General market exchange mentions should NOT link to stock BSE Limited
+    res_bse_sensex = linker.link("Nifty, BSE Sensex settle flat after volatile trading session")
+    assert "BSE" not in res_bse_sensex.tickers
+    res_bse_fii = linker.link("FIIs sell shares worth Rs 2,500 crore on BSE and NSE today")
+    assert "BSE" not in res_bse_fii.tickers
+
+    # Legitimate corporate news for BSE Limited and L&T should match
+    res_bse_co = linker.link("BSE Limited reports record quarterly net profit")
+    assert res_bse_co.primary_ticker == "BSE"
+    res_bse_shares = linker.link("BSE shares surge 8% following transaction fee revision")
+    assert res_bse_shares.primary_ticker == "BSE"
+
+    res_lt_co = linker.link("L&T secures Rs 4,500 crore offshore power grid order")
+    assert res_lt_co.primary_ticker == "LT"
+    res_lt_direct = linker.link("LT reports 18% jump in consolidated quarterly profit")
+    assert res_lt_direct.primary_ticker == "LT"
+
 
 def test_entity_linker_primary_ticker_precedence():
     linker = NewsEntityLinker()
@@ -134,3 +157,12 @@ def test_entity_linker_primary_ticker_precedence():
     res = linker.link(headline, body)
     assert res.primary_ticker == "TCS"
     assert "INFY" in res.tickers
+
+    # First appearing company in headline takes primary precedence regardless of rule length
+    res_steel_first = linker.link("Tata Steel and Tata Motors report quarterly earnings")
+    assert res_steel_first.primary_ticker == "TATASTEEL"
+    assert "TMPV" in res_steel_first.tickers
+
+    res_motors_first = linker.link("Tata Motors and Tata Consumer report quarterly earnings")
+    assert res_motors_first.primary_ticker == "TMPV"
+    assert "TATACONSUM" in res_motors_first.tickers

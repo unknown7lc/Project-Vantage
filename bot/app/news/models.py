@@ -15,7 +15,7 @@ class RawNewsItem:
     source: str
     title: str
     url: str | None = None
-    published_at: datetime | None = None
+    published_at: datetime | str | None = None
     summary: str | None = None
     content: str | None = None
     category: str = "BUSINESS_NEWS"

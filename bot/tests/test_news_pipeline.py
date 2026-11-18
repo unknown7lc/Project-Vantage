@@ -142,3 +142,65 @@ def test_pipeline_cross_run_deduplication():
     assert rows[0].is_duplicate is False
     assert rows[1].is_duplicate is True
     assert rows[1].duplicate_of_id == rows[0].id
+
+
+def test_pipeline_exact_title_hash_cross_run_dedupe():
+    session = make_test_db()
+    pipeline = NewsIngestionPipeline()
+    now = datetime(2026, 11, 18, 12, 0, 0, tzinfo=UTC)
+
+    # Item in DB with no URL (or distinct URL)
+    item1 = [
+        RawNewsItem(
+            source="FeedA",
+            title="RBI keeps repo rate unchanged at 6.5%",
+            url="https://feeda.test/article1",
+            published_at=now,
+        )
+    ]
+    pipeline.run(session, pre_fetched_items=item1)
+
+    # Subsequent run with identical title from different source
+    item2 = [
+        RawNewsItem(
+            source="FeedB",
+            title="RBI keeps repo rate unchanged at 6.5%",
+            url="https://feedb.test/article2",
+            published_at=now + timedelta(hours=1),
+        )
+    ]
+    stats2 = pipeline.run(session, pre_fetched_items=item2)
+    assert stats2.duplicate_count == 1
+    assert stats2.persisted_count == 1
+
+    rows = session.scalars(select(NewsItem).order_by(NewsItem.published_at.asc())).all()
+    assert len(rows) == 2
+    assert rows[1].is_duplicate is True
+    assert rows[1].duplicate_of_id == rows[0].id
+
+
+def test_pipeline_in_batch_duplicate_url_handling():
+    session = make_test_db()
+    pipeline = NewsIngestionPipeline()
+    now = datetime(2026, 11, 18, 12, 0, 0, tzinfo=UTC)
+
+    # Two items in the same batch with the exact same URL
+    items = [
+        RawNewsItem(
+            source="FeedA",
+            title="TCS announces large banking deal",
+            url="https://deal.test/contract1",
+            published_at=now,
+        ),
+        RawNewsItem(
+            source="FeedA_Mirror",
+            title="TCS announces large banking deal mirror",
+            url="https://deal.test/contract1",
+            published_at=now + timedelta(minutes=5),
+        ),
+    ]
+    stats = pipeline.run(session, pre_fetched_items=items)
+    # The duplicate url_hash in batch must be prevented from duplicate insertion
+    assert stats.persisted_count == 1
+    db_items = session.scalars(select(NewsItem)).all()
+    assert len(db_items) == 1

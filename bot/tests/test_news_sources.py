@@ -52,6 +52,7 @@ def test_parse_feed_xml_rss2():
     assert i1.source == "Economic Times"
     assert "Reliance Industries Q2 net profit" in i1.title
     assert i1.url == "https://economictimes.com/reliance-q2-earnings"
+    assert i1.published_at == "Mon, 18 Nov 2026 10:30:00 +0530"
     assert i1.raw_payload.get("pubDate") == "Mon, 18 Nov 2026 10:30:00 +0530"
     assert "Full article text" in (i1.content or "")
 
@@ -69,6 +70,7 @@ def test_parse_feed_xml_atom():
     assert entry.title == "Infosys completes share buyback program"
     assert entry.url == "https://example.com/infosys-buyback"
     assert entry.category == "EXCHANGE"
+    assert entry.published_at == "2026-11-18T11:45:00Z"
     assert entry.raw_payload.get("pubDate") == "2026-11-18T11:45:00Z"
 
 
@@ -77,6 +79,20 @@ def test_parse_feed_xml_malformed_xml():
     items = parse_feed_xml(malformed, source_name="Broken Feed")
     assert items == []
     assert parse_feed_xml("", source_name="Empty") == []
+
+
+def test_parse_feed_xml_resilient_to_broken_bytes():
+    # Byte string containing invalid UTF-8 byte (\x80)
+    broken_xml_bytes = (
+        b"<?xml version=\"1.0\" encoding=\"utf-8\"?>"
+        b"<rss version=\"2.0\"><channel><item>"
+        b"<title>Special Dividend \x80 Payout Announced</title>"
+        b"<link>https://example.com/div</link>"
+        b"</item></channel></rss>"
+    )
+    items = parse_feed_xml(broken_xml_bytes, source_name="Legacy Feed")
+    assert len(items) == 1
+    assert "Special Dividend" in items[0].title
 
 
 def test_fetcher_with_mock_client():

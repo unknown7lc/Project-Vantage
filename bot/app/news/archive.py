@@ -51,6 +51,7 @@ def compute_file_sha256(path: Path | str) -> str:
 def export_news_to_parquet(
     session: Session,
     archive_dir: Path | str = DEFAULT_NEWS_ARCHIVE_DIR,
+    since_date: datetime | None = None,
     before_date: datetime | None = None,
     remove_from_db: bool = False,
 ) -> Path | None:
@@ -59,6 +60,10 @@ def export_news_to_parquet(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     query = select(NewsItem).order_by(NewsItem.published_at.asc())
+    if since_date is not None:
+        if since_date.tzinfo is None:
+            since_date = since_date.replace(tzinfo=UTC)
+        query = query.where(NewsItem.published_at >= since_date)
     if before_date is not None:
         if before_date.tzinfo is None:
             before_date = before_date.replace(tzinfo=UTC)

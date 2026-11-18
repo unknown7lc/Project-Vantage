@@ -48,6 +48,18 @@ def main() -> None:
         help="Retention period in days for raw news in database (default 60).",
     )
     parser.add_argument(
+        "--since-date",
+        type=str,
+        default=None,
+        help="Optional ISO/YYYY-MM-DD start timestamp for selective export.",
+    )
+    parser.add_argument(
+        "--before-date",
+        type=str,
+        default=None,
+        help="Optional ISO/YYYY-MM-DD end timestamp for selective export.",
+    )
+    parser.add_argument(
         "--prune-db",
         action="store_true",
         help="Prune news older than retention period from database after export.",
@@ -60,14 +72,27 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    since_dt = (
+        datetime.fromisoformat(args.since_date).replace(tzinfo=UTC)
+        if args.since_date
+        else None
+    )
+    before_dt = (
+        datetime.fromisoformat(args.before_date).replace(tzinfo=UTC)
+        if args.before_date
+        else None
+    )
+
     SessionLocal = get_sessionmaker()
     with SessionLocal() as session:
         cutoff = datetime.now(UTC) - timedelta(days=args.retention_days)
+        target_before = before_dt or (cutoff if args.prune_db else None)
         log.info("Exporting news items to Parquet archive in %s...", args.archive_dir)
         exported_path = export_news_to_parquet(
             session=session,
             archive_dir=args.archive_dir,
-            before_date=cutoff if args.prune_db else None,
+            since_date=since_dt,
+            before_date=target_before,
             remove_from_db=args.prune_db,
         )
 

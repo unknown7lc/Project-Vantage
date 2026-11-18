@@ -123,14 +123,33 @@ def test_get_news_filters_by_ticker(client, session):
         is_relevant=True,
         is_duplicate=False,
     )
-    session.add_all([item_rel, item_tcs])
+    item_multi = NewsItem(
+        id="n_multi",
+        title="Reliance and Infosys announce strategic cloud infrastructure collaboration",
+        source="Bloomberg",
+        published_at=now - timedelta(minutes=30),
+        fetched_at=now,
+        primary_ticker="RELIANCE",
+        tickers=["RELIANCE", "INFY"],
+        is_relevant=True,
+        is_duplicate=False,
+    )
+    session.add_all([item_rel, item_tcs, item_multi])
     session.commit()
 
     resp = client.get("/api/v1/news?ticker=RELIANCE")
     assert resp.status_code == 200
     items = resp.json()
-    assert len(items) == 1
-    assert items[0]["ticker"] == "RELIANCE"
+    assert len(items) == 2
+    assert all(i["ticker"] == "RELIANCE" for i in items)
+
+    # Querying by secondary linked ticker must also return the collaboration article
+    resp_infy = client.get("/api/v1/news?ticker=INFY")
+    assert resp_infy.status_code == 200
+    infy_items = resp_infy.json()
+    assert len(infy_items) == 1
+    assert infy_items[0]["id"] == "n_multi"
+    assert infy_items[0]["ticker"] == "INFY"
 
 
 def test_get_news_limit_and_since(client, session):

@@ -68,11 +68,6 @@ def upgrade() -> None:
             "sentiment_label IN ('BULLISH', 'BEARISH', 'NEUTRAL')",
             name=op.f("ck_news_scores_sentiment_label"),
         ),
-        sa.ForeignKeyConstraint(
-            ["news_id"],
-            ["news_items.id"],
-            name=op.f("fk_news_scores_news_id_news_items"),
-        ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_news_scores")),
     )
     with op.batch_alter_table("news_scores", schema=None) as batch_op:

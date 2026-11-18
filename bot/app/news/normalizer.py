@@ -114,6 +114,9 @@ def parse_datetime(
     if not date_str:
         return fallback
 
+    # Normalize named timezones common in Indian feeds (IST -> +0530)
+    date_str = re.sub(r"\bIST\b", "+0530", date_str)
+
     # 1. Try RFC 2822 / RFC 822 (standard RSS pubDate)
     with contextlib.suppress(Exception):
         parsed_dt = email.utils.parsedate_to_datetime(date_str)
@@ -154,7 +157,8 @@ def normalize_news_item(
     url_hash = compute_sha256(canonical_url) if canonical_url else None
     title_hash = compute_sha256(cleaned_title.lower())
 
-    published_at = parse_datetime(raw.published_at, fallback=fetched_at)
+    pub_val = raw.published_at or (raw.raw_payload.get("pubDate") if raw.raw_payload else None)
+    published_at = parse_datetime(pub_val, fallback=fetched_at)
 
     return NormalizedNewsItem(
         id=uid,

@@ -435,7 +435,7 @@ class NewsScore(Base):
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
-    news_id: Mapped[str] = mapped_column(ForeignKey("news_items.id"), index=True)
+    news_id: Mapped[str] = mapped_column(String(40), index=True)
     ticker: Mapped[str] = mapped_column(String(32), index=True)
     sentiment_score: Mapped[Decimal] = mapped_column(Numeric(4, 2))
     sentiment_label: Mapped[str] = mapped_column(String(16))

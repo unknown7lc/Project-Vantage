@@ -71,6 +71,8 @@ NIFTY50_ALIASES: dict[str, list[str]] = {
         "Bombay Stock Exchange",
         "BSE Limited",
         "BSE Ltd",
+        "BSE shares",
+        "BSE stock",
     ],
     "CIPLA": [
         "Cipla Limited",
@@ -180,6 +182,8 @@ NIFTY50_ALIASES: dict[str, list[str]] = {
         "Larsen & Toubro",
         "Larsen and Toubro",
         "L&T",
+        "LT shares",
+        "LT stock",
         "S. N. Subrahmanyan",
     ],
     "M&M": [
@@ -301,7 +305,7 @@ NIFTY50_ALIASES: dict[str, list[str]] = {
 SAFE_UPPERCASE_TICKERS = frozenset({
     "ADANIENT", "ADANIPORTS", "APOLLOHOSP", "ASIANPAINT", "AXISBANK",
     "BAJAJ-AUTO", "BAJFINANCE", "BAJAJFINSV", "BEL", "BHARTIARTL",
-    "BSE", "CIPLA", "COALINDIA", "DRREDDY", "EICHERMOT", "ETERNAL",
+    "CIPLA", "COALINDIA", "DRREDDY", "EICHERMOT", "ETERNAL",
     "GRASIM", "HCLTECH", "HDFCBANK", "HDFCLIFE", "HINDALCO", "HINDUNILVR",
     "ICICIBANK", "INDIGO", "INFY", "ITC", "JIOFIN", "JSWSTEEL", "KOTAKBANK",
     "LT", "M&M", "MARUTI", "MAXHEALTH", "NESTLEIND", "NTPC", "ONGC",
@@ -328,9 +332,16 @@ def _build_compiled_rules() -> list[AliasRule]:
 
     # 2. Add exact uppercase ticker symbols as strict uppercase boundary matches
     for ticker in SAFE_UPPERCASE_TICKERS:
-        escaped = re.escape(ticker)
-        # Ticker symbols MUST match exact uppercase to prevent English word collisions
-        pattern = re.compile(rf"\b{escaped}\b")
+        if ticker == "LT":
+            # Exclude military/governmental titles (Lt Gen, Lt Governor) and financial terms
+            lt_excluded = (
+                r"Gen|General|Governor|Gov|Col|Colonel|"
+                r"term|rating|ratings|debt|view|capital\s+gains"
+            )
+            pattern = re.compile(rf"\bLT\b(?!\s+(?i:{lt_excluded})\b)")
+        else:
+            escaped = re.escape(ticker)
+            pattern = re.compile(rf"\b{escaped}\b")
         rules.append(AliasRule(pattern, ticker, ticker, False))
 
     # 3. Sort rules: multi-word first, then by alias string length descending
@@ -354,34 +365,40 @@ class NewsEntityLinker:
         matched_tickers: set[str] = set()
         matched_aliases: dict[str, list[str]] = {}
         ticker_counts: dict[str, int] = {}
-        title_matches: list[str] = []
+        first_title_pos: dict[str, int] = {}
+        first_text_pos: dict[str, int] = {}
 
         for rule in self.rules:
-            # Check title first to record prominence
-            title_finds = rule.pattern.findall(title)
-            if title_finds:
-                if rule.ticker not in title_matches:
-                    title_matches.append(rule.ticker)
+            # Check title first to record prominence and earliest character position
+            for m in rule.pattern.finditer(title):
+                ticker = rule.ticker
+                if ticker not in first_title_pos or m.start() < first_title_pos[ticker]:
+                    first_title_pos[ticker] = m.start()
 
             # Check full text
-            finds = rule.pattern.findall(combined_text)
-            if finds:
-                matched_tickers.add(rule.ticker)
-                matched_aliases.setdefault(rule.ticker, []).append(rule.alias)
-                ticker_counts[rule.ticker] = ticker_counts.get(rule.ticker, 0) + len(finds)
+            for m in rule.pattern.finditer(combined_text):
+                ticker = rule.ticker
+                matched_tickers.add(ticker)
+                matched_aliases.setdefault(ticker, []).append(rule.alias)
+                ticker_counts[ticker] = ticker_counts.get(ticker, 0) + 1
+                if ticker not in first_text_pos or m.start() < first_text_pos[ticker]:
+                    first_text_pos[ticker] = m.start()
 
         if not matched_tickers:
             return EntityLinkResult(primary_ticker=None, tickers=[])
 
         # Determine primary ticker:
-        # Priority 1: First ticker found in title
-        if title_matches:
-            primary_ticker = title_matches[0]
+        # Priority 1: Earliest appearing ticker in headline (by character offset)
+        if first_title_pos:
+            primary_ticker = min(first_title_pos.keys(), key=lambda t: first_title_pos[t])
         else:
-            # Priority 2: Most frequently mentioned ticker
-            primary_ticker = max(ticker_counts.keys(), key=lambda t: ticker_counts[t])
+            # Priority 2: Highest mention frequency in text; break ties with earliest appearance
+            primary_ticker = max(
+                ticker_counts.keys(),
+                key=lambda t: (ticker_counts[t], -first_text_pos.get(t, 999999)),
+            )
 
-        # Return sorted list of tickers with primary first
+        # Return sorted list of other tickers with primary first
         other_tickers = sorted(matched_tickers - {primary_ticker})
         tickers = [primary_ticker] + other_tickers
 

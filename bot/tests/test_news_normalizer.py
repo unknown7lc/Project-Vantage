@@ -72,6 +72,19 @@ def test_parse_datetime_rfc2822():
     assert parsed.minute == 0
 
 
+def test_parse_datetime_ist_named_timezone():
+    # Indian news feeds frequently output named 'IST' timezone
+    rss_date = "Mon, 18 Nov 2026 10:30:00 IST"
+    parsed = parse_datetime(rss_date)
+    assert parsed.tzinfo == UTC
+    assert parsed.year == 2026
+    assert parsed.month == 11
+    assert parsed.day == 18
+    # 10:30 IST = 05:00 UTC
+    assert parsed.hour == 5
+    assert parsed.minute == 0
+
+
 def test_parse_datetime_iso8601():
     # Standard Atom feed date format
     atom_date = "2026-11-18T14:15:30Z"
@@ -109,3 +122,17 @@ def test_normalize_news_item_creates_normalized_model():
     assert norm.url_hash == compute_sha256("https://economictimes.com/tcs-contract")
     assert norm.fetched_at == fetched_at
     assert norm.published_at == datetime(2026, 11, 18, 8, 30, tzinfo=UTC)
+
+
+def test_normalize_news_item_parses_string_pubdate_and_payload():
+    fetched_at = datetime(2026, 11, 18, 20, 0, 0, tzinfo=UTC)
+    raw = RawNewsItem(
+        source="LiveMint",
+        title="Infosys announces share buyback completion",
+        url="https://livemint.com/infy-buyback",
+        published_at=None,
+        raw_payload={"pubDate": "Mon, 18 Nov 2026 10:30:00 +0530"},
+    )
+    norm = normalize_news_item(raw, fetched_at=fetched_at)
+    # Must parse from raw_payload pubDate, not fall back to fetched_at (20:00 UTC)
+    assert norm.published_at == datetime(2026, 11, 18, 5, 0, 0, tzinfo=UTC)

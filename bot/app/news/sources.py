@@ -99,10 +99,27 @@ def parse_feed_xml(
     if not xml_content:
         return items
 
+    root = None
     try:
         root = ET.fromstring(xml_content)  # noqa: S314
-    except ET.ParseError as exc:
-        logger.warning("XML parsing failed for source %s: %s", source_name, exc)
+    except ET.ParseError:
+        # Fallback 1: If input is bytes, decode with replacement to strip broken bytes/encodings
+        if isinstance(xml_content, bytes):
+            try:
+                decoded = xml_content.decode("utf-8", errors="replace")
+                root = ET.fromstring(decoded)  # noqa: S314
+            except ET.ParseError:
+                try:
+                    decoded = xml_content.decode("latin1", errors="replace")
+                    root = ET.fromstring(decoded)  # noqa: S314
+                except ET.ParseError as exc:
+                    logger.warning("XML parsing failed for source %s: %s", source_name, exc)
+                    return items
+        else:
+            logger.warning("XML parsing failed for source %s", source_name)
+            return items
+
+    if root is None:
         return items
 
     # Strip XML namespaces for uniform tag matching
@@ -139,7 +156,7 @@ def parse_feed_xml(
                 source=source_name,
                 title=title,
                 url=link,
-                published_at=None,  # parsed downstream by normalizer
+                published_at=pub_date,
                 summary=summary,
                 content=content,
                 category=category,
@@ -184,7 +201,7 @@ def parse_feed_xml(
             source=source_name,
             title=title,
             url=link,
-            published_at=None,
+            published_at=pub_date,
             summary=summary,
             content=summary,
             category=category,
