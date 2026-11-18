@@ -34,9 +34,13 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: false,
+      refetchOnWindowFocus: false,
     },
   },
 });
+
+const stopOn404 = (ms: number) => (query: { state: { error: unknown } }) =>
+  query.state.error && String(query.state.error).includes('404') ? false : ms;
 
 const VALID_TABS: TabId[] = ['overview', 'positions', 'charts', 'intel', 'backtest', 'system'];
 const VALID_INTEL = ['news', 'earnings', 'journal'] as const;
@@ -306,25 +310,25 @@ export function VantageShell() {
   const { data: portfolio } = useQuery({
     queryKey: ['portfolio', activeProfile],
     queryFn: () => api.getPortfolioSummary(activeProfile),
-    refetchInterval: pollingActive ? 5000 : false,
+    refetchInterval: pollingActive ? stopOn404(5000) : false,
   });
 
   const { data: positions } = useQuery({
     queryKey: ['positions', activeProfile],
     queryFn: () => api.getPositions(activeProfile),
-    refetchInterval: pollingActive ? 5000 : false,
+    refetchInterval: pollingActive ? stopOn404(5000) : false,
   });
 
   const { data: orders } = useQuery({
     queryKey: ['orders', activeProfile],
     queryFn: () => api.getOrders(activeProfile),
-    refetchInterval: pollingActive ? 5000 : false,
+    refetchInterval: pollingActive ? stopOn404(5000) : false,
   });
 
   const { data: tradeHistory } = useQuery({
     queryKey: ['tradeHistory', activeProfile],
     queryFn: () => api.getTradeHistory(activeProfile),
-    refetchInterval: pollingActive ? 10000 : false,
+    refetchInterval: pollingActive ? stopOn404(10000) : false,
   });
 
   const { data: configList } = useQuery({
@@ -335,25 +339,25 @@ export function VantageShell() {
   const { data: riskMetrics } = useQuery({
     queryKey: ['riskMetrics'],
     queryFn: api.getRiskMetrics,
-    refetchInterval: pollingActive ? 5000 : false,
+    refetchInterval: pollingActive ? stopOn404(5000) : false,
   });
 
   const { data: newsList } = useQuery({
     queryKey: ['news'],
     queryFn: api.getNews,
-    refetchInterval: pollingActive ? 10000 : false,
+    refetchInterval: pollingActive ? stopOn404(10000) : false,
   });
 
   const { data: decisionsList } = useQuery({
     queryKey: ['decisionJournal'],
     queryFn: api.getDecisionJournal,
-    refetchInterval: pollingActive ? 10000 : false,
+    refetchInterval: pollingActive ? stopOn404(10000) : false,
   });
 
   const { data: earningsList } = useQuery({
     queryKey: ['earnings'],
     queryFn: api.getEarningsCalendar,
-    refetchInterval: pollingActive ? 10000 : false,
+    refetchInterval: pollingActive ? stopOn404(10000) : false,
   });
 
   const [activeBacktestId, setActiveBacktestId] = useState<string>('bt_2y_production_v1');
@@ -371,7 +375,7 @@ export function VantageShell() {
   const { data: gatewayStatus } = useQuery({
     queryKey: ['gatewayStatus'],
     queryFn: api.getGatewayStatus,
-    refetchInterval: pollingActive ? 5000 : false,
+    refetchInterval: pollingActive ? stopOn404(5000) : false,
   });
 
   const { data: liveGates } = useQuery({
@@ -382,7 +386,7 @@ export function VantageShell() {
   const { data: reconciliation } = useQuery({
     queryKey: ['reconciliation'],
     queryFn: api.getReconciliation,
-    refetchInterval: pollingActive ? 10000 : false,
+    refetchInterval: pollingActive ? stopOn404(10000) : false,
   });
 
   const handleArmGateway = async (req: LiveArmRequest): Promise<LiveArmResponse> => {

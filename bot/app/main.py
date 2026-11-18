@@ -24,18 +24,11 @@ def create_app() -> FastAPI:
         docs_url="/api/docs" if settings.bot_env != "prod" else None,
         openapi_url="/api/openapi.json" if settings.bot_env != "prod" else None,
     )
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.origins,
-        allow_methods=["GET", "PUT", "POST"],
-        allow_headers=["Authorization", "Content-Type"],
-    )
-
-    http_limiter = SlidingWindowLimiter(max_requests=120, window_seconds=60.0)
+    http_limiter = SlidingWindowLimiter(max_requests=300, window_seconds=60.0)
 
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
-        if request.url.path != "/api/v1/tick":
+        if request.url.path != "/api/v1/tick" and request.method != "OPTIONS":
             client_ip = get_client_ip(request)
             if not http_limiter.allow(client_ip):
                 return JSONResponse(
@@ -44,6 +37,14 @@ def create_app() -> FastAPI:
                     headers={"Retry-After": "60"},
                 )
         return await call_next(request)
+
+    # Added last so CORSMiddleware is outermost and decorates 429/error responses too
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.origins,
+        allow_methods=["GET", "PUT", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
     app.include_router(router)
     app.include_router(tick_router)
