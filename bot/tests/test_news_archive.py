@@ -209,3 +209,18 @@ def test_prune_old_news_preserves_news_scores():
     assert preserved_score is not None
     assert preserved_score.news_id == "news_to_prune"
     assert preserved_score.ticker == "RELIANCE"
+
+
+def test_production_app_imports_without_pyarrow(monkeypatch):
+    """Guarantees the production FastAPI container starts without dev dependency pyarrow."""
+    import importlib
+    import sys
+
+    monkeypatch.setitem(sys.modules, "pyarrow", None)
+    monkeypatch.setitem(sys.modules, "pyarrow.parquet", None)
+    monkeypatch.delitem(sys.modules, "app.api", raising=False)
+    monkeypatch.delitem(sys.modules, "app.main", raising=False)
+
+    main_mod = importlib.import_module("app.main")
+    assert main_mod.app is not None
+

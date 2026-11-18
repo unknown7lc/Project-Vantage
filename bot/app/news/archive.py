@@ -8,8 +8,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import pyarrow as pa
-import pyarrow.parquet as pq
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -19,24 +17,32 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_NEWS_ARCHIVE_DIR = Path("data/news_archive")
 
-NEWS_ARCHIVE_SCHEMA = pa.schema([
-    ("id", pa.string()),
-    ("title", pa.string()),
-    ("summary", pa.string()),
-    ("content", pa.string()),
-    ("url", pa.string()),
-    ("url_hash", pa.string()),
-    ("source", pa.string()),
-    ("published_at", pa.timestamp("us", tz="UTC")),
-    ("fetched_at", pa.timestamp("us", tz="UTC")),
-    ("primary_ticker", pa.string()),
-    ("tickers_json", pa.string()),
-    ("is_relevant", pa.bool_()),
-    ("is_duplicate", pa.bool_()),
-    ("duplicate_of_id", pa.string()),
-    ("category", pa.string()),
-    ("created_at", pa.timestamp("us", tz="UTC")),
-])
+try:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    NEWS_ARCHIVE_SCHEMA: Any = pa.schema([
+        ("id", pa.string()),
+        ("title", pa.string()),
+        ("summary", pa.string()),
+        ("content", pa.string()),
+        ("url", pa.string()),
+        ("url_hash", pa.string()),
+        ("source", pa.string()),
+        ("published_at", pa.timestamp("us", tz="UTC")),
+        ("fetched_at", pa.timestamp("us", tz="UTC")),
+        ("primary_ticker", pa.string()),
+        ("tickers_json", pa.string()),
+        ("is_relevant", pa.bool_()),
+        ("is_duplicate", pa.bool_()),
+        ("duplicate_of_id", pa.string()),
+        ("category", pa.string()),
+        ("created_at", pa.timestamp("us", tz="UTC")),
+    ])
+except (ImportError, ModuleNotFoundError):
+    pa = None  # type: ignore[assignment]
+    pq = None  # type: ignore[assignment]
+    NEWS_ARCHIVE_SCHEMA = None
 
 
 def compute_file_sha256(path: Path | str) -> str:
@@ -56,6 +62,11 @@ def export_news_to_parquet(
     remove_from_db: bool = False,
 ) -> Path | None:
     """Exports news_items from the database to a Parquet file with manifest update."""
+    if pa is None or pq is None or NEWS_ARCHIVE_SCHEMA is None:
+        raise ImportError(
+            "pyarrow is required for Parquet news archiving. "
+            "Install it via `pip install pyarrow` or run in an environment with dev dependencies."
+        )
     out_dir = Path(archive_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -167,6 +178,11 @@ def export_news_to_parquet(
 
 def load_news_parquet(parquet_path: Path | str) -> list[dict[str, Any]]:
     """Loads archived news items from a Parquet file."""
+    if pq is None:
+        raise ImportError(
+            "pyarrow is required for Parquet news archiving. "
+            "Install it via `pip install pyarrow` or run in an environment with dev dependencies."
+        )
     path = Path(parquet_path)
     if not path.exists():
         raise FileNotFoundError(f"Parquet file not found: {path}")

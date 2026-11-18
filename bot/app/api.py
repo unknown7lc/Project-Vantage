@@ -31,7 +31,7 @@ from app.models import (
     TickRun,
     utcnow,
 )
-from app.news import NewsIngestionPipeline
+from app.news.pipeline import NewsIngestionPipeline
 from app.paper.account import PaperAccount
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.schemas import (
