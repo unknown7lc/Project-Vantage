@@ -62,8 +62,13 @@ function loadFromStorage<T>(key: string, fallback: T): T {
         });
       }
 
-      // Auto-merge newly added seed items from fallback if they are missing
-      if (Array.isArray(parsed) && Array.isArray(fallback) && fallback.length > 0) {
+      // Auto-merge newly added seed config keys without resurrecting closed positions/orders
+      if (
+        (key === 'config' || key === 'profiles') &&
+        Array.isArray(parsed) &&
+        Array.isArray(fallback) &&
+        fallback.length > 0
+      ) {
         const first = fallback[0];
         const idProp = typeof first === 'object' && first !== null && 'id' in first
           ? 'id'
