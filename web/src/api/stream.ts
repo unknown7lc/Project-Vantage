@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { isNseTickWindow } from '../utils/session';
 import type {
   StreamConnectionStatus,
   BotActivityLog,
@@ -102,46 +103,67 @@ export function useVantageStream(): UseVantageStreamReturn {
       return () => clearInterval(interval);
     }
 
-    // Live mode: connect to backend SSE endpoint /api/v1/stream
-    try {
-      const sseUrl = `${API_BASE}/api/v1/stream`;
-      const es = new EventSource(sseUrl);
-      eventSourceRef.current = es;
+    // Live mode: connect to backend SSE endpoint /api/v1/stream only during NSE hours & visible tab
+    let es: EventSource | null = null;
 
-      es.onopen = () => {
-        setConnectionStatus('connected');
-      };
-
-      es.addEventListener('tick', (e: MessageEvent) => {
-        try {
-          const data: StreamTickEvent = JSON.parse(e.data);
-          setLastPulse(Date.now());
-          setTickLatencyMs(data.last_tick_latency_ms);
-          setTickCountToday(data.tick_count_today);
-        } catch {
-          // fallback
+    const connectLive = () => {
+      if (document.hidden || !isNseTickWindow()) {
+        if (es) {
+          es.close();
+          es = null;
+          eventSourceRef.current = null;
         }
-      });
-
-      es.addEventListener('activity', (e: MessageEvent) => {
-        try {
-          const data: BotActivityLog = JSON.parse(e.data);
-          setActivities((prev) => [data, ...prev.slice(0, 19)]);
-        } catch {
-          // fallback
-        }
-      });
-
-      es.onerror = () => {
         setConnectionStatus('polling');
-      };
+        return;
+      }
+      if (es) return;
 
-      return () => {
-        es.close();
-      };
-    } catch {
-      setTimeout(() => setConnectionStatus('polling'), 0);
-    }
+      try {
+        const sseUrl = `${API_BASE}/api/v1/stream`;
+        es = new EventSource(sseUrl);
+        eventSourceRef.current = es;
+
+        es.onopen = () => {
+          setConnectionStatus('connected');
+        };
+
+        es.addEventListener('tick', (e: MessageEvent) => {
+          try {
+            const data: StreamTickEvent = JSON.parse(e.data);
+            setLastPulse(Date.now());
+            setTickLatencyMs(data.last_tick_latency_ms);
+            setTickCountToday(data.tick_count_today);
+          } catch {
+            // ignore malformed tick payload
+          }
+        });
+
+        es.addEventListener('activity', (e: MessageEvent) => {
+          try {
+            const data: BotActivityLog = JSON.parse(e.data);
+            setActivities((prev) => [data, ...prev.slice(0, 19)]);
+          } catch {
+            // ignore malformed activity payload
+          }
+        });
+
+        es.onerror = () => {
+          setConnectionStatus('polling');
+        };
+      } catch {
+        setConnectionStatus('polling');
+      }
+    };
+
+    connectLive();
+    document.addEventListener('visibilitychange', connectLive);
+    const windowCheck = setInterval(connectLive, 60000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', connectLive);
+      clearInterval(windowCheck);
+      es?.close();
+    };
   }, []);
 
   return {

@@ -241,6 +241,33 @@
   cursor: pointer;
 }
 
+.v-header__auth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.v-header__auth-pill.is-locked {
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.v-header__auth-pill.is-unlocked {
+  background-color: var(--gain-subtle);
+  color: var(--gain);
+  border: 1px solid var(--gain-border);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .v-header__watchlist-btn:hover {
     color: var(--text-primary);
@@ -303,8 +330,17 @@
 /* Mobile: Lock to a single clean 50px row */
 @media (max-width: 768px) {
   .v-header {
-    padding: 0 var(--space-3);
-    gap: var(--space-2);
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .v-header__left {
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .v-header__right {
+    gap: 6px;
   }
 
   .v-header__menu-btn {
@@ -318,27 +354,57 @@
   }
 
   .v-header__cmdk-btn {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     justify-content: center;
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 480px) {
   .v-header__brand-prefix {
     display: none;
   }
 
-  .v-header__watchlist-label {
+  .v-header__brand {
+    font-size: 13px;
+  }
+
+  .v-header__mode-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .v-header__watchlist-label,
+  .v-header__auth-label {
     display: none;
   }
 
-  .v-header__watchlist-btn {
-    width: 34px;
-    height: 34px;
+  .v-header__right {
+    gap: 5px;
+  }
+
+  .v-header__menu-btn,
+  .v-header__cmdk-btn,
+  .v-header__watchlist-btn,
+  .v-header__theme-btn,
+  .v-header__auth-pill {
+    width: 28px;
+    height: 28px;
     padding: 0;
     justify-content: center;
+  }
+
+  .v-header__kill-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .v-header__mode-pill {
+    display: none;
   }
 }
 

@@ -10,6 +10,7 @@ import './RiskView.css';
 interface RiskViewProps {
   riskMetrics?: RiskMetricsResponse;
   onUpdateRiskMetrics?: (metrics: RiskMetricsResponse) => void;
+  canMutate?: () => boolean;
   portfolio?: PortfolioSummary;
 }
 
@@ -18,6 +19,7 @@ type GateFilter = 'ALL' | 'PASS' | 'WARNING' | 'BREACHED';
 export function RiskView({
   riskMetrics: initialMetrics = mockRiskMetrics,
   onUpdateRiskMetrics,
+  canMutate,
   portfolio,
 }: RiskViewProps) {
   const [metrics, setMetrics] = useState<RiskMetricsResponse>(initialMetrics);
@@ -30,9 +32,11 @@ export function RiskView({
   const totalEquity = portfolio?.total_equity_paise ?? 101452000;
   const dynamicVaR = paiseToInr(Math.round(totalEquity * (metrics.var_95_1d_pct / 100)));
 
-  const updateMetrics = (newMetrics: RiskMetricsResponse) => {
+  const updateMetrics = (newMetrics: RiskMetricsResponse): boolean => {
+    if (canMutate && !canMutate()) return false;
     setMetrics(newMetrics);
     onUpdateRiskMetrics?.(newMetrics);
+    return true;
   };
 
   // Drills
@@ -49,7 +53,10 @@ export function RiskView({
       gates: updatedGates,
     };
 
-    updateMetrics(halted);
+    if (!updateMetrics(halted)) {
+      setShowKillModal(false);
+      return;
+    }
     setShowKillModal(false);
     setToast('EMERGENCY HALT TRIGGERED: Dispatched Telegram /kill. Trading ticks halted.');
     setTimeout(() => setToast(null), 6000);
@@ -60,7 +67,7 @@ export function RiskView({
       ...mockRiskMetrics,
       halt_triggered: false,
     };
-    updateMetrics(restored);
+    if (!updateMetrics(restored)) return;
     setToast('SYSTEM RESUMED: Bot trading disarmed from emergency halt. All 11 gates active.');
     setTimeout(() => setToast(null), 5000);
   };
@@ -75,7 +82,7 @@ export function RiskView({
           }
         : g
     );
-    updateMetrics({ ...metrics, gates: updatedGates });
+    if (!updateMetrics({ ...metrics, gates: updatedGates })) return;
     setToast('DRILL: Simulated stale quotes (>90s). Gate RC-07 tripped! Blocking new order entries.');
     setTimeout(() => setToast(null), 5000);
   };
@@ -90,17 +97,17 @@ export function RiskView({
           }
         : g
     );
-    updateMetrics({
+    if (!updateMetrics({
       ...metrics,
       daily_drawdown_pct: 2.15,
       gates: updatedGates,
-    });
+    })) return;
     setToast('DRILL: Simulated Daily Drawdown Breaker (>2.0%). Gate RC-05 tripped! Intraday entries locked.');
     setTimeout(() => setToast(null), 5000);
   };
 
   const handleResetDrills = () => {
-    updateMetrics(mockRiskMetrics);
+    if (!updateMetrics(mockRiskMetrics)) return;
     setToast('Risk drill reset. Restored default production gate parameters.');
     setTimeout(() => setToast(null), 4000);
   };

@@ -8,6 +8,8 @@ import { Badge } from '../components/common/Badge';
 interface StrategiesViewProps {
   configList?: ConfigEntry[];
   onUpdateConfig?: (config: ConfigEntry[]) => void;
+  canMutate?: () => boolean;
+  isReadOnly?: boolean;
 }
 
 const GROUPS = [
@@ -21,13 +23,14 @@ const GROUPS = [
 
 type GroupId = (typeof GROUPS)[number]['id'];
 
-export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesViewProps) {
+export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isReadOnly = false }: StrategiesViewProps) {
   const items = configList;
   const [activeGroup, setActiveGroup] = useState<GroupId>('all');
   const [search, setSearch] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
 
   const handleSave = (key: string, newValue: number | string | boolean, reason: string) => {
+    if (canMutate && !canMutate()) return;
     const updated = items.map((item) =>
       item.key === key
         ? {
@@ -210,9 +213,10 @@ export function StrategiesView({ configList = [], onUpdateConfig }: StrategiesVi
           {filteredItems.length > 0 ? (
             filteredItems.map((item) => (
               <SchemaField
-                key={item.key}
+                key={`${item.key}-${item.version}`}
                 entry={item}
                 onSave={handleSave}
+                disabled={isReadOnly}
               />
             ))
           ) : (

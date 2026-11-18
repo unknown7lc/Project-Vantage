@@ -6,6 +6,7 @@ import './NewsView.css';
 interface NewsViewProps {
   news?: NewsItem[];
   onUpdateNews?: (news: NewsItem[]) => void;
+  canMutate?: () => boolean;
 }
 
 const EVENT_OPTIONS: ('ALL' | NewsEventType)[] = ['ALL', 'EARNINGS', 'CONTRACT_WIN', 'REGULATORY', 'MACRO'];
@@ -104,7 +105,7 @@ const INGEST_TEMPLATES: IngestTemplate[] = [
   },
 ];
 
-export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
+export function NewsView({ news = mockNews, onUpdateNews, canMutate }: NewsViewProps) {
   const [items, setItems] = useState<NewsItem[]>(news);
   const [selectedSymbol, setSelectedSymbol] = useState<string>('ALL');
   const [selectedEvent, setSelectedEvent] = useState<'ALL' | NewsEventType>('ALL');
@@ -116,6 +117,7 @@ export function NewsView({ news = mockNews, onUpdateNews }: NewsViewProps) {
 
   // Sync when prop updates
   const updateList = (newItems: NewsItem[]) => {
+    if (canMutate && !canMutate()) return;
     setItems(newItems);
     onUpdateNews?.(newItems);
   };

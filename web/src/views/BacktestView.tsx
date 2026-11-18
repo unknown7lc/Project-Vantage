@@ -16,6 +16,7 @@ interface BacktestViewProps {
   activeRunDetail?: BacktestDetail;
   onSelectRun?: (runId: string) => void;
   onSaveNewRun?: (summary: BacktestSummary, detail: BacktestDetail) => void;
+  canMutate?: () => boolean;
 }
 
 type SubTabId = 'equity' | 'monthly' | 'monte_carlo' | 'sensitivity' | 'trades';
@@ -25,6 +26,7 @@ export function BacktestView({
   activeRunDetail,
   onSelectRun,
   onSaveNewRun,
+  canMutate,
 }: BacktestViewProps) {
   const [activeTab, setActiveTab] = useState<SubTabId>('equity');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -145,6 +147,7 @@ export function BacktestView({
   // Handle Simulation Run
   const handleStartSimulation = (e: React.FormEvent) => {
     e.preventDefault();
+    if (canMutate && !canMutate()) return;
     setIsSimulating(true);
     setSimProgress(15);
 
