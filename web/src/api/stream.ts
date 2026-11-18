@@ -23,18 +23,19 @@ export interface UseVantageStreamReturn {
 
 export function useVantageStream(): UseVantageStreamReturn {
   const [connectionStatus, setConnectionStatus] = useState<StreamConnectionStatus>(
-    IS_MOCK ? 'connected' : 'connecting'
+    IS_MOCK ? 'connected' : 'polling'
   );
-  const [lastPulse, setLastPulse] = useState<number>(() => Date.now());
-  const [tickLatencyMs, setTickLatencyMs] = useState<number>(1840);
-  const [tickCountToday, setTickCountToday] = useState<number>(184);
+  const [lastPulse, setLastPulse] = useState<number>(() => (IS_MOCK ? Date.now() : 0));
+  const [tickLatencyMs, setTickLatencyMs] = useState<number>(IS_MOCK ? 1840 : 0);
+  const [tickCountToday, setTickCountToday] = useState<number>(IS_MOCK ? 184 : 0);
   const [missedTicksToday] = useState<number>(0);
-  const [activities, setActivities] = useState<BotActivityLog[]>(mockActivityLogs);
+  const [activities, setActivities] = useState<BotActivityLog[]>(IS_MOCK ? mockActivityLogs : []);
 
   const eventSourceRef = useRef<EventSource | null>(null);
 
-  // Manual tick trigger for demo testing
+  // Manual tick trigger for demo testing (mock mode only)
   const triggerManualTick = useCallback(() => {
+    if (!IS_MOCK) return;
     const now = Date.now();
     const newLatency = Math.floor(1650 + Math.random() * 320);
     setLastPulse(now);
@@ -148,6 +149,11 @@ export function useVantageStream(): UseVantageStreamReturn {
         });
 
         es.onerror = () => {
+          if (es) {
+            es.close();
+            es = null;
+            eventSourceRef.current = null;
+          }
           setConnectionStatus('polling');
         };
       } catch {

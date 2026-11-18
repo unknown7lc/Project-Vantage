@@ -4,6 +4,7 @@ import { Badge } from '../components/common/Badge';
 import { Icon } from '../components/common/Icon';
 import type { RiskMetricsResponse, RiskGateCheck, PortfolioSummary } from '../types/api';
 import { paiseToInr } from '../utils/format';
+import { isMockApiMode } from '../utils/operatorAuth';
 import { mockRiskMetrics } from '../mocks/fixtures';
 import './RiskView.css';
 
@@ -17,24 +18,39 @@ interface RiskViewProps {
 type GateFilter = 'ALL' | 'PASS' | 'WARNING' | 'BREACHED';
 
 export function RiskView({
-  riskMetrics: initialMetrics = mockRiskMetrics,
+  riskMetrics: initialMetrics,
   onUpdateRiskMetrics,
   canMutate,
   portfolio,
 }: RiskViewProps) {
-  const [metrics, setMetrics] = useState<RiskMetricsResponse>(initialMetrics);
+  const isMock = isMockApiMode();
+  const [localMetrics, setLocalMetrics] = useState<RiskMetricsResponse | null>(null);
+  const metrics = initialMetrics ?? localMetrics ?? (isMock ? mockRiskMetrics : undefined);
   const [gateFilter, setGateFilter] = useState<GateFilter>('ALL');
   const [search, setSearch] = useState('');
   const [showKillModal, setShowKillModal] = useState(false);
   const [drillReason, setDrillReason] = useState('Quarterly Failure Drill #4: Kill-Switch Verification');
   const [toast, setToast] = useState<string | null>(null);
 
-  const totalEquity = portfolio?.total_equity_paise ?? 101452000;
+  if (!metrics) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">Risk Engine &amp; Autonomous Safety Gates</span>
+        </div>
+        <div className="panel-body" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+          Live risk telemetry endpoint (<code>/api/v1/risk/metrics</code>) is not yet available from the backend. Autonomous risk gates continue to be enforced inside the bot tick engine.
+        </div>
+      </div>
+    );
+  }
+
+  const totalEquity = portfolio?.total_equity_paise ?? 0;
   const dynamicVaR = paiseToInr(Math.round(totalEquity * (metrics.var_95_1d_pct / 100)));
 
   const updateMetrics = (newMetrics: RiskMetricsResponse): boolean => {
     if (canMutate && !canMutate()) return false;
-    setMetrics(newMetrics);
+    setLocalMetrics(newMetrics);
     onUpdateRiskMetrics?.(newMetrics);
     return true;
   };
@@ -342,41 +358,49 @@ export function RiskView({
             </p>
 
             <div className="v-drill-actions">
-              <button
-                type="button"
-                className="v-btn-drill-kill flex items-center gap-2"
-                onClick={() => setShowKillModal(true)}
-              >
-                <Icon name="shield" size={13} />
-                <span>DISPATCH TELEGRAM /kill HALT</span>
-                <span className="tnum">[EMERGENCY]</span>
-              </button>
+              {isMock ? (
+                <>
+                  <button
+                    type="button"
+                    className="v-btn-drill-kill flex items-center gap-2"
+                    onClick={() => setShowKillModal(true)}
+                  >
+                    <Icon name="shield" size={13} />
+                    <span>DISPATCH TELEGRAM /kill HALT</span>
+                    <span className="tnum">[EMERGENCY]</span>
+                  </button>
 
-              <button
-                type="button"
-                className="v-btn-drill"
-                onClick={handleSimulateStaleQuote}
-              >
-                <span>Simulate Stale Market Quote (&gt;90s)</span>
-                <span className="tnum">Trip RC-07 →</span>
-              </button>
+                  <button
+                    type="button"
+                    className="v-btn-drill"
+                    onClick={handleSimulateStaleQuote}
+                  >
+                    <span>Simulate Stale Market Quote (&gt;90s)</span>
+                    <span className="tnum">Trip RC-07 →</span>
+                  </button>
 
-              <button
-                type="button"
-                className="v-btn-drill"
-                onClick={handleSimulateDrawdownBreaker}
-              >
-                <span>Simulate Daily Drawdown Breaker (&gt;2.0%)</span>
-                <span className="tnum">Trip RC-05 →</span>
-              </button>
+                  <button
+                    type="button"
+                    className="v-btn-drill"
+                    onClick={handleSimulateDrawdownBreaker}
+                  >
+                    <span>Simulate Daily Drawdown Breaker (&gt;2.0%)</span>
+                    <span className="tnum">Trip RC-05 →</span>
+                  </button>
 
-              <button
-                type="button"
-                className="v-btn-drill-reset"
-                onClick={handleResetDrills}
-              >
-                ↺ Reset All Safety Drills to Clean Production State
-              </button>
+                  <button
+                    type="button"
+                    className="v-btn-drill-reset"
+                    onClick={handleResetDrills}
+                  >
+                    ↺ Reset All Safety Drills to Clean Production State
+                  </button>
+                </>
+              ) : (
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', padding: '8px 0' }}>
+                  Interactive failure drills are disabled in live paper-trading mode. Use Telegram <code>/kill</code> or <code>/resume</code> to control the live engine halt state.
+                </div>
+              )}
             </div>
           </div>
         </div>

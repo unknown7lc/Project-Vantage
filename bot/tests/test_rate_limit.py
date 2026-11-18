@@ -52,3 +52,22 @@ def test_http_burst_rate_limit_triggers_429(monkeypatch):
     limited = test_client.get("/api/v1/health", headers=headers)
     assert limited.status_code == 429
     assert limited.headers.get("Retry-After") == "60"
+
+
+def test_auth_verify_endpoint_accepts_valid_and_rate_limits_failures(client, admin):
+    auth_failure_limiter.clear()
+    try:
+        ok_resp = client.post("/api/v1/auth/verify", headers=admin)
+        assert ok_resp.status_code == 200
+        assert ok_resp.json() == {"ok": True, "actor": "web:admin"}
+
+        bad_headers = {"X-Forwarded-For": "203.0.113.105", "Authorization": "Bearer wrong-pass"}
+        for _ in range(5):
+            bad_resp = client.post("/api/v1/auth/verify", headers=bad_headers)
+            assert bad_resp.status_code == 401
+
+        blocked = client.post("/api/v1/auth/verify", headers=bad_headers)
+        assert blocked.status_code == 429
+        assert blocked.headers.get("Retry-After") == "60"
+    finally:
+        auth_failure_limiter.clear()

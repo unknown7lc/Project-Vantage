@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Badge } from '../components/common/Badge';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Icon } from '../components/common/Icon';
+import { isMockApiMode } from '../utils/operatorAuth';
 import type {
   LiveGatewayStatus,
   Phase9Gate,
@@ -32,9 +33,9 @@ type GatewaySubTab = 'gates' | 'token_flow' | 'static_ip' | 'reconciliation' | '
 type GateFilter = 'ALL' | 'PASSED' | 'IN_PROGRESS' | 'CRITICAL';
 
 export function GatewayView({
-  status: initialStatus = mockGatewayStatus,
-  gates: initialGates = mockPhase9Gates,
-  reconciliation: initialReconciliation = mockReconciliationSummary,
+  status: initialStatus,
+  gates: initialGates,
+  reconciliation: initialReconciliation,
   onArmGateway,
   onDisarmGateway,
   onRequestDailyToken,
@@ -42,9 +43,12 @@ export function GatewayView({
   onTriggerReconcile,
   canMutate,
 }: GatewayViewProps) {
-  const [gatewayStatus, setGatewayStatus] = useState<LiveGatewayStatus>(initialStatus);
-  const [gatesList] = useState<Phase9Gate[]>(initialGates);
-  const [reconciliationSummary, setReconciliationSummary] = useState<ReconciliationSummary>(initialReconciliation);
+  const isMock = isMockApiMode();
+  const [localGatewayStatus, setLocalGatewayStatus] = useState<LiveGatewayStatus | null>(null);
+  const [localReconciliation, setLocalReconciliation] = useState<ReconciliationSummary | null>(null);
+  const gatewayStatus = localGatewayStatus ?? initialStatus ?? (isMock ? mockGatewayStatus : undefined);
+  const gatesList = initialGates ?? (isMock ? mockPhase9Gates : []);
+  const reconciliationSummary = localReconciliation ?? initialReconciliation ?? (isMock ? mockReconciliationSummary : undefined);
   const [activeSubTab, setActiveSubTab] = useState<GatewaySubTab>('gates');
   const [gateFilter, setGateFilter] = useState<GateFilter>('ALL');
   const [expandedGate, setExpandedGate] = useState<number | null>(null);
@@ -52,12 +56,25 @@ export function GatewayView({
   // Modals and user actions
   const [showArmModal, setShowArmModal] = useState<boolean>(false);
   const [showOtpModal, setShowOtpModal] = useState<boolean>(false);
-  const [otpInput, setOtpInput] = useState<string>('482910');
+  const [otpInput, setOtpInput] = useState<string>(isMock ? '482910' : '');
   const [telegramCodeInput, setTelegramCodeInput] = useState<string>('');
   const [riskAcknowledged, setRiskAcknowledged] = useState<boolean>(false);
   const [lossAcknowledged, setLossAcknowledged] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
+
+  if (!gatewayStatus || !reconciliationSummary) {
+    return (
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">Live Execution Gateway &amp; Phase 9 Readiness</span>
+        </div>
+        <div className="panel-body" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+          Live gateway telemetry endpoints (<code>/api/v1/live/*</code>) are not yet available from the backend. The bot is currently operating in Paper Trading mode.
+        </div>
+      </div>
+    );
+  }
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -74,15 +91,15 @@ export function GatewayView({
       if (onRequestDailyToken) {
         await onRequestDailyToken();
       }
-      setGatewayStatus((prev) => ({
-        ...prev,
+      setLocalGatewayStatus({
+        ...gatewayStatus,
         daily_token: {
-          ...prev.daily_token,
+          ...gatewayStatus.daily_token,
           state: 'PENDING_APPROVAL',
           last_requested_at: new Date().toISOString(),
           message: 'OTP 2FA sent to operator phone (+91 98*** ***10). Awaiting approval.',
         },
-      }));
+      });
       setShowOtpModal(true);
       showToast('Daily token request dispatched. Enter the 2FA OTP to complete.');
     } catch {
@@ -104,15 +121,15 @@ export function GatewayView({
       if (onVerifyDailyToken) {
         await onVerifyDailyToken(otpInput.trim());
       }
-      setGatewayStatus((prev) => ({
-        ...prev,
+      setLocalGatewayStatus({
+        ...gatewayStatus,
         daily_token: {
-          ...prev.daily_token,
+          ...gatewayStatus.daily_token,
           state: 'ACTIVE',
           expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
           message: 'Daily token verified and active until 15:30 IST session close.',
         },
-      }));
+      });
       setShowOtpModal(false);
       showToast('Upstox daily order token successfully verified and active!');
     } catch (err: unknown) {
@@ -130,7 +147,7 @@ export function GatewayView({
       showToast('You must acknowledge all risk and capital cap terms.');
       return;
     }
-    if (telegramCodeInput.trim() !== 'ARM-VTG-9502') {
+    if (isMock && telegramCodeInput.trim() !== 'ARM-VTG-9502') {
       showToast('Invalid confirmation drill code. Must enter ARM-VTG-9502.');
       return;
     }
@@ -143,10 +160,10 @@ export function GatewayView({
           notes: 'Authorized via web console Phase 9 safety drill',
         });
       }
-      setGatewayStatus((prev) => ({
-        ...prev,
+      setLocalGatewayStatus({
+        ...gatewayStatus,
         mode: 'LIVE_ARMED',
-      }));
+      });
       setShowArmModal(false);
       showToast('LIVE EXECUTION ARMED. Stage 1 Pilot active with ₹1,00,000 cap.');
     } catch (err: unknown) {
@@ -165,12 +182,12 @@ export function GatewayView({
       if (onDisarmGateway) {
         await onDisarmGateway();
       }
-      setGatewayStatus((prev) => ({
-        ...prev,
+      setLocalGatewayStatus({
+        ...gatewayStatus,
         mode: 'PAPER',
         live_orders_count: 0,
         unfulfilled_orders_count: 0,
-      }));
+      });
       showToast('EMERGENCY DISARM: Gateway returned to PAPER mode.');
     } catch {
       showToast('Disarm failed.');
@@ -188,15 +205,15 @@ export function GatewayView({
         await onTriggerReconcile();
       }
       const nowIso = new Date().toISOString();
-      setReconciliationSummary((prev) => ({
-        ...prev,
+      setLocalReconciliation({
+        ...reconciliationSummary,
         status: 'IN_SYNC',
         last_reconciled_at: nowIso,
-        records: prev.records.map((r) => ({
+        records: reconciliationSummary.records.map((r) => ({
           ...r,
           last_synced_at: nowIso,
         })),
-      }));
+      });
       showToast('3-Way reconciliation audit complete: 4 of 4 symbols in sync.');
     } catch {
       showToast('Reconciliation audit failed.');
@@ -978,13 +995,15 @@ export function GatewayView({
                   <input
                     type="text"
                     className="gateway-input font-mono"
-                    placeholder="Enter ARM-VTG-9502"
+                    placeholder={isMock ? 'Enter ARM-VTG-9502' : 'Enter Telegram confirmation code'}
                     value={telegramCodeInput}
                     onChange={(e) => setTelegramCodeInput(e.target.value)}
                   />
-                  <div className="gateway-input-helper">
-                    Authorized drill code: <strong className="text-accent">ARM-VTG-9502</strong>
-                  </div>
+                  {isMock && (
+                    <div className="gateway-input-helper">
+                      Authorized drill code: <strong className="text-accent">ARM-VTG-9502</strong>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1043,14 +1062,16 @@ export function GatewayView({
                   type="text"
                   maxLength={6}
                   className="gateway-otp-input font-mono tnum"
-                  placeholder="482910"
+                  placeholder={isMock ? '482910' : '6-digit OTP'}
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   autoFocus
                 />
-                <div className="gateway-input-helper">
-                  Demo authorization OTP: <strong className="text-accent">482910</strong>
-                </div>
+                {isMock && (
+                  <div className="gateway-input-helper">
+                    Demo authorization OTP: <strong className="text-accent">482910</strong>
+                  </div>
+                )}
               </div>
             </div>
 

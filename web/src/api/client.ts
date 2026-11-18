@@ -1,4 +1,4 @@
-import { clearOperatorToken, getOperatorToken } from '../utils/operatorAuth';
+import { clearOperatorToken, getOperatorToken, verifyDemoPassphrase } from '../utils/operatorAuth';
 import type {
   HealthResponse,
   SystemStatusResponse,
@@ -6,6 +6,10 @@ import type {
   PortfolioSummary,
   Position,
   ConfigEntry,
+  ConfigUpdateRequest,
+  ConfigUpdateResponse,
+  AuditLogEntry,
+  AuthVerifyResponse,
   Order,
   ClosedPosition,
   RiskMetricsResponse,
@@ -43,6 +47,28 @@ import {
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
+
+export class ApiHttpError extends Error {
+  status: number;
+  detail?: string;
+
+  constructor(status: number, message: string, detail?: string) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function extractErrorDetail(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body?.detail === 'string') return body.detail;
+  } catch {
+    // Ignore non-JSON error body
+  }
+  return undefined;
+}
 
 function loadFromStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
@@ -124,12 +150,58 @@ async function request<T>(endpoint: string, getFallbackMock: () => T): Promise<T
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('vantage:unauthorized'));
     }
-    throw new Error(`Unauthorized (${endpoint})`);
+    throw new ApiHttpError(401, `Unauthorized (${endpoint})`);
   }
   if (!res.ok) {
-    throw new Error(`API ${endpoint} failed with status ${res.status}`);
+    const detail = await extractErrorDetail(res);
+    throw new ApiHttpError(res.status, detail || `API ${endpoint} failed with status ${res.status}`, detail);
   }
   return (await res.json()) as T;
+}
+
+/**
+ * Request an endpoint that may not yet be implemented on the live backend (returns 404).
+ * In live mode, 404 returns `liveEmptyFallback` (never mock fixtures) so the UI stays clean
+ * without throwing or burning retries/rate-limit budget.
+ */
+async function requestOptional<T>(
+  endpoint: string,
+  getFallbackMock: () => T,
+  liveEmptyFallback: T
+): Promise<T> {
+  if (IS_MOCK) {
+    await new Promise((r) => setTimeout(r, 100));
+    return getFallbackMock();
+  }
+
+  const token = getOperatorToken();
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE}${endpoint}`, { headers });
+  if (res.status === 401) {
+    clearOperatorToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vantage:unauthorized'));
+    }
+    throw new ApiHttpError(401, `Unauthorized (${endpoint})`);
+  }
+  if (res.status === 404) {
+    return liveEmptyFallback;
+  }
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res);
+    throw new ApiHttpError(res.status, detail || `API ${endpoint} failed with status ${res.status}`, detail);
+  }
+  return (await res.json()) as T;
+}
+
+function assertMockOnly(feature: string): void {
+  if (!IS_MOCK) {
+    throw new Error(`${feature} is disabled in live paper-trading mode until backend support is wired.`);
+  }
 }
 
 export const api = {
@@ -137,93 +209,252 @@ export const api = {
   getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', () => mockSystemStatus),
   getProfiles: () => request<Profile[]>('/api/v1/profiles', () => loadFromStorage('profiles', mockProfiles)),
   saveProfiles: (data: Profile[]) => {
+    assertMockOnly('Profile editing');
     saveToStorage('profiles', data);
     return Promise.resolve(data);
+  },
+  verifyOperatorToken: async (token: string): Promise<AuthVerifyResponse> => {
+    if (IS_MOCK) {
+      await new Promise((r) => setTimeout(r, 60));
+      if (!verifyDemoPassphrase(token)) {
+        throw new ApiHttpError(401, 'Invalid passphrase. Demo passphrase: vantage-admin');
+      }
+      return { ok: true, actor: 'mock:admin' };
+    }
+
+    const res = await fetch(`${API_BASE}/api/v1/auth/verify`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res);
+      throw new ApiHttpError(res.status, detail || `Auth verification failed (${res.status})`, detail);
+    }
+    return (await res.json()) as AuthVerifyResponse;
   },
   getPortfolioSummary: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<PortfolioSummary>(`/api/v1/portfolio/summary${qs}`, () => mockPortfolioSummary);
+    return requestOptional<PortfolioSummary | null>(
+      `/api/v1/portfolio/summary${qs}`,
+      () => mockPortfolioSummary,
+      null
+    );
   },
   getPositions: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<Position[]>(`/api/v1/positions${qs}`, () => loadFromStorage('positions', mockPositions));
+    return requestOptional<Position[]>(
+      `/api/v1/positions${qs}`,
+      () => loadFromStorage('positions', mockPositions),
+      []
+    );
   },
   savePositions: (data: Position[]) => {
+    assertMockOnly('Local position mutation');
     saveToStorage('positions', data);
     return Promise.resolve(data);
   },
   getOrders: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<Order[]>(`/api/v1/orders${qs}`, () => loadFromStorage('orders', mockOrders));
+    return requestOptional<Order[]>(
+      `/api/v1/orders${qs}`,
+      () => loadFromStorage('orders', mockOrders),
+      []
+    );
   },
   saveOrders: (data: Order[]) => {
+    assertMockOnly('Local order mutation');
     saveToStorage('orders', data);
     return Promise.resolve(data);
   },
   getTradeHistory: (profileId?: string | unknown) => {
     const pid = typeof profileId === 'string' ? profileId : undefined;
     const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
-    return request<ClosedPosition[]>(`/api/v1/trades/history${qs}`, () => loadFromStorage('trade_history', mockClosedPositions));
+    return requestOptional<ClosedPosition[]>(
+      `/api/v1/trades/history${qs}`,
+      () => loadFromStorage('trade_history', mockClosedPositions),
+      []
+    );
   },
   saveTradeHistory: (data: ClosedPosition[]) => {
+    assertMockOnly('Local trade history mutation');
     saveToStorage('trade_history', data);
     return Promise.resolve(data);
   },
   getConfig: () => request<ConfigEntry[]>('/api/v1/config', () => loadFromStorage('config', mockConfig)),
+  updateConfig: async (key: string, body: ConfigUpdateRequest): Promise<ConfigUpdateResponse> => {
+    if (IS_MOCK) {
+      await new Promise((r) => setTimeout(r, 80));
+      const current = loadFromStorage<ConfigEntry[]>('config', mockConfig);
+      const existing = current.find((item) => item.key === key);
+      if (!existing) {
+        throw new ApiHttpError(404, `Unknown config key: ${key}`);
+      }
+      if (existing.version !== body.expected_version) {
+        throw new ApiHttpError(409, `Stale version for ${key}: expected ${existing.version}, got ${body.expected_version}`);
+      }
+      if (existing.level === 'sensitive') {
+        return {
+          status: 'PENDING_CONFIRMATION',
+          entry: existing,
+          change_request_id: `mock_${Date.now().toString(36)}`,
+          expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        };
+      }
+      const updatedEntry: ConfigEntry = {
+        ...existing,
+        value: body.value,
+        version: existing.version + 1,
+      };
+      saveToStorage(
+        'config',
+        current.map((item) => (item.key === key ? updatedEntry : item))
+      );
+      return { status: 'APPLIED', entry: updatedEntry };
+    }
+
+    const token = getOperatorToken();
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${API_BASE}/api/v1/config/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(body),
+    });
+
+    if (res.status === 401) {
+      clearOperatorToken();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('vantage:unauthorized'));
+      }
+      throw new ApiHttpError(401, 'Unauthorized: operator credentials expired or invalid.');
+    }
+
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res);
+      throw new ApiHttpError(res.status, detail || `Config update failed (${res.status})`, detail);
+    }
+
+    return (await res.json()) as ConfigUpdateResponse;
+  },
+  getAudit: (limit = 100) =>
+    request<AuditLogEntry[]>(`/api/v1/audit?limit=${limit}`, () => []),
   saveConfig: (data: ConfigEntry[]) => {
+    assertMockOnly('Local config overwrite');
     saveToStorage('config', data);
     return Promise.resolve(data);
   },
-  getRiskMetrics: () => request<RiskMetricsResponse>('/api/v1/risk/metrics', () => loadFromStorage('risk_metrics', mockRiskMetrics)),
+  getRiskMetrics: () =>
+    requestOptional<RiskMetricsResponse | null>(
+      '/api/v1/risk/metrics',
+      () => loadFromStorage('risk_metrics', mockRiskMetrics),
+      null
+    ),
   saveRiskMetrics: (data: RiskMetricsResponse) => {
+    assertMockOnly('Risk drill mutation');
     saveToStorage('risk_metrics', data);
     return Promise.resolve(data);
   },
-  getNews: () => request<NewsItem[]>('/api/v1/news', () => loadFromStorage('news', mockNews)),
+  getNews: () =>
+    requestOptional<NewsItem[]>(
+      '/api/v1/news',
+      () => loadFromStorage('news', mockNews),
+      []
+    ),
   saveNews: (data: NewsItem[]) => {
+    assertMockOnly('News simulation');
     saveToStorage('news', data);
     return Promise.resolve(data);
   },
-  getDecisionJournal: () => request<DecisionJournalEntry[]>('/api/v1/journal/decisions', () => loadFromStorage('decision_journal', mockDecisionJournal)),
+  getDecisionJournal: () =>
+    requestOptional<DecisionJournalEntry[]>(
+      '/api/v1/journal/decisions',
+      () => loadFromStorage('decision_journal', mockDecisionJournal),
+      []
+    ),
   saveDecisionJournal: (data: DecisionJournalEntry[]) => {
+    assertMockOnly('Local decision journal mutation');
     saveToStorage('decision_journal', data);
     return Promise.resolve(data);
   },
-  getEarningsCalendar: () => request<EarningsEvent[]>('/api/v1/earnings/calendar', () => loadFromStorage('earnings', mockEarnings)),
+  getEarningsCalendar: () =>
+    requestOptional<EarningsEvent[]>(
+      '/api/v1/earnings/calendar',
+      () => loadFromStorage('earnings', mockEarnings),
+      []
+    ),
   saveEarningsCalendar: (data: EarningsEvent[]) => {
+    assertMockOnly('Earnings simulation');
     saveToStorage('earnings', data);
     return Promise.resolve(data);
   },
-  getEarningsBlackouts: () => request<EarningsEvent[]>('/api/v1/earnings/blackouts', () => loadFromStorage('earnings', mockEarnings).filter(e => e.blackout_active)),
-  getBacktestRuns: () => request<BacktestSummary[]>('/api/v1/backtest/runs', () => loadFromStorage('backtest_runs', mockBacktestSummaries)),
+  getEarningsBlackouts: () =>
+    requestOptional<EarningsEvent[]>(
+      '/api/v1/earnings/blackouts',
+      () => loadFromStorage('earnings', mockEarnings).filter((e) => e.blackout_active),
+      []
+    ),
+  getBacktestRuns: () =>
+    requestOptional<BacktestSummary[]>(
+      '/api/v1/backtest/runs',
+      () => loadFromStorage('backtest_runs', mockBacktestSummaries),
+      []
+    ),
   saveBacktestRuns: (data: BacktestSummary[]) => {
+    assertMockOnly('Backtest simulation');
     saveToStorage('backtest_runs', data);
     return Promise.resolve(data);
   },
   getBacktestDetail: (id: string) => {
-    return request<BacktestDetail>(`/api/v1/backtest/runs/${encodeURIComponent(id)}`, () => {
-      const defaultDetail = mockBacktestDetails[id] || mockBacktestDetails.bt_2y_production_v1;
-      return loadFromStorage(`backtest_detail_${id}`, defaultDetail);
-    });
+    return requestOptional<BacktestDetail | null>(
+      `/api/v1/backtest/runs/${encodeURIComponent(id)}`,
+      () => {
+        const defaultDetail = mockBacktestDetails[id] || mockBacktestDetails.bt_2y_production_v1;
+        return loadFromStorage(`backtest_detail_${id}`, defaultDetail);
+      },
+      null
+    );
   },
   saveBacktestDetail: (id: string, data: BacktestDetail) => {
+    assertMockOnly('Backtest detail simulation');
     saveToStorage(`backtest_detail_${id}`, data);
     return Promise.resolve(data);
   },
-  getGatewayStatus: () => request<LiveGatewayStatus>('/api/v1/live/status', () => loadFromStorage('gateway_status', mockGatewayStatus)),
+  getGatewayStatus: () =>
+    requestOptional<LiveGatewayStatus | null>(
+      '/api/v1/live/status',
+      () => loadFromStorage('gateway_status', mockGatewayStatus),
+      null
+    ),
   saveGatewayStatus: (data: LiveGatewayStatus) => {
+    assertMockOnly('Gateway status simulation');
     saveToStorage('gateway_status', data);
     return Promise.resolve(data);
   },
-  getLiveGates: () => request<Phase9Gate[]>('/api/v1/live/gates', () => loadFromStorage('live_gates', mockPhase9Gates)),
+  getLiveGates: () =>
+    requestOptional<Phase9Gate[]>(
+      '/api/v1/live/gates',
+      () => loadFromStorage('live_gates', mockPhase9Gates),
+      []
+    ),
   saveLiveGates: (data: Phase9Gate[]) => {
+    assertMockOnly('Live gate simulation');
     saveToStorage('live_gates', data);
     return Promise.resolve(data);
   },
   requestDailyToken: () => {
+    assertMockOnly('Daily token simulation');
     const current = loadFromStorage('gateway_status', mockGatewayStatus);
     const updatedToken: DailyTokenStatus = {
       ...current.daily_token,
@@ -239,6 +470,7 @@ export const api = {
     return Promise.resolve(updatedToken);
   },
   verifyDailyToken: (otp: string) => {
+    assertMockOnly('Daily token OTP verification');
     const current = loadFromStorage('gateway_status', mockGatewayStatus);
     const isValid = otp.trim() === '482910' || otp.trim().length === 6;
     if (!isValid) {
@@ -259,6 +491,7 @@ export const api = {
     return Promise.resolve(updatedToken);
   },
   armLiveGateway: (req: LiveArmRequest): Promise<LiveArmResponse> => {
+    assertMockOnly('Live gateway arming');
     const current = loadFromStorage('gateway_status', mockGatewayStatus);
     if (req.confirmation_code !== 'ARM-VTG-9502') {
       return Promise.reject(new Error('Invalid Telegram 2FA confirmation code. Live arm rejected.'));
@@ -277,6 +510,7 @@ export const api = {
     return Promise.resolve(res);
   },
   disarmLiveGateway: (): Promise<LiveArmResponse> => {
+    assertMockOnly('Live gateway disarming');
     const current = loadFromStorage('gateway_status', mockGatewayStatus);
     const updatedStatus: LiveGatewayStatus = {
       ...current,
@@ -293,18 +527,25 @@ export const api = {
     };
     return Promise.resolve(res);
   },
-  getReconciliation: () => request<ReconciliationSummary>('/api/v1/live/reconciliation', () => loadFromStorage('reconciliation_summary', mockReconciliationSummary)),
+  getReconciliation: () =>
+    requestOptional<ReconciliationSummary | null>(
+      '/api/v1/live/reconciliation',
+      () => loadFromStorage('reconciliation_summary', mockReconciliationSummary),
+      null
+    ),
   saveReconciliation: (data: ReconciliationSummary) => {
+    assertMockOnly('Reconciliation simulation');
     saveToStorage('reconciliation_summary', data);
     return Promise.resolve(data);
   },
   triggerReconcile: (): Promise<ReconciliationSummary> => {
+    assertMockOnly('Reconciliation trigger');
     const summary = loadFromStorage('reconciliation_summary', mockReconciliationSummary);
     const updated: ReconciliationSummary = {
       ...summary,
       status: 'IN_SYNC',
       last_reconciled_at: new Date().toISOString(),
-      records: summary.records.map(r => ({
+      records: summary.records.map((r) => ({
         ...r,
         last_synced_at: new Date().toISOString(),
       })),
@@ -313,6 +554,7 @@ export const api = {
     return Promise.resolve(updated);
   },
   resetDemoData: () => {
+    if (!IS_MOCK) return;
     if (typeof window !== 'undefined') {
       localStorage.removeItem('vantage_positions');
       localStorage.removeItem('vantage_orders');
@@ -329,4 +571,3 @@ export const api = {
     }
   },
 };
-

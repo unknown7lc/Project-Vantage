@@ -187,7 +187,8 @@ export function SidebarNav({
   );
 
   const renderPortfolioCard = (isDrawer: boolean) => {
-    if (equityPaise === undefined || (collapsed && !isDrawer)) return null;
+    if (collapsed && !isDrawer) return null;
+    if (equityPaise === undefined && !onProfileChange) return null;
     return (
       <div className="v-sidebar__portfolio font-mono">
         {onProfileChange && (
@@ -210,20 +211,24 @@ export function SidebarNav({
             </button>
           </div>
         )}
-        <div className="v-sidebar__portfolio-row">
-          <span className="v-sidebar__portfolio-label">EQUITY</span>
-          <span className="v-sidebar__portfolio-val tnum font-bold">
-            ₹{(equityPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </span>
-        </div>
-        {dayPnlPaise !== undefined && (
-          <div className="v-sidebar__portfolio-row">
-            <span className="v-sidebar__portfolio-label">DAY P&amp;L</span>
-            <span className={`v-sidebar__portfolio-val tnum font-bold ${isPnlPositive ? 'text-gain' : 'text-loss'}`}>
-              {isPnlPositive ? '+' : ''}₹{(dayPnlPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              {dayPnlPct !== undefined && ` (${isPnlPositive ? '+' : ''}${dayPnlPct.toFixed(2)}%)`}
-            </span>
-          </div>
+        {equityPaise !== undefined && (
+          <>
+            <div className="v-sidebar__portfolio-row">
+              <span className="v-sidebar__portfolio-label">EQUITY</span>
+              <span className="v-sidebar__portfolio-val tnum font-bold">
+                ₹{(equityPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            {dayPnlPaise !== undefined && (
+              <div className="v-sidebar__portfolio-row">
+                <span className="v-sidebar__portfolio-label">DAY P&amp;L</span>
+                <span className={`v-sidebar__portfolio-val tnum font-bold ${isPnlPositive ? 'text-gain' : 'text-loss'}`}>
+                  {isPnlPositive ? '+' : ''}₹{(dayPnlPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  {dayPnlPct !== undefined && ` (${isPnlPositive ? '+' : ''}${dayPnlPct.toFixed(2)}%)`}
+                </span>
+              </div>
+            )}
+          </>
         )}
       </div>
     );

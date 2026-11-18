@@ -196,6 +196,22 @@ def put_config(
     )
 
 
+class AuthVerifyResponse(BaseModel):
+    ok: bool
+    actor: str
+
+
+@router.post(
+    "/auth/verify",
+    response_model=AuthVerifyResponse,
+    tags=["system"],
+    responses={401: {}, 429: {}, 503: {}},
+)
+def verify_admin_auth(actor: str = Depends(require_admin)) -> AuthVerifyResponse:
+    """Verify operator admin Bearer credentials without mutating state."""
+    return AuthVerifyResponse(ok=True, actor=actor)
+
+
 @router.get("/audit", response_model=list[AuditLogEntry], tags=["config"])
 def get_audit(
     limit: int = Query(100, ge=1, le=500),

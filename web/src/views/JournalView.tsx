@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DecisionJournalEntry, DecisionAction, RiskGateResult } from '../types/api';
+import { isMockApiMode } from '../utils/operatorAuth';
 import { mockDecisionJournal } from '../mocks/fixtures';
 import { DenseTable, type Column } from '../components/common/DenseTable';
 import { Badge } from '../components/common/Badge';
@@ -14,8 +15,8 @@ interface JournalViewProps {
 type ActionFilter = 'ALL' | DecisionAction;
 type GateFilter = 'ALL' | RiskGateResult;
 
-export function JournalView({ decisions = mockDecisionJournal }: JournalViewProps) {
-  const [entries] = useState<DecisionJournalEntry[]>(decisions);
+export function JournalView({ decisions }: JournalViewProps) {
+  const entries = decisions ?? (isMockApiMode() ? mockDecisionJournal : []);
   const [actionFilter, setActionFilter] = useState<ActionFilter>('ALL');
   const [gateFilter, setGateFilter] = useState<GateFilter>('ALL');
   const [search, setSearch] = useState<string>('');

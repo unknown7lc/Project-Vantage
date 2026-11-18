@@ -3,6 +3,10 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.1] - 2026-11-18
+### Added
+- `POST /api/v1/auth/verify` - lightweight admin Bearer credential check (`require_admin`) for web Operator Unlock without mutating state (returns `200`, `401`, `429`, or `503`).
+
 ## [v0.10.0] - 2026-11-11
 ### Added
 - Multi-profile and horizon architecture (Alembic 0002 / WP-01 outcomes):

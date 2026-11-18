@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './api/client';
+import { api, ApiHttpError } from './api/client';
 import { setupScrollReveal } from './utils/scrollReveal';
 import { useVantageStream } from './api/stream';
 import { useTerminalShortcuts } from './hooks/useTerminalShortcuts';
@@ -11,7 +11,7 @@ import { ToastStack, type ToastItem } from './components/common/ToastStack';
 import { OperatorUnlockModal } from './components/common/OperatorUnlockModal';
 import { clearOperatorToken, getOperatorToken, isMockApiMode, setOperatorToken } from './utils/operatorAuth';
 import { isNseTickWindow } from './utils/session';
-import type { Position, Order, ClosedPosition, ConfigEntry, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest, LiveArmResponse } from './types/api';
+import type { Position, Order, ClosedPosition, ConfigUpdateResponse, RiskMetricsResponse, NewsItem, DecisionJournalEntry, EarningsEvent, BacktestSummary, BacktestDetail, LiveArmRequest, LiveArmResponse, PortfolioSummary } from './types/api';
 import { AppHeader } from './components/layout/AppHeader';
 import { SidebarNav, type TabId, type PaperProfileId } from './components/layout/SidebarNav';
 import { SegmentedWorkspace } from './components/layout/SegmentedWorkspace';
@@ -30,7 +30,13 @@ const EarningsView = lazy(() => import('./views/EarningsView').then((m) => ({ de
 const BacktestView = lazy(() => import('./views/BacktestView').then((m) => ({ default: m.BacktestView })));
 const GatewayView = lazy(() => import('./views/GatewayView').then((m) => ({ default: m.GatewayView })));
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+    },
+  },
+});
 
 const VALID_TABS: TabId[] = ['overview', 'positions', 'charts', 'intel', 'backtest', 'system'];
 const VALID_INTEL = ['news', 'earnings', 'journal'] as const;
@@ -292,27 +298,32 @@ export function VantageShell() {
     refetchInterval: pollingActive ? 5000 : false,
   });
 
+  const { data: profiles } = useQuery({
+    queryKey: ['profiles'],
+    queryFn: api.getProfiles,
+  });
+
   const { data: portfolio } = useQuery({
-    queryKey: ['portfolio'],
-    queryFn: api.getPortfolioSummary,
+    queryKey: ['portfolio', activeProfile],
+    queryFn: () => api.getPortfolioSummary(activeProfile),
     refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: positions } = useQuery({
-    queryKey: ['positions'],
-    queryFn: api.getPositions,
+    queryKey: ['positions', activeProfile],
+    queryFn: () => api.getPositions(activeProfile),
     refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: orders } = useQuery({
-    queryKey: ['orders'],
-    queryFn: api.getOrders,
+    queryKey: ['orders', activeProfile],
+    queryFn: () => api.getOrders(activeProfile),
     refetchInterval: pollingActive ? 5000 : false,
   });
 
   const { data: tradeHistory } = useQuery({
-    queryKey: ['tradeHistory'],
-    queryFn: api.getTradeHistory,
+    queryKey: ['tradeHistory', activeProfile],
+    queryFn: () => api.getTradeHistory(activeProfile),
     refetchInterval: pollingActive ? 10000 : false,
   });
 
@@ -425,32 +436,64 @@ export function VantageShell() {
 
   const handleKillSwitch = () => {
     if (!requireOperator()) return;
+    if (!isMock) {
+      addToast('Web kill-switch is not yet wired to the backend. Use Telegram /kill to halt the engine immediately.', 'info');
+      return;
+    }
     addToast('HALT TRIGGERED: Halting bot ticks and closing open orders.', 'danger');
   };
 
   const handleUpdatePositions = (newPositions: Position[]) => {
     if (!requireOperator()) return;
-    qc.setQueryData(['positions'], newPositions);
-    api.savePositions(newPositions);
+    qc.setQueryData(['positions', activeProfile], newPositions);
+    if (isMock) api.savePositions(newPositions);
   };
 
   const handleUpdateOrders = (newOrders: Order[]) => {
     if (!requireOperator()) return;
-    qc.setQueryData(['orders'], newOrders);
-    api.saveOrders(newOrders);
+    qc.setQueryData(['orders', activeProfile], newOrders);
+    if (isMock) api.saveOrders(newOrders);
   };
 
   const handleUpdateTradeHistory = (newHistory: ClosedPosition[]) => {
     if (!requireOperator()) return;
-    qc.setQueryData(['tradeHistory'], newHistory);
-    api.saveTradeHistory(newHistory);
+    qc.setQueryData(['tradeHistory', activeProfile], newHistory);
+    if (isMock) api.saveTradeHistory(newHistory);
   };
 
-  const handleUpdateConfig = (newConfig: ConfigEntry[]) => {
-    if (!requireOperator()) return;
-    qc.setQueryData(['configList'], newConfig);
-    api.saveConfig(newConfig);
-    addToast('Configuration updated.', 'success');
+  const handleSaveConfigKey = async (
+    key: string,
+    newValue: number | string | boolean,
+    expectedVersion: number,
+    reason: string
+  ): Promise<ConfigUpdateResponse> => {
+    if (!requireOperator()) {
+      throw new Error('Operator unlock required');
+    }
+    try {
+      const res = await api.updateConfig(key, {
+        value: newValue,
+        expected_version: expectedVersion,
+        reason,
+      });
+      if (res.status === 'APPLIED') {
+        qc.setQueryData<typeof configList>(['configList'], (prev) =>
+          prev ? prev.map((item) => (item.key === key ? res.entry : item)) : [res.entry]
+        );
+        addToast(`Configuration ${key} updated (v${res.entry.version}).`, 'success');
+      } else {
+        addToast(
+          `Telegram 2FA confirmation requested for ${key} (${res.change_request_id ?? 'pending'}).`,
+          'info'
+        );
+      }
+      return res;
+    } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 409) {
+        qc.invalidateQueries({ queryKey: ['configList'] });
+      }
+      throw err;
+    }
   };
 
   const handleUpdateRiskMetrics = (newMetrics: RiskMetricsResponse) => {
@@ -547,18 +590,32 @@ export function VantageShell() {
     });
   };
 
-  const displayPortfolio = useMemo(() => {
-    if (!portfolio) return undefined;
-    if (activeProfile === 'default') return portfolio;
-    // Scale mock ₹1L profile proportionally to ₹25K live_pilot profile
+  const displayPortfolio = useMemo<PortfolioSummary | undefined>(() => {
+    if (portfolio) {
+      if (!isMock || activeProfile === 'default') return portfolio;
+      // Scale mock ₹1L profile proportionally to ₹25K live_pilot profile
+      return {
+        ...portfolio,
+        initial_capital_paise: Math.round(portfolio.initial_capital_paise * 0.25),
+        total_equity_paise: Math.round(portfolio.total_equity_paise * 0.25),
+        available_margin_paise: Math.round(portfolio.available_margin_paise * 0.25),
+        day_pnl_paise: Math.round(portfolio.day_pnl_paise * 0.25),
+      };
+    }
+
+    const activeProfileObj = profiles?.find((p) => p.id === activeProfile) ?? profiles?.[0];
+    if (!activeProfileObj) return undefined;
+
     return {
-      ...portfolio,
-      initial_capital_paise: Math.round(portfolio.initial_capital_paise * 0.25),
-      total_equity_paise: Math.round(portfolio.total_equity_paise * 0.25),
-      available_margin_paise: Math.round(portfolio.available_margin_paise * 0.25),
-      day_pnl_paise: Math.round(portfolio.day_pnl_paise * 0.25),
+      initial_capital_paise: activeProfileObj.starting_capital_paise,
+      total_equity_paise: activeProfileObj.starting_capital_paise,
+      available_margin_paise: activeProfileObj.starting_capital_paise,
+      day_pnl_paise: 0,
+      day_pnl_pct: 0,
+      currency: 'INR',
+      open_positions_count: positions?.length ?? 0,
     };
-  }, [portfolio, activeProfile]);
+  }, [portfolio, profiles, activeProfile, isMock, positions?.length]);
 
   const currentHealth = riskMetrics?.halt_triggered && health
     ? { ...health, status: 'halted' as const }
@@ -677,7 +734,7 @@ export function VantageShell() {
             positions={positions}
             orders={orders}
             tradeHistory={tradeHistory}
-            portfolio={portfolio}
+            portfolio={displayPortfolio}
             onUpdatePositions={handleUpdatePositions}
             onUpdateOrders={handleUpdateOrders}
             onUpdateTradeHistory={handleUpdateTradeHistory}
@@ -732,7 +789,7 @@ export function VantageShell() {
         {activeTab === 'backtest' && (
           <BacktestView
             runs={backtestRuns}
-            activeRunDetail={backtestDetail}
+            activeRunDetail={backtestDetail ?? undefined}
             onSelectRun={setActiveBacktestId}
             onSaveNewRun={handleSaveNewRun}
             canMutate={requireOperator}
@@ -757,25 +814,25 @@ export function VantageShell() {
           >
             {systemSubTab === 'risk' && (
               <RiskView
-                riskMetrics={riskMetrics}
+                riskMetrics={riskMetrics ?? undefined}
                 onUpdateRiskMetrics={handleUpdateRiskMetrics}
                 canMutate={requireOperator}
-                portfolio={portfolio}
+                portfolio={displayPortfolio}
               />
             )}
             {systemSubTab === 'strategies' && (
               <StrategiesView
                 configList={configList}
-                onUpdateConfig={handleUpdateConfig}
+                onSaveConfigKey={handleSaveConfigKey}
                 canMutate={requireOperator}
                 isReadOnly={!isOperatorUnlocked}
               />
             )}
             {systemSubTab === 'gateway' && (
               <GatewayView
-                status={gatewayStatus}
+                status={gatewayStatus ?? undefined}
                 gates={liveGates}
-                reconciliation={reconciliation}
+                reconciliation={reconciliation ?? undefined}
                 onArmGateway={handleArmGateway}
                 onDisarmGateway={handleDisarmGateway}
                 onRequestDailyToken={handleRequestDailyToken}
@@ -796,7 +853,7 @@ export function VantageShell() {
       <DockableLedger
         positions={positions}
         orders={orders}
-        reconciliation={reconciliation}
+        reconciliation={reconciliation ?? undefined}
         onSquareOff={(posId) => {
           if (!requireOperator()) return;
           const p = positions?.find((item) => item.id === posId);
