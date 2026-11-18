@@ -11,6 +11,7 @@ interface AppHeaderProps {
   onToggleWatchlist?: () => void;
   onToggleMobileNav?: () => void;
   isMobileNavOpen?: boolean;
+  onOpenCommandPalette?: () => void;
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
   connectionStatus?: StreamConnectionStatus;
@@ -25,6 +26,7 @@ export function AppHeader({
   onToggleWatchlist,
   onToggleMobileNav,
   isMobileNavOpen = false,
+  onOpenCommandPalette,
   theme = 'dark',
   onToggleTheme,
   connectionStatus = 'connected',
@@ -33,10 +35,12 @@ export function AppHeader({
 }: AppHeaderProps) {
   const [sessionInfo, setSessionInfo] = useState<MarketSessionInfo>(getMarketSessionInfo);
   const [killArmed, setKillArmed] = useState<boolean>(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     const interval = setInterval(() => {
       setSessionInfo(getMarketSessionInfo());
+      setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(interval);
   }, []);
@@ -51,12 +55,18 @@ export function AppHeader({
     }
   };
 
+  const isMac =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const cmdkHint = isMac ? '⌘K' : 'Ctrl K';
+
   const mode = health?.mode || 'PAPER';
   const isPaper = mode === 'PAPER';
   const isHealthy = health?.status === 'ok';
   const latency = tickLatencyMs ?? systemStatus?.last_tick_latency_ms ?? 1840;
   const streamLabel =
     connectionStatus === 'connected' ? 'Live' : connectionStatus === 'polling' ? 'Polling' : 'Sync';
+  const secsAgo = lastPulse ? Math.max(0, Math.floor((nowMs - lastPulse) / 1000)) : null;
+  const freshnessLabel = secsAgo === null ? '' : secsAgo < 3 ? ' · Just now' : ` · ${secsAgo}s ago`;
 
   return (
     <header className="v-header">
@@ -100,10 +110,24 @@ export function AppHeader({
           {sessionInfo.countdownLabel}
         </span>
         <span className="v-header__dot-sep" aria-hidden="true">·</span>
-        <span className="v-header__latency tnum">{latency}ms</span>
+        <span className="v-header__latency tnum">{latency}ms{freshnessLabel}</span>
       </div>
 
       <div className="v-header__right">
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            className="v-header__cmdk-btn"
+            onClick={onOpenCommandPalette}
+            title="Command Palette (⌘K / Ctrl+K)"
+            aria-label="Open Command Palette"
+          >
+            <Icon name="search" size={13} />
+            <span className="v-header__cmdk-label">Search</span>
+            <kbd className="v-header__cmdk-kbd">{cmdkHint}</kbd>
+          </button>
+        )}
+
         {onToggleWatchlist && (
           <button
             type="button"

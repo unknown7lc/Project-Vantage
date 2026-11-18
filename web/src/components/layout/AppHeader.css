@@ -193,13 +193,45 @@
   letter-spacing: 0.04em;
 }
 
-.v-header__watchlist-btn {
-  display: none;
+.v-header__cmdk-btn {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+.v-header__cmdk-kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 1px 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-header__cmdk-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+}
+
+.v-header__watchlist-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  background-color: var(--bg-surface-elevated);
   color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
@@ -279,8 +311,17 @@
     display: inline-flex;
   }
 
-  .v-header__clock {
+  .v-header__clock,
+  .v-header__cmdk-label,
+  .v-header__cmdk-kbd {
     display: none;
+  }
+
+  .v-header__cmdk-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
   }
 }
 

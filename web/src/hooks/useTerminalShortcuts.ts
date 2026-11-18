@@ -4,6 +4,7 @@ import type { TabId } from '../components/layout/SidebarNav';
 interface ShortcutOptions {
   onTabChange: (tab: TabId) => void;
   onToggleHelp: () => void;
+  onToggleCommandPalette?: () => void;
   onEscape?: () => void;
 }
 
@@ -19,10 +20,17 @@ const TAB_SHORTCUT_MAP: Record<string, TabId> = {
 export function useTerminalShortcuts({
   onTabChange,
   onToggleHelp,
+  onToggleCommandPalette,
   onEscape,
 }: ShortcutOptions) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        onToggleCommandPalette?.();
+        return;
+      }
+
       // Ignore if user is currently typing in an input, textarea, select, or contenteditable element
       const target = e.target as HTMLElement | null;
       if (
@@ -61,6 +69,6 @@ export function useTerminalShortcuts({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onTabChange, onToggleHelp, onEscape]);
+  }, [onTabChange, onToggleHelp, onToggleCommandPalette, onEscape]);
 }
 

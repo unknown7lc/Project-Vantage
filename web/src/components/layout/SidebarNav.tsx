@@ -53,9 +53,13 @@ const TAB_CLUSTERS: TabCluster[] = [
 
 const SIDEBAR_STORAGE_KEY = 'vantage_sidebar_collapsed';
 
+export type PaperProfileId = 'default' | 'live_pilot';
+
 interface SidebarNavProps {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
+  activeProfile?: PaperProfileId;
+  onProfileChange?: (profile: PaperProfileId) => void;
   openPositionsCount?: number;
   activeBlackoutsCount?: number;
   isLiveArmed?: boolean;
@@ -70,6 +74,8 @@ interface SidebarNavProps {
 export function SidebarNav({
   activeTab,
   onTabChange,
+  activeProfile = 'default',
+  onProfileChange,
   openPositionsCount = 0,
   activeBlackoutsCount = 0,
   isLiveArmed = false,
@@ -184,6 +190,26 @@ export function SidebarNav({
     if (equityPaise === undefined || (collapsed && !isDrawer)) return null;
     return (
       <div className="v-sidebar__portfolio font-mono">
+        {onProfileChange && (
+          <div className="v-sidebar__profile-switch" role="group" aria-label="Paper Profile">
+            <button
+              type="button"
+              className={`v-sidebar__profile-btn ${activeProfile === 'default' ? 'is-active' : ''}`}
+              onClick={() => onProfileChange('default')}
+              title="Default Paper Account (₹1,00,000)"
+            >
+              Default ₹1L
+            </button>
+            <button
+              type="button"
+              className={`v-sidebar__profile-btn ${activeProfile === 'live_pilot' ? 'is-active' : ''}`}
+              onClick={() => onProfileChange('live_pilot')}
+              title="Live Pilot Paper Account (₹25,000)"
+            >
+              Pilot ₹25K
+            </button>
+          </div>
+        )}
         <div className="v-sidebar__portfolio-row">
           <span className="v-sidebar__portfolio-label">EQUITY</span>
           <span className="v-sidebar__portfolio-val tnum font-bold">
