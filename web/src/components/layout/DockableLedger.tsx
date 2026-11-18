@@ -22,9 +22,7 @@ export function DockableLedger({
   onFlattenAll,
   onSelectSymbol,
 }: DockableLedgerProps) {
-  const [isExpanded, setIsExpanded] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth > 768 : true
-  );
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<LedgerTab>('positions');
 
   const openPositionsCount = positions.length;
