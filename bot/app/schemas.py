@@ -143,3 +143,34 @@ class DecisionJournalEntry(BaseModel):
     risk_gate_result: Literal["PASSED", "BLOCKED"]
     confidence_score: float
     llm_reasoning: str
+
+
+class RiskGateCheck(BaseModel):
+    id: str
+    name: str
+    limit: str
+    current: str
+    status: Literal["PASS", "WARNING", "BREACHED"]
+    description: str
+
+
+class SectorExposure(BaseModel):
+    sector: str
+    exposure_pct: float
+    limit_pct: float
+    value_paise: int
+
+
+class RiskMetricsResponse(BaseModel):
+    gross_leverage: float
+    max_leverage_cap: float
+    daily_drawdown_pct: float
+    daily_loss_limit_pct: float
+    peak_drawdown_pct: float
+    max_drawdown_limit_pct: float
+    portfolio_beta: float
+    var_95_1d_pct: float
+    halt_triggered: bool
+    sector_exposures: list[SectorExposure]
+    gates: list[RiskGateCheck]
+

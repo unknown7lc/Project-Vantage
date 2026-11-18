@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     # Tick endpoint (WP-12): shared secret between the Cloudflare Worker and the bot.
     tick_hmac_secret: str | None = None
 
+    # Risk Engine (WP-30): shared secret for HMAC-signing RiskApproval objects.
+    approval_hmac_secret: str | None = None
+
     # Upstox market data (WP-20): the read-only Analytics Token (1-year validity).
     upstox_analytics_token: str | None = None
     # Day the token stops working (YYYY-MM-DD); drives the Telegram expiry warnings. Kept as a

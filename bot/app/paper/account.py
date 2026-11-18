@@ -47,6 +47,7 @@ class EntryOrder:
     strategy: str
     horizon: Horizon
     limit_price: Decimal | None = None
+    approval: Any | None = None
 
     @property
     def order_type(self) -> OrderType:
@@ -185,6 +186,8 @@ class PaperAccount:
         *,
         fill_model: FillModel | None = None,
         fee_schedule: FeeSchedule | None = None,
+        enforce_approval: bool = False,
+        approval_secret: str | bytes | None = None,
     ) -> None:
         if starting_capital_paise <= 0:
             raise ValueError("starting capital must be positive")
@@ -193,6 +196,8 @@ class PaperAccount:
         self.cash_paise = starting_capital_paise
         self.fill_model = fill_model or FillModel()
         self.fee_schedule = fee_schedule or DEFAULT_FEE_SCHEDULE
+        self.enforce_approval = enforce_approval
+        self.approval_secret = approval_secret
         self.positions: dict[int, Position] = {}
         self.realized_net_pnl_paise = 0
         self.total_fees_paise = 0
@@ -219,8 +224,21 @@ class PaperAccount:
     def has_pending_exit(self, position_id: int) -> bool:
         return any(x.position_id == position_id for x in self._pending_exits)
 
-    def submit_entry(self, order: EntryOrder) -> int:
+    def submit_entry(self, order: EntryOrder, approval: Any | None = None) -> int:
         """Queue an entry; it executes on the next bar for its symbol. Returns the order id."""
+        if self.enforce_approval:
+            from app.risk.hmac import (
+                InvalidRiskApprovalError,
+                get_approval_secret,
+                verify_approval,
+            )
+
+            effective_approval = approval or getattr(order, "approval", None)
+            if effective_approval is None:
+                raise InvalidRiskApprovalError("submit_entry requires a valid signed RiskApproval")
+            sec = self.approval_secret or get_approval_secret()
+            verify_approval(effective_approval, sec)
+
         if order.quantity <= 0:
             raise ValueError("quantity must be positive")
         for price in (order.limit_price, order.stop_loss, order.target):
@@ -229,6 +247,20 @@ class PaperAccount:
         order_id = self._take_order_id()
         self._pending_entries.append(_PendingEntry(order_id, order))
         return order_id
+
+    def submit_approval(
+        self,
+        approval: Any,
+        secret: str | bytes | None = None,
+        now: datetime | None = None,
+    ) -> int:
+        """Submit an order authorized by a signed RiskApproval."""
+        from app.risk.hmac import get_approval_secret, verify_approval
+
+        sec = secret or self.approval_secret or get_approval_secret()
+        verify_approval(approval, sec, now=now)
+        order = approval.to_order()
+        return self.submit_entry(order, approval=approval)
 
     def request_exit(
         self, position_id: int, reason: ExitReason, quantity: int | None = None

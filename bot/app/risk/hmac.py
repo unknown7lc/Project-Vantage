@@ -1,0 +1,160 @@
+"""HMAC-SHA256 signing and verification for RiskApproval objects (M8).
+
+Guarantees integrity and 30-second expiry of risk approvals before execution.
+"""
+
+import hashlib
+import hmac
+import logging
+import os
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+DEFAULT_DEV_SECRET = "project-vantage-dev-risk-approval-secret-2026"  # noqa: S105
+
+
+class RiskApprovalError(ValueError):
+    """Base error for risk approval verification failures."""
+
+
+class InvalidRiskApprovalError(RiskApprovalError):
+    """The provided object is not a valid RiskApproval instance or required fields are missing."""
+
+
+class RiskApprovalExpiredError(RiskApprovalError):
+    """The RiskApproval has exceeded its 30-second TTL."""
+
+
+class RiskApprovalSignatureError(RiskApprovalError):
+    """HMAC-SHA256 signature verification failed (tampered approval or invalid secret)."""
+
+
+def get_approval_secret() -> str:
+    """Retrieve secret used for signing RiskApproval objects."""
+    secret = os.environ.get("APPROVAL_HMAC_SECRET")
+    if secret:
+        return secret
+    try:
+        from app.settings import get_settings
+
+        sett = get_settings()
+        if sett.approval_hmac_secret:
+            return sett.approval_hmac_secret
+    except Exception as exc:  # noqa: BLE001
+        log.debug("Could not read approval_hmac_secret from settings: %s", exc)
+    return DEFAULT_DEV_SECRET
+
+
+def canonical_approval_payload(
+    approval_id: str,
+    symbol: str,
+    side_value: str,
+    quantity: int,
+    entry_price: Decimal,
+    stop_loss: Decimal,
+    target: Decimal,
+    strategy: str,
+    horizon_value: str,
+    approved_at: datetime,
+    expires_at: datetime,
+    risk_paise: int,
+    limit_price: Decimal | None = None,
+) -> bytes:
+    """Deterministic payload representation for HMAC-SHA256 signing."""
+    limit_str = f"{limit_price:.2f}" if limit_price is not None else "NONE"
+    raw = (
+        f"{approval_id}:{symbol}:{side_value}:{quantity}:"
+        f"{entry_price:.2f}:{stop_loss:.2f}:{target:.2f}:{limit_str}:"
+        f"{strategy}:{horizon_value}:{approved_at.isoformat()}:{expires_at.isoformat()}:"
+        f"{risk_paise}"
+    )
+    return raw.encode("utf-8")
+
+
+def sign_approval(
+    approval_id: str,
+    symbol: str,
+    side_value: str,
+    quantity: int,
+    entry_price: Decimal,
+    stop_loss: Decimal,
+    target: Decimal,
+    strategy: str,
+    horizon_value: str,
+    approved_at: datetime,
+    expires_at: datetime,
+    risk_paise: int,
+    secret: str | bytes,
+    limit_price: Decimal | None = None,
+) -> str:
+    """Sign risk approval fields using HMAC-SHA256."""
+    secret_bytes = secret.encode("utf-8") if isinstance(secret, str) else secret
+    payload = canonical_approval_payload(
+        approval_id=approval_id,
+        symbol=symbol,
+        side_value=side_value,
+        quantity=quantity,
+        entry_price=entry_price,
+        stop_loss=stop_loss,
+        target=target,
+        strategy=strategy,
+        horizon_value=horizon_value,
+        approved_at=approved_at,
+        expires_at=expires_at,
+        risk_paise=risk_paise,
+        limit_price=limit_price,
+    )
+    return hmac.new(secret_bytes, payload, hashlib.sha256).hexdigest()
+
+
+def verify_approval(
+    approval: Any,
+    secret: str | bytes,
+    now: datetime | None = None,
+) -> bool:
+    """Verify HMAC signature and expiry for a RiskApproval object.
+
+    Raises:
+        InvalidRiskApprovalError: If object is not a RiskApproval.
+        RiskApprovalExpiredError: If now > approval.expires_at.
+        RiskApprovalSignatureError: If HMAC signature is invalid or tampered.
+    """
+    from app.risk.models import RiskApproval
+
+    if not isinstance(approval, RiskApproval):
+        raise InvalidRiskApprovalError(
+            f"Expected RiskApproval instance, got {type(approval).__name__}"
+        )
+
+    if now is not None and approval.is_expired(now):
+        raise RiskApprovalExpiredError(
+            f"RiskApproval #{approval.approval_id} expired at {approval.expires_at.isoformat()} "
+            f"(evaluated at {now.isoformat()})"
+        )
+
+    expected_sig = sign_approval(
+        approval_id=approval.approval_id,
+        symbol=approval.symbol,
+        side_value=approval.side.value,
+        quantity=approval.quantity,
+        entry_price=approval.entry_price,
+        stop_loss=approval.stop_loss,
+        target=approval.target,
+        strategy=approval.strategy,
+        horizon_value=approval.horizon.value,
+        approved_at=approval.approved_at,
+        expires_at=approval.expires_at,
+        risk_paise=approval.risk_paise,
+        secret=secret,
+        limit_price=approval.limit_price,
+    )
+
+    if not hmac.compare_digest(approval.signature, expected_sig):
+        raise RiskApprovalSignatureError(
+            f"HMAC verification failed for RiskApproval #{approval.approval_id}"
+        )
+
+    return True
