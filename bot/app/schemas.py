@@ -174,3 +174,26 @@ class RiskMetricsResponse(BaseModel):
     sector_exposures: list[SectorExposure]
     gates: list[RiskGateCheck]
 
+
+class NewsItemResponse(BaseModel):
+    id: str
+    headline: str
+    source: str
+    timestamp: datetime
+    ticker: str
+    sentiment_score: float
+    sentiment_label: Literal["BULLISH", "BEARISH", "NEUTRAL"]
+    materiality: Literal["LOW", "MEDIUM", "HIGH"]
+    event_type: str
+
+
+class NewsFetchResponse(BaseModel):
+    fetched_count: int
+    normalized_count: int
+    linked_count: int
+    relevant_count: int
+    duplicate_count: int
+    persisted_count: int
+    errors: list[str] = []
+
+
