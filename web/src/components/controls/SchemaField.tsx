@@ -7,9 +7,10 @@ import './SchemaField.css';
 interface SchemaFieldProps {
   entry: ConfigEntry;
   onSave: (key: string, newValue: number | string | boolean, reason: string) => void;
+  disabled?: boolean;
 }
 
-export function SchemaField({ entry, onSave }: SchemaFieldProps) {
+export function SchemaField({ entry, onSave, disabled = false }: SchemaFieldProps) {
   const [val, setVal] = useState<number | string | boolean>(entry.value);
   const [reason, setReason] = useState<string>('');
   const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -60,6 +61,7 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
             <input
               type="checkbox"
               checked={Boolean(val)}
+              disabled={disabled}
               onChange={(e) => {
                 setVal(e.target.checked);
                 setIsEditing(true);
@@ -81,9 +83,13 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
               max={entry.max ?? 100}
               step={(entry.max ?? 100) > 10 ? 1 : 0.05}
               value={Number(val)}
+              disabled={disabled}
               onChange={(e) => {
-                setVal(parseFloat(e.target.value));
-                setIsEditing(true);
+                const parsed = parseFloat(e.target.value);
+                if (!Number.isNaN(parsed)) {
+                  setVal(parsed);
+                  setIsEditing(true);
+                }
               }}
               className="v-range-slider"
             />
@@ -94,9 +100,15 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
                 max={entry.max ?? 100}
                 step={(entry.max ?? 100) > 10 ? 1 : 0.05}
                 value={Number(val)}
+                disabled={disabled}
                 onChange={(e) => {
-                  setVal(parseFloat(e.target.value));
-                  setIsEditing(true);
+                  const parsed = parseFloat(e.target.value);
+                  if (!Number.isNaN(parsed)) {
+                    const min = entry.min ?? 0;
+                    const max = entry.max ?? 100;
+                    setVal(Math.min(max, Math.max(min, parsed)));
+                    setIsEditing(true);
+                  }
                 }}
                 className="v-number-box tnum"
               />
@@ -111,6 +123,7 @@ export function SchemaField({ entry, onSave }: SchemaFieldProps) {
             <input
               type="text"
               value={String(val)}
+              disabled={disabled}
               onChange={(e) => {
                 setVal(e.target.value);
                 setIsEditing(true);

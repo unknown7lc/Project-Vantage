@@ -89,6 +89,15 @@ export function OperatorUnlockModal({
 
         <form onSubmit={handleSubmit} className="v-unlock-form">
           <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="operator"
+            readOnly
+            hidden
+            aria-hidden="true"
+          />
+          <input
             ref={inputRef}
             type="password"
             className="v-unlock-input"

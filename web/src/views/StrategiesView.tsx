@@ -9,6 +9,7 @@ interface StrategiesViewProps {
   configList?: ConfigEntry[];
   onUpdateConfig?: (config: ConfigEntry[]) => void;
   canMutate?: () => boolean;
+  isReadOnly?: boolean;
 }
 
 const GROUPS = [
@@ -22,7 +23,7 @@ const GROUPS = [
 
 type GroupId = (typeof GROUPS)[number]['id'];
 
-export function StrategiesView({ configList = [], onUpdateConfig, canMutate }: StrategiesViewProps) {
+export function StrategiesView({ configList = [], onUpdateConfig, canMutate, isReadOnly = false }: StrategiesViewProps) {
   const items = configList;
   const [activeGroup, setActiveGroup] = useState<GroupId>('all');
   const [search, setSearch] = useState<string>('');
@@ -212,9 +213,10 @@ export function StrategiesView({ configList = [], onUpdateConfig, canMutate }: S
           {filteredItems.length > 0 ? (
             filteredItems.map((item) => (
               <SchemaField
-                key={item.key}
+                key={`${item.key}-${item.version}`}
                 entry={item}
                 onSave={handleSave}
+                disabled={isReadOnly}
               />
             ))
           ) : (

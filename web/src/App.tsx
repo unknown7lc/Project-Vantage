@@ -764,7 +764,12 @@ export function VantageShell() {
               />
             )}
             {systemSubTab === 'strategies' && (
-              <StrategiesView configList={configList} onUpdateConfig={handleUpdateConfig} canMutate={requireOperator} />
+              <StrategiesView
+                configList={configList}
+                onUpdateConfig={handleUpdateConfig}
+                canMutate={requireOperator}
+                isReadOnly={!isOperatorUnlocked}
+              />
             )}
             {systemSubTab === 'gateway' && (
               <GatewayView
