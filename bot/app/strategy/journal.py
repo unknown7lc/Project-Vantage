@@ -1,0 +1,54 @@
+"""Decision Journal record creation and reasoning text formatting."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionRecord:
+    """An autonomous trade decision record to be persisted in decision_journal."""
+
+    id: str
+    symbol: str
+    strategy: str
+    action: str  # ENTER_LONG | EXIT_SQUAREOFF | SKIP_ENTRY
+    risk_gate_result: str  # PASSED | BLOCKED
+    confidence_score: Decimal
+    llm_reasoning: str
+    ts: datetime
+
+
+def generate_decision_id(ts: datetime, symbol: str, seq: int = 1) -> str:
+    """Deterministic, unique ID for a decision journal entry."""
+    epoch_sec = int(ts.timestamp())
+    sym_slug = symbol.replace(" ", "").replace("-", "").upper()[:6]
+    return f"dec_{epoch_sec:x}_{sym_slug}_{seq:02d}"
+
+
+def format_reasoning(
+    *,
+    reasons: Sequence[str],
+    confidence: float,
+    risk_checks: Sequence[tuple[str, str, bool]],
+    verdict: str,
+) -> str:
+    """Format structured technical rationale matching the Decision Journal contract."""
+    sections: list[str] = ["[STEP 1 · TECHNICAL SIGNAL EVALUATION]"]
+    for r in reasons:
+        sections.append(f"• {r}")
+
+    sections.append("\n[STEP 2 · AI NEWS & SENTIMENT FUSION (M5/M6)]")
+    sections.append("• Standalone technical trigger; news sentiment fusion scheduled for Phase 4.")
+    sections.append(
+        f"• Raw conviction: {confidence:.2f} → composite confidence: {confidence:.2f}."
+    )
+
+    sections.append("\n[STEP 3 · M8 AUTONOMOUS RISK GATE AUDIT]")
+    for code, detail, passed in risk_checks:
+        tag = "[PASS]" if passed else "[BLOCKED]"
+        sections.append(f"• {code}: {detail} {tag}")
+
+    sections.append(f"• Verdict: {verdict}")
+    return "\n".join(sections)
