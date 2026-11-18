@@ -9,14 +9,18 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.candles_store import load_warmup_bars
 from app.db import get_session, get_sessionmaker
 from app.engine.ports import AccountStore, BarSource, Strategy
 from app.engine.service import handle_tick
+from app.models import ConfigRegistry
 from app.paper_store import PostgresAccountStore
 from app.settings import Settings, get_settings
+from app.strategy.engine import VantageStrategyV1
 from app.tick_auth import verify
 from app.universe import NIFTY50
 from app.upstox_bars import UpstoxBarSource
@@ -48,8 +52,26 @@ def get_account_store() -> AccountStore:
     return PostgresAccountStore(get_sessionmaker())
 
 
-def get_strategy() -> Strategy | None:
-    return None  # WP-23
+_strategy_instance: VantageStrategyV1 | None = None
+
+
+def get_strategy(session: Session = Depends(get_session)) -> Strategy | None:
+    global _strategy_instance
+    cfg_rows = session.execute(
+        select(ConfigRegistry.key, ConfigRegistry.value).where(
+            ConfigRegistry.key.like("strategy.%")
+            | ConfigRegistry.key.like("risk.%")
+            | ConfigRegistry.key.like("swing.%")
+        )
+    ).all()
+    config_map = {k: v for k, v in cfg_rows}
+
+    if _strategy_instance is None:
+        warmup = load_warmup_bars(session, NIFTY50, datetime.now(UTC).date(), n_sessions=3)
+        _strategy_instance = VantageStrategyV1(config=config_map, warmup_bars=warmup)
+    else:
+        _strategy_instance.config = config_map
+    return _strategy_instance
 
 
 async def require_tick_signature(

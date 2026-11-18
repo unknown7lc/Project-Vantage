@@ -8,7 +8,7 @@ from typing import Any, Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models import Order, PaperAccountState, Position, Trade, utcnow
+from app.models import DecisionJournal, Order, PaperAccountState, Position, Trade, utcnow
 from app.paper.account import EntryOrder, OrderEvent
 from app.paper.common import ExitReason, OrderType, Side
 
@@ -90,6 +90,9 @@ class PostgresAccountStore:
 
             for ev in getattr(result, "events", ()):
                 self._apply_event(session, profile_id, ev, state_positions)
+
+            for dec in getattr(result, "decisions", ()):
+                self._insert_decision(session, profile_id, dec)
 
     def _upsert_state(
         self, session: Session, profile_id: str, state: dict[str, Any]
@@ -360,3 +363,20 @@ class PostgresAccountStore:
                         linked.position_id = None
                     session.flush()
                     session.delete(pos)
+
+    def _insert_decision(
+        self, session: Session, profile_id: str, dec: Any
+    ) -> None:
+        session.add(
+            DecisionJournal(
+                id=dec.id,
+                ts=dec.ts,
+                symbol=dec.symbol,
+                strategy=dec.strategy,
+                action=dec.action,
+                risk_gate_result=dec.risk_gate_result,
+                confidence_score=dec.confidence_score,
+                llm_reasoning=dec.llm_reasoning,
+                profile_id=profile_id,
+            )
+        )

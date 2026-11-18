@@ -201,6 +201,8 @@ def _run_profile(
         for order in strategy.decide(now, spec, account, due):
             order_id = account.submit_entry(order)
             out.submitted.append(SubmittedEntry(order_id, order, now))
+        if hasattr(strategy, "drain_decisions"):
+            out.decisions.extend(strategy.drain_decisions())
     return out, _wrap(account, last_bar_ts)
 
 

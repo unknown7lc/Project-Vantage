@@ -50,6 +50,7 @@ class ProfileTickResult:
     submitted: list[SubmittedEntry] = field(default_factory=list)
     exit_requests: list[RequestedExit] = field(default_factory=list)
     cancelled_order_ids: list[int] = field(default_factory=list)
+    decisions: list[Any] = field(default_factory=list)
     bars_processed: int = 0
 
 

@@ -322,6 +322,33 @@ class PaperAccountState(Base):
     updated_at: Mapped[datetime] = TsCol(default=utcnow, onupdate=utcnow)
 
 
+class DecisionJournal(Base):
+    """Autonomous trade decision audit journal (contract: DecisionJournalEntry)."""
+
+    __tablename__ = "decision_journal"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('ENTER_LONG', 'EXIT_SQUAREOFF', 'SKIP_ENTRY')", name="action"
+        ),
+        CheckConstraint(
+            "risk_gate_result IN ('PASSED', 'BLOCKED')", name="risk_gate_result"
+        ),
+        Index("ix_decision_journal_ts_symbol", "ts", "symbol"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    ts: Mapped[datetime] = TsCol(default=utcnow, index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    strategy: Mapped[str] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(20))
+    risk_gate_result: Mapped[str] = mapped_column(String(10))
+    confidence_score: Mapped[Decimal] = mapped_column(Numeric(4, 2))
+    llm_reasoning: Mapped[str] = mapped_column(Text)
+    profile_id: Mapped[str] = mapped_column(
+        ForeignKey("profiles.id"), default="default", index=True
+    )
+
+
 # --------------------------------------------------------------------------- llm gateway
 
 

@@ -132,3 +132,14 @@ class DailyDigestRequest(BaseModel):
     target_date: str | None = Field(
         default=None, description="Optional ISO date string YYYY-MM-DD; defaults to today"
     )
+
+
+class DecisionJournalEntry(BaseModel):
+    id: str
+    timestamp: datetime
+    symbol: str
+    strategy: str
+    action: Literal["ENTER_LONG", "EXIT_SQUAREOFF", "SKIP_ENTRY"]
+    risk_gate_result: Literal["PASSED", "BLOCKED"]
+    confidence_score: float
+    llm_reasoning: str

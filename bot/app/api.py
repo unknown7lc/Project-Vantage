@@ -20,13 +20,14 @@ from app.market_clock import (
     now_ist,
     session_phase,
 )
-from app.models import AuditLog, Profile, SystemState, TickRun
+from app.models import AuditLog, DecisionJournal, Profile, SystemState, TickRun
 from app.schemas import (
     AuditLogEntry,
     ConfigEntry,
     ConfigUpdateRequest,
     ConfigUpdateResponse,
     DailyDigestRequest,
+    DecisionJournalEntry,
     ExitAlertRequest,
     FreeTierMeters,
     HealthResponse,
@@ -308,4 +309,44 @@ def post_telegram_daily_digest(
     sent = send_daily_digest(session, target_date=target_d)
     digest_text = format_daily_digest(session, target_date=target_d)
     return {"ok": True, "sent": sent, "digest": digest_text}
+
+
+@router.get(
+    "/journal/decisions",
+    response_model=list[DecisionJournalEntry],
+    tags=["journal"],
+)
+def get_decision_journal(
+    limit: int = Query(default=50, ge=1, le=200),
+    symbol: str | None = None,
+    strategy: str | None = None,
+    profile_id: str = "default",
+    session: Session = Depends(get_session),
+) -> list[DecisionJournalEntry]:
+    """Autonomous trade decision audit journal with technical/LLM rationale."""
+    query = (
+        select(DecisionJournal)
+        .where(DecisionJournal.profile_id == profile_id)
+        .order_by(DecisionJournal.ts.desc())
+        .limit(limit)
+    )
+    if symbol:
+        query = query.where(DecisionJournal.symbol == symbol.upper())
+    if strategy:
+        query = query.where(DecisionJournal.strategy == strategy)
+
+    rows = session.scalars(query).all()
+    return [
+        DecisionJournalEntry(
+            id=r.id,
+            timestamp=r.ts,
+            symbol=r.symbol,
+            strategy=r.strategy,
+            action=r.action,
+            risk_gate_result=r.risk_gate_result,
+            confidence_score=float(r.confidence_score),
+            llm_reasoning=r.llm_reasoning,
+        )
+        for r in rows
+    ]
 
