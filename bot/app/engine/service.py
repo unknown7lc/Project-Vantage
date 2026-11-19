@@ -17,7 +17,8 @@ from app.engine.ports import AccountStore, BarSource, ProfileSpec, Strategy
 from app.engine.rss import FIRST_TICK, format_tick_log, over_budget, read_rss_mb
 from app.engine.tick import EngineSettings, TickResult, run_tick
 from app.market_clock import CLOSE, IST, in_tick_window, ist_midnight
-from app.models import ConfigRegistry, Profile, SystemState, TickRun
+from app.models import ConfigRegistry, Position, Profile, SystemState, TickRun
+from app.telegram_service import send_exit_alert, send_trade_alert
 from app.token_expiry import check_token_expiry
 
 log = logging.getLogger(__name__)
@@ -143,6 +144,116 @@ def _persist_after_close(
         session.rollback()
 
 
+def _dispatch_trade_alerts(session: Session, result: TickResult | None) -> None:
+    """WP-13 / WP-31: Dispatch Telegram alerts for fills and exits during the tick."""
+    if result is None or not result.profiles:
+        return
+
+    for prof_res in result.profiles:
+        profile_id = prof_res.profile_id
+        prof = session.get(Profile, profile_id)
+        equity = (
+            float(prof.starting_capital_paise) / 100.0
+            if prof and prof.starting_capital_paise
+            else 100_000.0
+        )
+
+        for ev in prof_res.events:
+            try:
+                if ev.status != "FILLED":
+                    continue
+
+                if ev.trade is not None:
+                    tr = ev.trade
+                    entry_val = float(tr.entry_price) * tr.quantity
+                    pnl_pct = (
+                        (float(tr.net_pnl_paise) / (entry_val * 100.0) * 100.0)
+                        if entry_val > 0
+                        else 0.0
+                    )
+                    duration = tr.closed_at - tr.opened_at
+                    mins = max(1, int(duration.total_seconds() // 60))
+                    holding_str = f"{mins}m" if mins < 60 else f"{mins // 60}h {mins % 60}m"
+                    side_str = tr.side.value if hasattr(tr.side, "value") else str(tr.side)
+                    exit_reason_str = (
+                        tr.exit_reason.value
+                        if hasattr(tr.exit_reason, "value")
+                        else str(tr.exit_reason)
+                    )
+                    horizon_str = (
+                        tr.horizon.value if hasattr(tr.horizon, "value") else str(tr.horizon)
+                    )
+
+                    send_exit_alert(
+                        symbol=tr.symbol,
+                        side=side_str,
+                        quantity=tr.quantity,
+                        entry_price=float(tr.entry_price),
+                        exit_price=float(tr.exit_price),
+                        realized_pnl_paise=tr.net_pnl_paise,
+                        realized_pnl_pct=round(pnl_pct, 2),
+                        exit_reason=exit_reason_str,
+                        strategy=tr.strategy,
+                        r_multiple=float(tr.r_multiple) if tr.r_multiple is not None else None,
+                        holding_time=holding_str,
+                        profile_id=profile_id,
+                        horizon=horizon_str,
+                        mode="PAPER",
+                    )
+                elif ev.position_id is not None:
+                    pos_key = f"{profile_id}:{ev.position_id}"
+                    pos = session.get(Position, pos_key)
+                    entry_price = (
+                        float(ev.fill_price)
+                        if ev.fill_price is not None
+                        else (float(pos.entry_price) if pos else 0.0)
+                    )
+                    stop_loss = float(pos.stop_loss) if pos and pos.stop_loss else entry_price
+                    target = float(pos.target) if pos and pos.target else entry_price
+                    strategy = pos.strategy if pos else "unknown"
+                    horizon = pos.horizon if pos else "INTRADAY"
+                    turnover = entry_price * ev.quantity
+                    risk_paise = int(abs(entry_price - stop_loss) * ev.quantity * 100)
+                    risk_pct = round((risk_paise / (equity * 100.0)) * 100.0, 2)
+                    size_pct = round((turnover / equity) * 100.0, 1)
+                    side_str = ev.side.value if hasattr(ev.side, "value") else str(ev.side)
+
+                    journal_id = None
+                    confidence = 1.0
+                    reasons = None
+                    for dec in getattr(prof_res, "decisions", []):
+                        if getattr(dec, "symbol", None) == ev.symbol:
+                            journal_id = getattr(dec, "id", None)
+                            if getattr(dec, "confidence_score", None) is not None:
+                                confidence = float(dec.confidence_score)
+                            if getattr(dec, "llm_reasoning", None):
+                                reasons = [str(dec.llm_reasoning)]
+                            break
+
+                    send_trade_alert(
+                        symbol=ev.symbol,
+                        side=side_str,
+                        quantity=ev.quantity,
+                        entry_price=entry_price,
+                        stop_loss=stop_loss,
+                        target=target,
+                        risk_paise=risk_paise,
+                        risk_pct=risk_pct,
+                        size_pct=size_pct,
+                        strategy=strategy,
+                        confidence=confidence,
+                        reasons=reasons,
+                        journal_id=journal_id,
+                        profile_id=profile_id,
+                        horizon=horizon,
+                        mode="PAPER",
+                    )
+            except Exception:
+                log.exception(
+                    "Failed to dispatch telegram trade alert for order_id=%s", ev.order_id
+                )
+
+
 def handle_tick(
     session: Session,
     now: datetime,
@@ -161,6 +272,7 @@ def handle_tick(
     run_id, cold = run.id, FIRST_TICK.check()
 
     status, error, profiles, bars_processed = "FAILED", None, 0, 0
+    result: TickResult | None = None
     try:
         result = run_tick(
             now,
@@ -194,4 +306,8 @@ def handle_tick(
         log.warning("RSS %s MB is over the 250 MB budget (D-019)", rss_mb)
     _persist_after_close(session, now, bars)
     _warn_token_expiry(session, now)
+    try:
+        _dispatch_trade_alerts(session, result)
+    except Exception:
+        log.exception("trade alerts dispatch failed (non-fatal)")
     return TickOutcome(status, error, latency_ms, profiles, bars_processed, cold)

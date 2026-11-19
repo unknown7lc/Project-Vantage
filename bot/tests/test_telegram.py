@@ -639,3 +639,104 @@ def test_daily_digest_api_endpoint(client, admin):
         assert res["sent"] is True
         assert "PROJECT VANTAGE DAILY DIGEST" in res["digest"]
         assert mock_send.called
+
+
+def test_engine_service_dispatch_trade_alerts(session):
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+    from unittest.mock import patch
+
+    from app.engine.ports import ProfileTickResult
+    from app.engine.service import _dispatch_trade_alerts
+    from app.engine.tick import TickResult
+    from app.models import Position, Profile
+    from app.paper.account import OrderEvent
+    from app.paper.accounting import ClosedTrade
+    from app.paper.common import ExitReason, Horizon, OrderType, Side
+
+    # Set up profile
+    prof = Profile(id="test_prof", name="Test Profile", starting_capital_paise=10000000)
+    session.add(prof)
+    pos = Position(
+        id="test_prof:1",
+        profile_id="test_prof",
+        symbol="TCS",
+        side="BUY",
+        quantity=10,
+        entry_price=Decimal("4000.00"),
+        stop_loss=Decimal("3950.00"),
+        target=Decimal("4100.00"),
+        strategy="trend_breakout",
+        horizon="INTRADAY",
+    )
+    session.add(pos)
+    session.commit()
+
+    now = datetime(2026, 11, 19, 10, 0, tzinfo=UTC)
+    # 1. Entry fill event
+    entry_ev = OrderEvent(
+        order_id=101,
+        symbol="TCS",
+        side=Side.BUY,
+        order_type=OrderType.MARKET,
+        quantity=10,
+        status="FILLED",
+        ts=now,
+        fill_price=Decimal("4000.00"),
+        position_id=1,
+    )
+
+    # 2. Exit trade event
+    closed_tr = ClosedTrade(
+        position_id=1,
+        symbol="INFY",
+        side=Side.BUY,
+        quantity=20,
+        entry_price=Decimal("1800.00"),
+        exit_price=Decimal("1850.00"),
+        opened_at=now - timedelta(minutes=30),
+        closed_at=now,
+        strategy="momentum_pullback",
+        horizon=Horizon.INTRADAY,
+        exit_reason=ExitReason.TARGET_HIT,
+        gross_pnl_paise=100000,
+        fees_paise=2500,
+        net_pnl_paise=97500,
+        r_multiple=Decimal("2.50"),
+    )
+    exit_ev = OrderEvent(
+        order_id=102,
+        symbol="INFY",
+        side=Side.SELL,
+        order_type=OrderType.LIMIT,
+        quantity=20,
+        status="FILLED",
+        ts=now,
+        fill_price=Decimal("1850.00"),
+        position_id=1,
+        trade=closed_tr,
+        exit_reason=ExitReason.TARGET_HIT,
+    )
+
+    prof_result = ProfileTickResult("test_prof")
+    prof_result.events.extend([entry_ev, exit_ev])
+    tick_result = TickResult("OK", profiles=[prof_result])
+
+    with patch("app.engine.service.send_trade_alert") as mock_trade, \
+         patch("app.engine.service.send_exit_alert") as mock_exit:
+        _dispatch_trade_alerts(session, tick_result)
+        assert mock_trade.called
+        assert mock_exit.called
+
+        trade_args = mock_trade.call_args[1]
+        assert trade_args["symbol"] == "TCS"
+        assert trade_args["quantity"] == 10
+        assert trade_args["entry_price"] == 4000.0
+        assert trade_args["profile_id"] == "test_prof"
+
+        exit_args = mock_exit.call_args[1]
+        assert exit_args["symbol"] == "INFY"
+        assert exit_args["quantity"] == 20
+        assert exit_args["realized_pnl_paise"] == 97500
+        assert exit_args["holding_time"] == "30m"
+
