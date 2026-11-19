@@ -6,3 +6,5 @@ scripts/_scratch/
 graphify-out/
 data/
 *.parquet
+.DS_Store
+.gemini/

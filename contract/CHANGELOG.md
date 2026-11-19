@@ -3,6 +3,11 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.2] - 2026-11-19
+### Added
+- `POST /api/v1/tick` - internal HMAC-signed scheduler endpoint invoked by the Cloudflare Worker (`X-Tick-Timestamp`, `X-Tick-Signature` headers); never called by the web app. Returns `TickResponse` (`200` for `OK` | `SKIPPED` | `FAILED`), `401` on bad or stale signature, or `503` when `TICK_HMAC_SECRET` / `UPSTOX_ANALYTICS_TOKEN` is unconfigured.
+- Schema `TickResponse` (`status`, `reason`, `latency_ms`, `profiles`, `bars_processed`, `cold_start`).
+
 ## [v0.10.1] - 2026-11-18
 ### Added
 - `POST /api/v1/auth/verify` - lightweight admin Bearer credential check (`require_admin`) for web Operator Unlock without mutating state (returns `200`, `401`, `429`, or `503`).
