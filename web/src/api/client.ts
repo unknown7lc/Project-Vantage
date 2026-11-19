@@ -4,6 +4,7 @@ import type {
   SystemStatusResponse,
   Profile,
   UniverseSymbol,
+  ChartCandlesResponse,
   PortfolioSummary,
   Position,
   ConfigEntry,
@@ -46,6 +47,7 @@ import {
   mockPhase9Gates,
   mockReconciliationSummary,
 } from '../mocks/fixtures';
+import { buildMockChartResponse, type ChartTimeframe } from '../mocks/candles';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
@@ -227,6 +229,47 @@ export const api = {
       `/api/v1/universe${qs}`,
       () => mockUniverse,
       []
+    );
+  },
+  getChartCandles: (symbol: string, timeframe: ChartTimeframe = '5m', limit = 200) => {
+    const sym = symbol.trim().toUpperCase();
+    const qs = `?symbol=${encodeURIComponent(sym)}&timeframe=${encodeURIComponent(timeframe)}&limit=${limit}`;
+    return requestOptional<ChartCandlesResponse | null>(
+      `/api/v1/charts/candles${qs}`,
+      () => {
+        const entry = mockUniverse.find((u) => u.symbol === sym);
+        const basePrice = entry?.ltp ? parseFloat(entry.ltp) : 1500;
+        const mockSeries = buildMockChartResponse(sym, timeframe, basePrice);
+        const ltpNum = parseFloat(mockSeries.ltp);
+        return {
+          symbol: sym,
+          timeframe,
+          source: 'mock',
+          candles: mockSeries.candles.slice(-limit).map((c) => ({
+            time: c.time,
+            open: c.open.toFixed(2),
+            high: c.high.toFixed(2),
+            low: c.low.toFixed(2),
+            close: c.close.toFixed(2),
+            volume: c.volume,
+          })),
+          ltp: mockSeries.ltp,
+          day_high: mockSeries.day_high,
+          day_low: mockSeries.day_low,
+          day_volume: mockSeries.day_volume,
+          indicators: {
+            ema_fast: (ltpNum * 0.997).toFixed(2),
+            ema_slow: (ltpNum * 0.992).toFixed(2),
+            rsi_14: 58.4,
+            atr_14: (ltpNum * 0.0095).toFixed(2),
+            vwap: (ltpNum * 0.996).toFixed(2),
+            volume_avg: '38500',
+            trend: 'BULLISH',
+            warmed_up: true,
+          },
+        };
+      },
+      null
     );
   },
   saveProfiles: (data: Profile[]) => {

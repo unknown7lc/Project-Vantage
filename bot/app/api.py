@@ -3,7 +3,7 @@
 import hmac
 from datetime import UTC, datetime, time
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import config_service as cfg
+from app.charts_service import get_chart_candles_data
 from app.db import get_session
 from app.llm import get_calls_today
 from app.market_clock import (
@@ -43,6 +44,7 @@ from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.risk.sectors import get_symbol_sector
 from app.schemas import (
     AuditLogEntry,
+    ChartCandlesResponse,
     ClosedTradeResponse,
     ConfigEntry,
     ConfigUpdateRequest,
@@ -229,6 +231,30 @@ def get_universe(
             )
         )
     return results
+
+
+@router.get("/charts/candles", response_model=ChartCandlesResponse, tags=["trading"])
+def get_chart_candles(
+    symbol: str = Query(..., min_length=1),
+    timeframe: Literal["1m", "5m", "15m", "1D"] = Query(default="5m"),
+    limit: int = Query(default=200, ge=10, le=500),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> ChartCandlesResponse:
+    """Return historical and 60s-cached live intraday candles with indicator snapshot."""
+    sym = symbol.strip().upper()
+    if sym not in NIFTY50:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Symbol '{symbol}' is not in the NIFTY 50 universe",
+        )
+    return get_chart_candles_data(
+        session,
+        sym,
+        timeframe=timeframe,
+        limit=limit,
+        upstox_token=settings.upstox_analytics_token,
+    )
 
 
 @router.get(

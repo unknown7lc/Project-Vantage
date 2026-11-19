@@ -132,6 +132,33 @@ export const mockChartData: Record<
 
 export type ChartTimeframe = '1m' | '5m' | '15m' | '1D';
 
+export function buildMockChartResponse(
+  symbol: string,
+  timeframe: ChartTimeframe,
+  fallbackBasePrice = 1500
+): {
+  candles: CandleItem[];
+  ltp: string;
+  day_high: string;
+  day_low: string;
+  day_volume: number;
+} {
+  const existing = mockChartData[symbol];
+  const base5m = existing ? existing.candles : generateIntradayCandles(fallbackBasePrice, fallbackBasePrice * 0.0022, 75);
+  const series = resampleCandles(base5m, timeframe);
+  const lastClose = base5m[base5m.length - 1]?.close ?? fallbackBasePrice;
+  const high = Math.max(...base5m.map((c) => c.high));
+  const low = Math.min(...base5m.map((c) => c.low));
+  const totalVol = base5m.reduce((sum, c) => sum + c.volume, 0);
+  return {
+    candles: series,
+    ltp: existing?.ltp ?? lastClose.toFixed(2),
+    day_high: existing?.dayHigh ?? high.toFixed(2),
+    day_low: existing?.dayLow ?? low.toFixed(2),
+    day_volume: totalVol,
+  };
+}
+
 /** Resamples base 5-minute mock candles into 1m, 5m, 15m, or 1D series. */
 export function resampleCandles(candles: CandleItem[], tf: ChartTimeframe): CandleItem[] {
   if (tf === '5m' || candles.length === 0) return candles;

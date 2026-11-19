@@ -3,6 +3,11 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.4] - 2026-11-19
+### Added
+- `GET /api/v1/charts/candles` - OHLCV chart series (`1m`, `5m`, `15m`, `1D`) for any NIFTY 50 symbol combining Neon `candles_5m` history with a 60s cached single-symbol live intraday merge plus `IndicatorCalculator` readouts.
+- Schemas `ChartCandle`, `ChartIndicators`, and `ChartCandlesResponse`.
+
 ## [v0.10.3] - 2026-11-19
 ### Added
 - `GET /api/v1/universe` - canonical 50-constituent NIFTY 50 trading universe with optional latest mark (`ltp` from `PaperAccountState.snapshot["last_close"]`) and session % change vs previous trading day close in `candles_5m` (`change_pct`), plus `last_updated`.

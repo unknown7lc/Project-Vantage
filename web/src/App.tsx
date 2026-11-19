@@ -770,7 +770,16 @@ export function VantageShell() {
           />
         )}
 
-        {activeTab === 'charts' && <ChartsView />}
+        {activeTab === 'charts' && (
+          <ChartsView
+            selectedSymbol={selectedSymbol}
+            onSelectSymbol={setSelectedSymbol}
+            positions={positions}
+            tradeHistory={tradeHistory}
+            decisions={decisionsList}
+            pollingActive={pollingActive}
+          />
+        )}
 
         {activeTab === 'intel' && (
           <SegmentedWorkspace

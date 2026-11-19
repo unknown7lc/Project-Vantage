@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.3
+  version: 0.10.4
 servers:
   - url: /api/v1
     description: Base API path
@@ -303,6 +303,45 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/UniverseSymbol'
+
+  /charts/candles:
+    get:
+      summary: Historical and live intraday OHLCV candles with indicators for a NIFTY 50 symbol
+      operationId: getChartCandles
+      tags: [trading]
+      parameters:
+        - name: symbol
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "RELIANCE"
+        - name: timeframe
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [1m, 5m, 15m, 1D]
+            default: "5m"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 10
+            maximum: 500
+            default: 200
+      responses:
+        '200':
+          description: OHLCV candles, session stats, and indicator snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartCandlesResponse'
+        '404':
+          description: Unknown symbol outside NIFTY 50 universe
+        '422':
+          description: Invalid timeframe or limit
 
   /portfolio/summary:
     get:
@@ -962,6 +1001,116 @@ components:
           format: date-time
           nullable: true
           example: "2026-11-19T14:30:00+05:30"
+
+    ChartCandle:
+      type: object
+      required:
+        - time
+        - open
+        - high
+        - low
+        - close
+        - volume
+      properties:
+        time:
+          type: integer
+          description: Bar open time as Unix epoch seconds
+          example: 1795065300
+        open:
+          type: string
+          example: "2918.40"
+        high:
+          type: string
+          example: "2924.10"
+        low:
+          type: string
+          example: "2916.00"
+        close:
+          type: string
+          example: "2922.50"
+        volume:
+          type: integer
+          example: 48200
+
+    ChartIndicators:
+      type: object
+      required:
+        - warmed_up
+      properties:
+        ema_fast:
+          type: string
+          nullable: true
+          example: "2919.45"
+        ema_slow:
+          type: string
+          nullable: true
+          example: "2914.10"
+        rsi_14:
+          type: number
+          nullable: true
+          example: 58.42
+        atr_14:
+          type: string
+          nullable: true
+          example: "12.35"
+        vwap:
+          type: string
+          nullable: true
+          example: "2916.80"
+        volume_avg:
+          type: string
+          nullable: true
+          example: "38500"
+        trend:
+          type: string
+          enum: [BULLISH, BEARISH, NEUTRAL]
+          nullable: true
+          example: "BULLISH"
+        warmed_up:
+          type: boolean
+          example: true
+
+    ChartCandlesResponse:
+      type: object
+      required:
+        - symbol
+        - timeframe
+        - source
+        - candles
+        - day_volume
+        - indicators
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        timeframe:
+          type: string
+          enum: [1m, 5m, 15m, 1D]
+          example: "5m"
+        source:
+          type: string
+          example: "live_intraday+db"
+        candles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartCandle'
+        ltp:
+          type: string
+          nullable: true
+          example: "2922.50"
+        day_high:
+          type: string
+          nullable: true
+          example: "2931.00"
+        day_low:
+          type: string
+          nullable: true
+          example: "2904.20"
+        day_volume:
+          type: integer
+          example: 3420100
+        indicators:
+          $ref: '#/components/schemas/ChartIndicators'
 
     PortfolioSummary:
       type: object
