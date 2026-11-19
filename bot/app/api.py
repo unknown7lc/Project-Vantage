@@ -169,7 +169,12 @@ def get_portfolio_summary(
         )
     state_row = session.get(PaperAccountState, profile_id)
     if state_row and state_row.snapshot:
-        acct = PaperAccount.from_snapshot(state_row.snapshot)
+        snap = (
+            state_row.snapshot.get("account", state_row.snapshot)
+            if isinstance(state_row.snapshot, dict)
+            else state_row.snapshot
+        )
+        acct = PaperAccount.from_snapshot(snap)
         total_equity = acct.equity_paise()
         available_margin = acct.cash_paise
         day_pnl = acct.realized_net_pnl_paise + acct.unrealized_paise()
@@ -214,8 +219,10 @@ def get_positions(
     target_profile = profile_id or "default"
     st = session.get(PaperAccountState, target_profile)
     marks: dict[str, Decimal] = {}
-    if st and st.snapshot and "last_close" in st.snapshot:
-        marks = {k: Decimal(str(v)) for k, v in st.snapshot["last_close"].items()}
+    if st and st.snapshot and isinstance(st.snapshot, dict):
+        snap = st.snapshot.get("account", st.snapshot)
+        if isinstance(snap, dict) and "last_close" in snap:
+            marks = {k: Decimal(str(v)) for k, v in snap["last_close"].items()}
 
     results: list[PositionResponse] = []
     for pos in positions:

@@ -38,6 +38,30 @@ def test_portfolio_summary_with_state(client, session):
     assert data["day_pnl_pct"] == 0.0
 
 
+def test_portfolio_summary_with_wrapped_state(client, session):
+    acct = PaperAccount(
+        profile_id="default",
+        starting_capital_paise=10000000,
+    )
+    wrapped = {
+        "version": 1,
+        "last_bar_ts": "2026-11-19T10:00:00+05:30",
+        "account": acct.snapshot(),
+    }
+    row = session.get(PaperAccountState, "default")
+    if row:
+        row.snapshot = wrapped
+    else:
+        session.add(PaperAccountState(profile_id="default", snapshot=wrapped))
+    session.commit()
+
+    res = client.get("/api/v1/portfolio/summary?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["initial_capital_paise"] == 10000000
+    assert data["total_equity_paise"] == 10000000
+
+
 def test_positions_endpoint(client, session):
     now = datetime.now(UTC)
     session.add(
