@@ -5,9 +5,11 @@ import {
   CandlestickSeries,
   HistogramSeries,
   LineStyle,
+  TickMarkType,
   createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
+  type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { CandleItem, TradeMarkerItem, PriceLineItem } from '../../mocks/candles';
@@ -19,6 +21,62 @@ interface CandleChartProps {
   priceLines?: PriceLineItem[];
   showVolume?: boolean;
   height?: number;
+}
+
+const istDateTimeFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+const istTimeFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+const istDateFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+});
+
+const istMonthFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  month: 'short',
+});
+
+const istYearFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+});
+
+function timeToMs(t: Time): number | null {
+  if (typeof t === 'number') return t * 1000;
+  if (typeof t === 'object' && 'year' in t) {
+    return Date.UTC(t.year, t.month - 1, t.day);
+  }
+  return null;
+}
+
+function formatIstCrosshairTime(time: Time): string {
+  const ms = timeToMs(time);
+  if (ms === null) return String(time);
+  return `${istDateTimeFmt.format(new Date(ms))} IST`;
+}
+
+function formatIstTickMark(time: Time, tickMarkType: TickMarkType): string | null {
+  const ms = timeToMs(time);
+  if (ms === null) return null;
+  const d = new Date(ms);
+  if (tickMarkType === TickMarkType.Year) return istYearFmt.format(d);
+  if (tickMarkType === TickMarkType.Month) return istMonthFmt.format(d);
+  if (tickMarkType === TickMarkType.DayOfMonth) return istDateFmt.format(d);
+  return istTimeFmt.format(d);
 }
 
 export function CandleChart({
@@ -96,6 +154,9 @@ export function CandleChart({
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
         fontSize: 11,
       },
+      localization: {
+        timeFormatter: formatIstCrosshairTime,
+      },
       grid: {
         vertLines: { color: initialLight ? 'rgba(9, 9, 11, 0.06)' : 'rgba(255, 255, 255, 0.05)' },
         horzLines: { color: initialLight ? 'rgba(9, 9, 11, 0.06)' : 'rgba(255, 255, 255, 0.05)' },
@@ -118,6 +179,7 @@ export function CandleChart({
         borderColor: initialLight ? 'rgba(9, 9, 11, 0.1)' : 'rgba(255, 255, 255, 0.08)',
         timeVisible: true,
         secondsVisible: false,
+        tickMarkFormatter: formatIstTickMark,
       },
       rightPriceScale: {
         borderColor: initialLight ? 'rgba(9, 9, 11, 0.1)' : 'rgba(255, 255, 255, 0.08)',
@@ -127,7 +189,6 @@ export function CandleChart({
 
     chartRef.current = chart;
 
-    // 1. Candlestick Series (accessible gain/loss)
     const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: initialLight ? '#15803d' : '#34d399',
       downColor: initialLight ? '#dc2626' : '#f87171',
@@ -137,66 +198,65 @@ export function CandleChart({
     });
     candleSeriesRef.current = candleSeries;
 
-    const formattedCandles = candles.map((c) => ({
-      time: c.time as UTCTimestamp,
-      open: c.open,
-      high: c.high,
-      low: c.low,
-      close: c.close,
-    }));
-    candleSeries.setData(formattedCandles);
-
-    // 2. Volume Histogram Series (Overlay on lower 20%)
-    if (showVolume) {
-      const volumeSeries = chart.addSeries(HistogramSeries, {
-        priceFormat: { type: 'volume' },
-        priceScaleId: '', // Overlay scale so it does not distort candlestick price axis
-      });
-
-      volumeSeries.priceScale().applyOptions({
-        scaleMargins: {
-          top: 0.8,
-          bottom: 0,
-        },
-      });
-
-      const formattedVolume = candles.map((c) => ({
+    if (candles.length > 0) {
+      const formattedCandles = candles.map((c) => ({
         time: c.time as UTCTimestamp,
-        value: c.volume,
-        color: c.close >= c.open ? 'rgba(63, 185, 80, 0.25)' : 'rgba(248, 81, 73, 0.25)',
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
       }));
-      volumeSeries.setData(formattedVolume);
-    }
+      candleSeries.setData(formattedCandles);
 
-    // 3. Trade Entry / Exit Markers
-    if (markers.length > 0) {
-      createSeriesMarkers(
-        candleSeries,
-        markers.map((m) => ({
-          time: m.time as UTCTimestamp,
-          position: m.position,
-          color: m.color,
-          shape: m.shape,
-          text: m.text,
-        }))
-      );
-    }
+      if (showVolume) {
+        const volumeSeries = chart.addSeries(HistogramSeries, {
+          priceFormat: { type: 'volume' },
+          priceScaleId: '',
+        });
 
-    // 4. Stop Loss / Target / Entry Price Lines
-    priceLines.forEach((pl) => {
-      candleSeries.createPriceLine({
-        price: pl.price,
-        color: pl.color,
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: pl.title,
+        volumeSeries.priceScale().applyOptions({
+          scaleMargins: {
+            top: 0.8,
+            bottom: 0,
+          },
+        });
+
+        const formattedVolume = candles.map((c) => ({
+          time: c.time as UTCTimestamp,
+          value: c.volume,
+          color: c.close >= c.open ? 'rgba(63, 185, 80, 0.25)' : 'rgba(248, 81, 73, 0.25)',
+        }));
+        volumeSeries.setData(formattedVolume);
+      }
+
+      if (markers.length > 0) {
+        const sortedMarkers = [...markers].sort((a, b) => a.time - b.time);
+        createSeriesMarkers(
+          candleSeries,
+          sortedMarkers.map((m) => ({
+            time: m.time as UTCTimestamp,
+            position: m.position,
+            color: m.color,
+            shape: m.shape,
+            text: m.text,
+          }))
+        );
+      }
+
+      priceLines.forEach((pl) => {
+        candleSeries.createPriceLine({
+          price: pl.price,
+          color: pl.color,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: pl.title,
+        });
       });
-    });
 
-    chart.timeScale().fitContent();
+      chart.timeScale().fitContent();
+    }
 
-    // Auto resize handling
     const resizeObserver = new ResizeObserver((entries) => {
       if (!entries || entries.length === 0 || !entries[0].contentRect) return;
       const { width } = entries[0].contentRect;
@@ -208,6 +268,7 @@ export function CandleChart({
       resizeObserver.disconnect();
       chart.remove();
       chartRef.current = null;
+      candleSeriesRef.current = null;
     };
   }, [candles, markers, priceLines, showVolume, height]);
 
@@ -217,4 +278,3 @@ export function CandleChart({
     </div>
   );
 }
-

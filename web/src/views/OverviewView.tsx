@@ -210,10 +210,19 @@ export function OverviewView({
   ];
 
   const meters = systemStatus?.free_tier_meters;
-  const latency =
+  const latency: number | null =
     tickLatencyMs && tickLatencyMs > 0
       ? tickLatencyMs
-      : (systemStatus?.last_tick_latency_ms ?? 1840);
+      : (systemStatus?.last_tick_latency_ms ?? (isMock ? 1840 : null));
+  const latencyLabel = latency !== null ? `${latency}ms` : '—';
+  const ticksTodayLabel = systemStatus?.tick_count_today ?? (isMock ? 184 : '—');
+  const missedTicksCount = systemStatus?.missed_ticks_today ?? 0;
+  const llmCallsTodayLabel = meters?.llm_calls_today ?? (isMock ? '24' : '—');
+  const llmCallsLimitLabel = meters?.llm_calls_limit ?? (isMock ? '60' : '60');
+  const renderHoursUsedLabel = meters?.render_hours_used ?? (isMock ? '12.5' : '—');
+  const renderHoursLimitLabel = meters?.render_hours_limit ?? (isMock ? '750' : '—');
+  const neonCuUsedLabel = meters?.neon_cu_hours_used ?? (isMock ? '4.8' : '—');
+  const neonCuLimitLabel = meters?.neon_cu_hours_limit ?? (isMock ? '100' : '—');
 
   return (
     <div className="v-overview">
@@ -491,7 +500,7 @@ export function OverviewView({
               <span>Postgres Advisory Lock: <strong>ACQUIRED</strong></span>
             </div>
             <div className="session-telemetry-item">
-              <span>Ticks Today: <strong className="tnum">{systemStatus?.tick_count_today ?? 184} / 375</strong> (0 missed)</span>
+              <span>Ticks Today: <strong className="tnum">{ticksTodayLabel} / 375</strong> ({missedTicksCount} missed)</span>
             </div>
             <div className="session-telemetry-item">
               <span>Cadence: <strong className="tnum">60s Cloudflare Cron</strong></span>
@@ -508,7 +517,7 @@ export function OverviewView({
             <span className="infra-card__badge ok">WITHIN CAP</span>
           </div>
           <div className="v-disclosure__meta tnum">
-            <span>LLM {meters?.llm_calls_today ?? '24'}/{meters?.llm_calls_limit ?? '60'} · {latency}ms</span>
+            <span>LLM {llmCallsTodayLabel}/{llmCallsLimitLabel} · {latencyLabel}</span>
             <span className="v-disclosure__chevron" aria-hidden="true">▾</span>
           </div>
         </summary>
@@ -521,7 +530,7 @@ export function OverviewView({
                 <span className="infra-card__badge ok">ONLINE</span>
               </div>
               <div className="infra-card__value tnum">
-                {meters?.render_hours_used ?? '12.5'} <small>/ {meters?.render_hours_limit ?? '750'} h</small>
+                {renderHoursUsedLabel} <small>/ {renderHoursLimitLabel} h</small>
               </div>
               <div className="infra-card__sub">
                 Awake market hours + batch (~180h/mo). 99.9% uptime.
@@ -534,7 +543,7 @@ export function OverviewView({
                 <span className="infra-card__badge ok">HEALTHY</span>
               </div>
               <div className="infra-card__value tnum">
-                {meters?.neon_cu_hours_used ?? '4.8'} <small>/ {meters?.neon_cu_hours_limit ?? '100'} CU-h</small>
+                {neonCuUsedLabel} <small>/ {neonCuLimitLabel} CU-h</small>
               </div>
               <div className="infra-card__sub">
                 Auto-suspends after 5m idle. Connection pool active.
@@ -547,10 +556,10 @@ export function OverviewView({
                 <span className="infra-card__badge ok">100% ON-TIME</span>
               </div>
               <div className="infra-card__value tnum">
-                {systemStatus?.tick_count_today ?? '184'} <small>/ 375 ticks</small>
+                {ticksTodayLabel} <small>/ 375 ticks</small>
               </div>
               <div className="infra-card__sub">
-                Minute trigger runner. 0 missed ticks today.
+                Minute trigger runner. {missedTicksCount} missed ticks today.
               </div>
             </div>
 
@@ -560,7 +569,7 @@ export function OverviewView({
                 <span className="infra-card__badge ok">WITHIN CAP</span>
               </div>
               <div className="infra-card__value tnum">
-                {meters?.llm_calls_today ?? '24'} <small>/ {meters?.llm_calls_limit ?? '60'} calls</small>
+                {llmCallsTodayLabel} <small>/ {llmCallsLimitLabel} calls</small>
               </div>
               <div className="infra-card__sub">
                 Gemini Flash Lite primary · Groq fallback armed.
@@ -573,7 +582,7 @@ export function OverviewView({
                 <span className="infra-card__badge ok">PASS</span>
               </div>
               <div className="infra-card__value tnum">
-                {latency}ms <small>&lt; 90s safety</small>
+                {latencyLabel} <small>&lt; 90s safety</small>
               </div>
               <div className="infra-card__sub">
                 Gate RC-07: Pass. Stale market quote halt inactive.

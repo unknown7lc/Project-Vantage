@@ -3,6 +3,8 @@ import type {
   HealthResponse,
   SystemStatusResponse,
   Profile,
+  UniverseSymbol,
+  ChartCandlesResponse,
   PortfolioSummary,
   Position,
   ConfigEntry,
@@ -29,6 +31,7 @@ import {
   mockHealth,
   mockSystemStatus,
   mockProfiles,
+  mockUniverse,
   mockPortfolioSummary,
   mockPositions,
   mockConfig,
@@ -44,9 +47,11 @@ import {
   mockPhase9Gates,
   mockReconciliationSummary,
 } from '../mocks/fixtures';
+import { buildMockChartResponse, type ChartTimeframe } from '../mocks/candles';
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
+const unavailableEndpoints = new Set<string>();
 
 export class ApiHttpError extends Error {
   status: number;
@@ -174,6 +179,11 @@ async function requestOptional<T>(
     return getFallbackMock();
   }
 
+  const basePath = endpoint.split('?')[0];
+  if (unavailableEndpoints.has(basePath)) {
+    return liveEmptyFallback;
+  }
+
   const token = getOperatorToken();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) {
@@ -189,6 +199,10 @@ async function requestOptional<T>(
     throw new ApiHttpError(401, `Unauthorized (${endpoint})`);
   }
   if (res.status === 404) {
+    const detail = await extractErrorDetail(res);
+    if (!detail || detail === 'Not Found') {
+      unavailableEndpoints.add(basePath);
+    }
     return liveEmptyFallback;
   }
   if (!res.ok) {
@@ -208,6 +222,56 @@ export const api = {
   getHealth: () => request<HealthResponse>('/api/v1/health', () => mockHealth),
   getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', () => mockSystemStatus),
   getProfiles: () => request<Profile[]>('/api/v1/profiles', () => loadFromStorage('profiles', mockProfiles)),
+  getUniverse: (profileId?: string | unknown) => {
+    const pid = typeof profileId === 'string' ? profileId : undefined;
+    const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
+    return requestOptional<UniverseSymbol[]>(
+      `/api/v1/universe${qs}`,
+      () => mockUniverse,
+      []
+    );
+  },
+  getChartCandles: (symbol: string, timeframe: ChartTimeframe = '5m', limit = 200) => {
+    const sym = symbol.trim().toUpperCase();
+    const qs = `?symbol=${encodeURIComponent(sym)}&timeframe=${encodeURIComponent(timeframe)}&limit=${limit}`;
+    return requestOptional<ChartCandlesResponse | null>(
+      `/api/v1/charts/candles${qs}`,
+      () => {
+        const entry = mockUniverse.find((u) => u.symbol === sym);
+        const basePrice = entry?.ltp ? parseFloat(entry.ltp) : 1500;
+        const mockSeries = buildMockChartResponse(sym, timeframe, basePrice);
+        const ltpNum = parseFloat(mockSeries.ltp);
+        return {
+          symbol: sym,
+          timeframe,
+          source: 'mock',
+          candles: mockSeries.candles.slice(-limit).map((c) => ({
+            time: c.time,
+            open: c.open.toFixed(2),
+            high: c.high.toFixed(2),
+            low: c.low.toFixed(2),
+            close: c.close.toFixed(2),
+            volume: c.volume,
+          })),
+          ltp: mockSeries.ltp,
+          day_high: mockSeries.day_high,
+          day_low: mockSeries.day_low,
+          day_volume: mockSeries.day_volume,
+          indicators: {
+            ema_fast: (ltpNum * 0.997).toFixed(2),
+            ema_slow: (ltpNum * 0.992).toFixed(2),
+            rsi_14: 58.4,
+            atr_14: (ltpNum * 0.0095).toFixed(2),
+            vwap: (ltpNum * 0.996).toFixed(2),
+            volume_avg: '38500',
+            trend: 'BULLISH',
+            warmed_up: true,
+          },
+        };
+      },
+      null
+    );
+  },
   saveProfiles: (data: Profile[]) => {
     assertMockOnly('Profile editing');
     saveToStorage('profiles', data);

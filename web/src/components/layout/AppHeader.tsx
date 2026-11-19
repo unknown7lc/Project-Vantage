@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Icon } from '../common/Icon';
 import { getMarketSessionInfo, type MarketSessionInfo } from '../../utils/session';
+import { isMockApiMode } from '../../utils/operatorAuth';
 import type { HealthResponse, SystemStatusResponse, StreamConnectionStatus } from '../../types/api';
 import './AppHeader.css';
 
@@ -70,10 +71,12 @@ export function AppHeader({
   const mode = health?.mode || 'PAPER';
   const isPaper = mode === 'PAPER';
   const isHealthy = health?.status === 'ok';
-  const latency =
+  const isMock = isMockApiMode();
+  const latency: number | null =
     tickLatencyMs && tickLatencyMs > 0
       ? tickLatencyMs
-      : (systemStatus?.last_tick_latency_ms ?? 1840);
+      : (systemStatus?.last_tick_latency_ms ?? (isMock ? 1840 : null));
+  const latencyLabel = latency !== null ? `${latency}ms` : '—';
   const streamLabel =
     connectionStatus === 'connected' ? 'Live' : connectionStatus === 'polling' ? 'Polling' : 'Sync';
   const secsAgo = lastPulse ? Math.max(0, Math.floor((nowMs - lastPulse) / 1000)) : null;
@@ -106,7 +109,7 @@ export function AppHeader({
 
       <div
         className="v-header__status-pill"
-        title={`SSE: ${streamLabel} · ${sessionInfo.phaseLabel} (${sessionInfo.countdownLabel}) · Tick latency ${latency}ms`}
+        title={`SSE: ${streamLabel} · ${sessionInfo.phaseLabel} (${sessionInfo.countdownLabel}) · Tick latency ${latencyLabel}`}
       >
         <span
           key={lastPulse ?? 'init'}
@@ -121,7 +124,7 @@ export function AppHeader({
           {sessionInfo.countdownLabel}
         </span>
         <span className="v-header__dot-sep" aria-hidden="true">·</span>
-        <span className="v-header__latency tnum">{latency}ms{freshnessLabel}</span>
+        <span className="v-header__latency tnum">{latencyLabel}{freshnessLabel}</span>
       </div>
 
       <div className="v-header__right">

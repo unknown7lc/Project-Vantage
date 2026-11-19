@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.0
+  version: 0.10.4
 servers:
   - url: /api/v1
     description: Base API path
@@ -31,6 +31,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SystemStatusResponse'
+
+  /tick:
+    post:
+      summary: Internal minute-tick execution endpoint invoked by the Cloudflare Worker (WP-12)
+      operationId: postTick
+      tags: [engine]
+      description: >
+        Internal scheduler endpoint called once per minute by the Cloudflare Worker.
+        Never called by the web app. Authenticated with HMAC-SHA256 over
+        `"<timestamp>.<raw body>"` using `TICK_HMAC_SECRET`. Always returns HTTP 200
+        for `OK`, `SKIPPED`, or `FAILED` outcomes so the Worker only retries
+        container-wake or transient transport errors.
+      parameters:
+        - name: X-Tick-Timestamp
+          in: header
+          required: true
+          description: Unix timestamp in seconds (maximum 90s clock skew)
+          schema:
+            type: string
+          example: "1795065640"
+        - name: X-Tick-Signature
+          in: header
+          required: true
+          description: Lowercase hex HMAC-SHA256 digest of `"<X-Tick-Timestamp>.<raw body>"` under `TICK_HMAC_SECRET`
+          schema:
+            type: string
+          example: "a1b2c3d4e5f6..."
+      responses:
+        '200':
+          description: Tick evaluated (`OK`, `SKIPPED`, or `FAILED` in payload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TickResponse'
+        '401':
+          description: Missing, stale, or invalid HMAC tick signature
+        '503':
+          description: "TICK_HMAC_SECRET or UPSTOX_ANALYTICS_TOKEN not configured"
 
   /config/schema:
     get:
@@ -242,6 +280,68 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Profile'
+
+  /universe:
+    get:
+      summary: Canonical NIFTY 50 trading universe with latest marks
+      operationId: getUniverse
+      tags: [trading]
+      parameters:
+        - name: profile_id
+          in: query
+          required: false
+          schema:
+            type: string
+            default: "default"
+          description: Target profile identifier for snapshot marks
+      responses:
+        '200':
+          description: List of canonical NIFTY 50 universe symbols with optional latest marks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UniverseSymbol'
+
+  /charts/candles:
+    get:
+      summary: Historical and live intraday OHLCV candles with indicators for a NIFTY 50 symbol
+      operationId: getChartCandles
+      tags: [trading]
+      parameters:
+        - name: symbol
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "RELIANCE"
+        - name: timeframe
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [1m, 5m, 15m, 1D]
+            default: "5m"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 10
+            maximum: 500
+            default: 200
+      responses:
+        '200':
+          description: OHLCV candles, session stats, and indicator snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartCandlesResponse'
+        '404':
+          description: Unknown symbol outside NIFTY 50 universe
+        '422':
+          description: Invalid timeframe or limit
 
   /portfolio/summary:
     get:
@@ -738,6 +838,36 @@ components:
               type: integer
               example: 60
 
+    TickResponse:
+      type: object
+      required:
+        - status
+        - latency_ms
+        - profiles
+        - bars_processed
+        - cold_start
+      properties:
+        status:
+          type: string
+          enum: [OK, SKIPPED, FAILED]
+          example: "OK"
+        reason:
+          type: string
+          nullable: true
+          example: null
+        latency_ms:
+          type: integer
+          example: 857
+        profiles:
+          type: integer
+          example: 2
+        bars_processed:
+          type: integer
+          example: 100
+        cold_start:
+          type: boolean
+          example: false
+
     ConfigEntry:
       type: object
       required:
@@ -839,6 +969,148 @@ components:
           type: string
           format: date-time
           example: "2026-11-09T00:00:00Z"
+
+    UniverseSymbol:
+      type: object
+      required:
+        - symbol
+        - name
+        - sector
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        name:
+          type: string
+          example: "Reliance Industries Limited"
+        sector:
+          type: string
+          example: "Energy / Oil & Gas"
+        ltp:
+          type: string
+          nullable: true
+          description: "Latest mark price as decimal string (null if no bar recorded yet)"
+          example: "2918.40"
+        change_pct:
+          type: number
+          nullable: true
+          description: "Session percentage change vs previous trading day close in candles_5m (null if unavailable)"
+          example: 1.42
+        last_updated:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-19T14:30:00+05:30"
+
+    ChartCandle:
+      type: object
+      required:
+        - time
+        - open
+        - high
+        - low
+        - close
+        - volume
+      properties:
+        time:
+          type: integer
+          description: Bar open time as Unix epoch seconds
+          example: 1795065300
+        open:
+          type: string
+          example: "2918.40"
+        high:
+          type: string
+          example: "2924.10"
+        low:
+          type: string
+          example: "2916.00"
+        close:
+          type: string
+          example: "2922.50"
+        volume:
+          type: integer
+          example: 48200
+
+    ChartIndicators:
+      type: object
+      required:
+        - warmed_up
+      properties:
+        ema_fast:
+          type: string
+          nullable: true
+          example: "2919.45"
+        ema_slow:
+          type: string
+          nullable: true
+          example: "2914.10"
+        rsi_14:
+          type: number
+          nullable: true
+          example: 58.42
+        atr_14:
+          type: string
+          nullable: true
+          example: "12.35"
+        vwap:
+          type: string
+          nullable: true
+          example: "2916.80"
+        volume_avg:
+          type: string
+          nullable: true
+          example: "38500"
+        trend:
+          type: string
+          enum: [BULLISH, BEARISH, NEUTRAL]
+          nullable: true
+          example: "BULLISH"
+        warmed_up:
+          type: boolean
+          example: true
+
+    ChartCandlesResponse:
+      type: object
+      required:
+        - symbol
+        - timeframe
+        - source
+        - candles
+        - day_volume
+        - indicators
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        timeframe:
+          type: string
+          enum: [1m, 5m, 15m, 1D]
+          example: "5m"
+        source:
+          type: string
+          example: "live_intraday+db"
+        candles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartCandle'
+        ltp:
+          type: string
+          nullable: true
+          example: "2922.50"
+        day_high:
+          type: string
+          nullable: true
+          example: "2931.00"
+        day_low:
+          type: string
+          nullable: true
+          example: "2904.20"
+        day_volume:
+          type: integer
+          example: 3420100
+        indicators:
+          $ref: '#/components/schemas/ChartIndicators'
 
     PortfolioSummary:
       type: object

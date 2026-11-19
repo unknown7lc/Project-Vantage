@@ -1,7 +1,8 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from decimal import Decimal
 
-from app.models import Order, PaperAccountState, Position, Trade
+from app.market_clock import IST
+from app.models import Candle5m, Order, PaperAccountState, Position, Trade
 from app.paper.account import PaperAccount
 
 
@@ -164,3 +165,96 @@ def test_trades_history_endpoint(client, session):
     assert t["realized_pnl_paise"] == 45000
     assert t["exit_reason"] == "TARGET_HIT"
     assert t["r_multiple"] == 2.0
+
+
+def test_universe_endpoint_returns_all_50_symbols(client):
+    res = client.get("/api/v1/universe")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 50
+
+    symbols = {item["symbol"]: item for item in data}
+    assert {"RELIANCE", "TMPV", "BEL", "M&M"}.issubset(symbols.keys())
+    assert "TATAMOTORS" not in symbols
+    assert "WIPRO" not in symbols
+
+    for item in data:
+        assert item["name"]
+        assert item["sector"]
+        assert item["ltp"] is None
+        assert item["change_pct"] is None
+        assert item["last_updated"] is None
+
+
+def test_universe_endpoint_with_snapshot_and_prev_close(client, session):
+    acct = PaperAccount(
+        profile_id="default",
+        starting_capital_paise=10000000,
+    )
+    snap = acct.snapshot()
+    snap["last_close"] = {
+        "RELIANCE": "3000.00",
+        "TMPV": "800.00",
+    }
+    wrapped = {
+        "version": 1,
+        "last_bar_ts": "2026-11-19T14:30:00+05:30",
+        "account": snap,
+    }
+    row = session.get(PaperAccountState, "default")
+    if row:
+        row.snapshot = wrapped
+    else:
+        session.add(PaperAccountState(profile_id="default", snapshot=wrapped))
+
+    prev_ts = datetime.combine(datetime(2026, 11, 18).date(), time(15, 25), tzinfo=IST)
+    same_day_ts = datetime.combine(datetime(2026, 11, 19).date(), time(9, 20), tzinfo=IST)
+    session.add_all(
+        [
+            Candle5m(
+                symbol="RELIANCE",
+                ts=prev_ts,
+                open=Decimal("2940.00"),
+                high=Decimal("2945.00"),
+                low=Decimal("2938.00"),
+                close=Decimal("2941.18"),
+                volume=1000,
+            ),
+            Candle5m(
+                symbol="TCS",
+                ts=prev_ts,
+                open=Decimal("4090.00"),
+                high=Decimal("4110.00"),
+                low=Decimal("4085.00"),
+                close=Decimal("4100.00"),
+                volume=1000,
+            ),
+            # Same-day candle should be excluded from prev_close reference
+            Candle5m(
+                symbol="RELIANCE",
+                ts=same_day_ts,
+                open=Decimal("2980.00"),
+                high=Decimal("2995.00"),
+                low=Decimal("2975.00"),
+                close=Decimal("2990.00"),
+                volume=1200,
+            ),
+        ]
+    )
+    session.commit()
+
+    res = client.get("/api/v1/universe?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 50
+
+    by_sym = {item["symbol"]: item for item in data}
+    assert by_sym["RELIANCE"]["ltp"] == "3000.00"
+    assert by_sym["RELIANCE"]["change_pct"] == 2.0
+    assert by_sym["RELIANCE"]["last_updated"] is not None
+
+    assert by_sym["TMPV"]["ltp"] == "800.00"
+    assert by_sym["TMPV"]["change_pct"] is None
+
+    assert by_sym["TCS"]["ltp"] == "4100.00"
+    assert by_sym["TCS"]["change_pct"] is None

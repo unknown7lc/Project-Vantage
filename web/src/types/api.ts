@@ -1,5 +1,5 @@
 /**
- * TypeScript API definitions generated from /contract/openapi.yaml (v0.10.0)
+ * TypeScript API definitions generated from /contract/openapi.yaml (v0.10.4)
  */
 
 export type Mode = 'PAPER' | 'LIVE';
@@ -77,6 +77,47 @@ export interface Profile {
   is_active: boolean;
   description?: string | null;
   created_at: string;
+}
+
+export interface UniverseSymbol {
+  symbol: string;
+  name: string;
+  sector: string;
+  ltp: string | null;
+  change_pct: number | null;
+  last_updated?: string | null;
+}
+
+export interface ChartCandle {
+  time: number;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: number;
+}
+
+export interface ChartIndicators {
+  ema_fast?: string | null;
+  ema_slow?: string | null;
+  rsi_14?: number | null;
+  atr_14?: string | null;
+  vwap?: string | null;
+  volume_avg?: string | null;
+  trend?: 'BULLISH' | 'BEARISH' | 'NEUTRAL' | null;
+  warmed_up: boolean;
+}
+
+export interface ChartCandlesResponse {
+  symbol: string;
+  timeframe: '1m' | '5m' | '15m' | '1D';
+  source: string;
+  candles: ChartCandle[];
+  ltp?: string | null;
+  day_high?: string | null;
+  day_low?: string | null;
+  day_volume: number;
+  indicators: ChartIndicators;
 }
 
 export interface Position {

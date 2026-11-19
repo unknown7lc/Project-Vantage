@@ -260,3 +260,44 @@ class ClosedTradeResponse(BaseModel):
     r_multiple: float
 
 
+class UniverseSymbolResponse(BaseModel):
+    symbol: str
+    name: str
+    sector: str
+    ltp: str | None = None
+    change_pct: float | None = None
+    last_updated: datetime | None = None
+
+
+class ChartCandleItem(BaseModel):
+    time: int
+    open: str
+    high: str
+    low: str
+    close: str
+    volume: int
+
+
+class ChartIndicatorsResponse(BaseModel):
+    ema_fast: str | None = None
+    ema_slow: str | None = None
+    rsi_14: float | None = None
+    atr_14: str | None = None
+    vwap: str | None = None
+    volume_avg: str | None = None
+    trend: str | None = None
+    warmed_up: bool = False
+
+
+class ChartCandlesResponse(BaseModel):
+    symbol: str
+    timeframe: str
+    source: str
+    candles: list[ChartCandleItem]
+    ltp: str | None = None
+    day_high: str | None = None
+    day_low: str | None = None
+    day_volume: int = 0
+    indicators: ChartIndicatorsResponse
+
+

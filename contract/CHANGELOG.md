@@ -3,6 +3,21 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.4] - 2026-11-19
+### Added
+- `GET /api/v1/charts/candles` - OHLCV chart series (`1m`, `5m`, `15m`, `1D`) for any NIFTY 50 symbol combining Neon `candles_5m` history with a 60s cached single-symbol live intraday merge plus `IndicatorCalculator` readouts.
+- Schemas `ChartCandle`, `ChartIndicators`, and `ChartCandlesResponse`.
+
+## [v0.10.3] - 2026-11-19
+### Added
+- `GET /api/v1/universe` - canonical 50-constituent NIFTY 50 trading universe with optional latest mark (`ltp` from `PaperAccountState.snapshot["last_close"]`) and session % change vs previous trading day close in `candles_5m` (`change_pct`), plus `last_updated`.
+- Schema `UniverseSymbol` (`symbol`, `name`, `sector`, `ltp`, `change_pct`, `last_updated`).
+
+## [v0.10.2] - 2026-11-19
+### Added
+- `POST /api/v1/tick` - internal HMAC-signed scheduler endpoint invoked by the Cloudflare Worker (`X-Tick-Timestamp`, `X-Tick-Signature` headers); never called by the web app. Returns `TickResponse` (`200` for `OK` | `SKIPPED` | `FAILED`), `401` on bad or stale signature, or `503` when `TICK_HMAC_SECRET` / `UPSTOX_ANALYTICS_TOKEN` is unconfigured.
+- Schema `TickResponse` (`status`, `reason`, `latency_ms`, `profiles`, `bars_processed`, `cold_start`).
+
 ## [v0.10.1] - 2026-11-18
 ### Added
 - `POST /api/v1/auth/verify` - lightweight admin Bearer credential check (`require_admin`) for web Operator Unlock without mutating state (returns `200`, `401`, `429`, or `503`).

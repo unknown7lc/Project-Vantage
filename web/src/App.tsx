@@ -307,6 +307,12 @@ export function VantageShell() {
     queryFn: api.getProfiles,
   });
 
+  const { data: universeList } = useQuery({
+    queryKey: ['universe', activeProfile],
+    queryFn: () => api.getUniverse(activeProfile),
+    refetchInterval: pollingActive ? 30000 : false,
+  });
+
   const { data: portfolio } = useQuery({
     queryKey: ['portfolio', activeProfile],
     queryFn: () => api.getPortfolioSummary(activeProfile),
@@ -669,7 +675,10 @@ export function VantageShell() {
             setSelectedSymbol(sym);
             setActiveTab('charts');
           }}
+          universe={universeList}
           positions={positions}
+          decisions={decisionsList}
+          earnings={earningsList}
           isOpen={isWatchlistOpen}
           onToggle={() => setIsWatchlistOpen(!isWatchlistOpen)}
         />
@@ -761,7 +770,16 @@ export function VantageShell() {
           />
         )}
 
-        {activeTab === 'charts' && <ChartsView />}
+        {activeTab === 'charts' && (
+          <ChartsView
+            selectedSymbol={selectedSymbol}
+            onSelectSymbol={setSelectedSymbol}
+            positions={positions}
+            tradeHistory={tradeHistory}
+            decisions={decisionsList}
+            pollingActive={pollingActive}
+          />
+        )}
 
         {activeTab === 'intel' && (
           <SegmentedWorkspace
