@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.0
+  version: 0.10.2
 servers:
   - url: /api/v1
     description: Base API path
@@ -31,6 +31,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SystemStatusResponse'
+
+  /tick:
+    post:
+      summary: Internal minute-tick execution endpoint invoked by the Cloudflare Worker (WP-12)
+      operationId: postTick
+      tags: [engine]
+      description: >
+        Internal scheduler endpoint called once per minute by the Cloudflare Worker.
+        Never called by the web app. Authenticated with HMAC-SHA256 over
+        `"<timestamp>.<raw body>"` using `TICK_HMAC_SECRET`. Always returns HTTP 200
+        for `OK`, `SKIPPED`, or `FAILED` outcomes so the Worker only retries
+        container-wake or transient transport errors.
+      parameters:
+        - name: X-Tick-Timestamp
+          in: header
+          required: true
+          description: Unix timestamp in seconds (maximum 90s clock skew)
+          schema:
+            type: string
+          example: "1795065640"
+        - name: X-Tick-Signature
+          in: header
+          required: true
+          description: Lowercase hex HMAC-SHA256 digest of `"<X-Tick-Timestamp>.<raw body>"` under `TICK_HMAC_SECRET`
+          schema:
+            type: string
+          example: "a1b2c3d4e5f6..."
+      responses:
+        '200':
+          description: Tick evaluated (`OK`, `SKIPPED`, or `FAILED` in payload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TickResponse'
+        '401':
+          description: Missing, stale, or invalid HMAC tick signature
+        '503':
+          description: "TICK_HMAC_SECRET or UPSTOX_ANALYTICS_TOKEN not configured"
 
   /config/schema:
     get:
@@ -737,6 +775,36 @@ components:
             llm_calls_limit:
               type: integer
               example: 60
+
+    TickResponse:
+      type: object
+      required:
+        - status
+        - latency_ms
+        - profiles
+        - bars_processed
+        - cold_start
+      properties:
+        status:
+          type: string
+          enum: [OK, SKIPPED, FAILED]
+          example: "OK"
+        reason:
+          type: string
+          nullable: true
+          example: null
+        latency_ms:
+          type: integer
+          example: 857
+        profiles:
+          type: integer
+          example: 2
+        bars_processed:
+          type: integer
+          example: 100
+        cold_start:
+          type: boolean
+          example: false
 
     ConfigEntry:
       type: object

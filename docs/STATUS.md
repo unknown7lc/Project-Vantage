@@ -121,28 +121,29 @@ State: todo | doing | review | done | blocked
 
 ## 3. WEB & BOT API - owner: Utkrist (updated by Utkrist's Claude)
 ### Current focus
-- Completed WP-10, WP-11, WP-13, WP-22b (PostgresAccountStore + Alembic 0004), WP-31, WP-40 and Schemas 0001-0004 / Contract v0.10.0. Ready for Shaan's WP-12 tick engine integration (`app/engine/ports.py`).
+- Contract v0.10.2 (`POST /api/v1/tick`), repo hygiene cleanup (`.DS_Store`, `.gemini/`), and live paper-trading frontend hardening (Operator Unlock 2FA via `POST /api/v1/auth/verify`, HTTP burst + auth rate limiting, off-hours polling gate, fake mock-fallback removal, and 404 route polling suppression). Verified against Shaan's `c87f971`/`6938238` trading endpoints.
 ### Done recently (last 5)
+- 2026-11-19 Contract v0.10.2 + Repo Hygiene + Web Live Polish: added `POST /api/v1/tick` & `TickResponse` to `contract/openapi.yaml` and `contract/CHANGELOG.md`; removed committed `.DS_Store` & `.gemini/.../BRIEFING.md` and ignored both in `.gitignore`; replaced hardcoded `1840ms`/mock telemetry fallbacks in `AppHeader.tsx` & `OverviewView.tsx` in live mode and suppressed repeat polling on 404 optional endpoints in `client.ts`
+- 2026-11-18 Merged PR #39 (`feat/operator-auth`): Read-Only Spectator default + Operator Unlock modal (`POST /api/v1/auth/verify`), 5/min auth lockout + 300/min HTTP burst rate limiter (`bot/app/rate_limit.py` inside `CORSMiddleware`), Cloudflare `_headers`, `401` auto-lock + 15m idle lock, `08:55–16:00 IST` polling gate, default-collapsed `DockableLedger`, and sleek cross-platform scrollbars
+- 2026-11-18 Merged PR #38 (`feat/frontend-ux-improvements`): collapsible `SidebarNav` + mobile drawer, frosted `AppHeader`, 6 consolidated workspaces (`SegmentedWorkspace`), Obsidian/Chalk theme toggle, theme-aware `CandleChart`, `⌘K` `CommandPalette`, `ConfirmDialog`, `ToastStack`, URL hash routing, and `React.lazy` code-splitting
 - 2026-11-13 Completed WP-22b: PostgresAccountStore (`load`/`save` in one transaction), Alembic 0004 (`paper_account_state`, `tick_runs.rss_mb`/`cold_start`), removed legacy `execution.intraday_squareoff_time`, 146 passing tests
 - 2026-11-12 Merged PR #26: WP-40 LLM gateway, Gemini Flash Lite primary, Groq fallback, daily quota tracker (<60 calls/day), circuit breaker, JSON repair, cache table (Alembic 0003), and 57 passing tests
-- 2026-11-12 Merged PR #25: WP-31 Telegram trade entry/exit alerts, multi-profile daily digests, operator query commands (/positions, /orders, /pnl, /risk, /digest), API endpoints, and 45 passing tests
-- 2026-11-12 Merged PR #24: Multi-profile paper accounts (O-3 default ₹1L, live_pilot ₹25K), horizon column (INTRADAY/SWING), exit reasons (TIME_STOP, MAX_HOLD), Alembic 0002, 5 new config keys, OpenAPI v0.10.0, and web client sync
-- 2026-11-12 Merged PR #23: WP-13 Telegram bot webhook dispatcher, fail-closed allowlist, enforced webhook secret, setup CLI tool, silenced httpx token logs, and 38 passing tests
 ### Next 3 actions
-1. Verify `PostgresAccountStore` against Shaan's `app/engine/ports.py` once pushed.
-2. Stand by for news scoring (WP-42) and earnings extraction (WP-51) integration into the LLM gateway.
-3. Verify live Neon PostgreSQL connection string and Railway container deployment.
+1. Rotate `ADMIN_PASSWORD_HASH` on Railway (`python -m app.security hash`) and verify Operator Unlock live on `https://project-vantage.pages.dev`.
+2. Send Utkrist's numeric Telegram user ID to Shaan (if pending) and verify `/status@Project_Vantage_Bot` in the shared group.
+3. Coordinate with Shaan on WP-42/WP-51 LLM scoring & WP-60 control coverage audit once M1 burn-in progresses.
 ### Known issues / tech debt
-- (none - all 146 bot tests passing, ruff lint clean, frontend build and lint clean)
+- (none on web/contract — `/tick` OpenAPI contract, repo hygiene, and live-mode web polish complete; waiting on Railway `ADMIN_PASSWORD_HASH` test & Telegram `/status` verification)
 ### Key files to read first
 - bot/app/models.py (Profile, Position, Order, Trade, PaperAccountState, TickRun, LLMCall, LLMCache)
-- bot/alembic/versions/0004_add_paper_account_state_and_tick_metrics.py
-- bot/app/paper_store.py
+- bot/app/paper_store.py & bot/app/rate_limit.py
 - bot/app/llm/gateway.py
-- contract/openapi.yaml (v0.10.0)
+- web/src/api/client.ts & web/src/utils/operatorAuth.ts
+- contract/openapi.yaml (v0.10.2)
 
 ## 4. CONTRACT AND INTEGRATION (shared, append-only, newest first)
 Format: YYYY-MM-DD - [contract vX.Y] what changed - who - impact on the other side
+- 2026-11-19 - [contract v0.10.2] Added POST /api/v1/tick OpenAPI contract, repo hygiene cleanup, and live-mode web polish - utkrist - shaan: (1) Documented internal `POST /api/v1/tick` (`TickResponse`, `X-Tick-Timestamp`, `X-Tick-Signature`, `200`/`401`/`503`) in `contract/openapi.yaml` (v0.10.2) and `contract/CHANGELOG.md` matching `bot/app/tick_api.py`. (2) `git rm`d tracked `.DS_Store` and `.gemini/.../BRIEFING.md` and added `.DS_Store` and `.gemini/` to `.gitignore`. (3) Verified `c87f971`/`6938238` trading REST endpoints and ping latency fix; guarded `AppHeader.tsx` and `OverviewView.tsx` so live mode shows `—` instead of mock fallbacks (`1840ms`, `184`, `24`, `12.5`, `4.8`) before `/system/status` loads, and cached route-level 404s in `client.ts` (`requestOptional`) to avoid polling unimplemented optional routes during market hours.
 - 2026-11-19 - [contract v0.2.0] Implemented REST endpoints for Portfolio, Positions, Orders, and Closed Trades - shaan - utkrist: (1) Added GET /api/v1/portfolio/summary, GET /api/v1/positions, GET /api/v1/orders, and GET /api/v1/trades/history in `bot/app/api.py` matching OpenAPI v0.2.0 schemas. (2) Wired live paper trading account state & Neon Postgres tables so dashboard displays active portfolio valuation, open positions with real-time mark-to-market PnL, order audit trail, and closed trade history. (3) Fixed the frontend header ping latency shadow bug in `AppHeader.tsx`, `OverviewView.tsx`, and `stream.ts`. 7 new tests in `test_trading_api.py`, 477 passing tests on bot, ruff clean, deployed and verified live on Railway.
 - 2026-11-19 - [contract none] Web Header & Overview tick latency 0ms bug report & fix - shaan - utkrist: UI pill displays "0ms" during market hours. Root cause is a TypeScript nullish-coalescing shadow bug in web: (1) `web/src/api/stream.ts` line 29 initializes `tickLatencyMs` to literal `0` (for !IS_MOCK). Because `/api/v1/stream` (SSE) is not yet implemented, SSE connection errors and falls back to polling mode, leaving `tickLatencyMs` at `0`. (2) In `web/src/components/layout/AppHeader.tsx` line 73 and `web/src/views/OverviewView.tsx` line 213, `const latency = tickLatencyMs ?? systemStatus?.last_tick_latency_ms ?? 1840;` uses `??`, which treats `0` as defined and shadows the real polled value from `/api/v1/system/status` (`systemStatus.last_tick_latency_ms`, e.g. ~1660ms). Fix on web: change fallback check to `(tickLatencyMs && tickLatencyMs > 0) ? tickLatencyMs : (systemStatus?.last_tick_latency_ms ?? 1840)` (or initialize `tickLatencyMs` in `stream.ts` as `number | undefined` defaulting to `undefined`).
 - 2026-11-18 - [contract none] WP-41 News ingestion, dedupe, entity linking & point-in-time archive delivered - shaan - utkrist: (1) bot/app/news/ provides XML feed fetching across 9 default feeds (business news, exchange, regulator, Google News), canonical URL & title fuzzy deduplication, NIFTY 50 entity linking covering all 50 universe tickers, zero-cost relevance pre-filtering, and point-in-time Parquet archiving with sha256 manifests. (2) Alembic 0006 adds news_items and news_scores tables with retention pruning. (3) GET /api/v1/news implements the OpenAPI v0.4.0 /news contract, returning NewsItem list with sentiment, materiality, and event_type. (4) scripts/ingest_news.py and scripts/archive_news.py provide CLI operational controls. 67 new tests, 460 passing tests on bot, ruff clean. No breaking changes.
@@ -284,6 +285,7 @@ Repo: Project-Vantage (private).
 - /scripts  one-off tools (archive_historical.py, ingest_news.py, archive_news.py, backfill_candles_5m.py, spike_history_depth.py, spike_nifty50_check.py, spike_intraday_check.py, neon_claim_tick_check.py, local_tick_check.py, send_tick.py, show_tick_runs.py; scratch output in scripts/_scratch, gitignored)
 
 ## 10. SESSION LOG (last 10, newest first)
+- 2026-11-19 - Pulled `main` (`d4c4922`), added `POST /api/v1/tick` to `contract/openapi.yaml` (v0.10.2) & `CHANGELOG.md`, removed tracked `.DS_Store` & `.gemini/.../BRIEFING.md` + updated `.gitignore`, polished live-mode `AppHeader.tsx`/`OverviewView.tsx` fallbacks & `client.ts` 404 optional-route caching on branch `fix/status-pending-and-web-polish` - antigravity (utkrist)
 - 2026-11-18 (session 6) - WP-41 News ingestion, deduplication, entity linking, and point-in-time archiving merged as PR #50 (b706c5f, bot/app/news/, Alembic 0006, GET /api/v1/news and POST /api/v1/news/fetch, scripts/ingest_news.py, scripts/archive_news.py, 75 tests, 467 passing tests on main, ruff clean) - antigravity (shaan)
 - 2026-11-18 (session 5) - WP-24 Historical backfill and backtest data archive merged as PR #49 (ed509a8, bot/app/archive/, scripts/archive_historical.py, 52 tests, 393 total passing tests on main, ruff clean) - antigravity (shaan)
 - 2026-11-18 (session 4) - WP-30 Risk engine v1 + RiskApproval + 11 autonomous risk gates completed and hardened on branch wp-30-risk-engine-v1 (bot/app/risk/, bot/app/paper/broker.py execution gate, PaperAccount peak equity & trade history persistence, GET /api/v1/risk/metrics, 31 risk tests, 337 passing tests, ruff clean) - antigravity (shaan)

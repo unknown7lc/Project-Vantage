@@ -47,6 +47,7 @@ import {
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3000';
 const IS_MOCK = API_BASE.includes('localhost') || API_BASE === 'mock';
+const unavailableEndpoints = new Set<string>();
 
 export class ApiHttpError extends Error {
   status: number;
@@ -174,6 +175,11 @@ async function requestOptional<T>(
     return getFallbackMock();
   }
 
+  const basePath = endpoint.split('?')[0];
+  if (unavailableEndpoints.has(basePath)) {
+    return liveEmptyFallback;
+  }
+
   const token = getOperatorToken();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) {
@@ -189,6 +195,10 @@ async function requestOptional<T>(
     throw new ApiHttpError(401, `Unauthorized (${endpoint})`);
   }
   if (res.status === 404) {
+    const detail = await extractErrorDetail(res);
+    if (!detail || detail === 'Not Found') {
+      unavailableEndpoints.add(basePath);
+    }
     return liveEmptyFallback;
   }
   if (!res.ok) {
