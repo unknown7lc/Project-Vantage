@@ -25,6 +25,7 @@ def size_and_audit(
     seq: int = 1,
     market_state: MarketRiskState | None = None,
     risk_engine: RiskEngine | None = None,
+    profile_id: str = "",
 ) -> tuple[EntryOrder | None, DecisionRecord]:
     """Apply autonomous 11-gate risk assessment, size position, and produce decision audit."""
     if market_state is None:
@@ -51,7 +52,7 @@ def size_and_audit(
             f"Issued HMAC-signed RiskApproval #{assessment.approval_id}."
         )
         decision = DecisionRecord(
-            id=generate_decision_id(now, candidate.symbol, seq),
+            id=generate_decision_id(now, candidate.symbol, profile_id, seq),
             symbol=candidate.symbol,
             strategy=candidate.strategy,
             action="ENTER_LONG",
@@ -74,7 +75,7 @@ def size_and_audit(
     ]
     verdict = f"Blocked entry on {candidate.symbol}: {assessment.reasons[0]}."
     decision = DecisionRecord(
-        id=generate_decision_id(now, candidate.symbol, seq),
+        id=generate_decision_id(now, candidate.symbol, profile_id, seq),
         symbol=candidate.symbol,
         strategy=candidate.strategy,
         action="SKIP_ENTRY",

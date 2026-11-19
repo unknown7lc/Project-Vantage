@@ -6,11 +6,11 @@ Plugs into app.engine.ports.Strategy protocol.
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from app.bars import aggregate_5m_by_symbol
+from app.bars import aggregate_5m, aggregate_5m_by_symbol
 from app.engine.ports import ProfileSpec
 from app.indicators import IndicatorCalculator, Indicators
 from app.paper.account import EntryOrder, PaperAccount
@@ -41,6 +41,7 @@ class VantageStrategyV1:
         )
         self.config: dict[str, Any] = dict(config or {})
         self._calculators: dict[str, IndicatorCalculator] = defaultdict(IndicatorCalculator)
+        self._bars_1m: dict[str, list[Bar]] = defaultdict(list)
         self._bars_5m: dict[str, list[Bar]] = defaultdict(list)
         self._latest_indicators: dict[str, Indicators] = {}
         self._pending_decisions: list[DecisionRecord] = []
@@ -60,15 +61,43 @@ class VantageStrategyV1:
 
     def update_bars(self, bars_1m: Sequence[tuple[str, Bar]]) -> None:
         """Aggregate 1-minute bars into 5-minute bars and update streaming indicators."""
-        bars_5m = aggregate_5m_by_symbol(bars_1m)
-        for symbol, bar_5m in bars_5m:
+        if not bars_1m:
+            return
+
+        # 1. Direct 5m bars if already in 5m format or multi-minute batch
+        direct_5m = aggregate_5m_by_symbol(bars_1m)
+        for symbol, bar_5m in direct_5m:
             existing = self._bars_5m[symbol]
             if existing and bar_5m.ts <= existing[-1].ts:
-                continue  # already processed or older
+                continue
             existing.append(bar_5m)
             ind = self._calculators[symbol].update(bar_5m)
             if ind is not None:
                 self._latest_indicators[symbol] = ind
+
+        # 2. Buffer 1m bars for streaming 5m bucket completion across ticks
+        updated_symbols: set[str] = set()
+        for symbol, bar in bars_1m:
+            buf = self._bars_1m[symbol]
+            if buf and bar.ts <= buf[-1].ts:
+                continue
+            buf.append(bar)
+            if len(buf) > 30:
+                self._bars_1m[symbol] = buf[-30:]
+            updated_symbols.add(symbol)
+
+        for symbol in updated_symbols:
+            completed_5m = aggregate_5m(self._bars_1m[symbol])
+            existing = self._bars_5m[symbol]
+            last_ts = existing[-1].ts if existing else None
+            for bar_5m in completed_5m:
+                if last_ts is not None and bar_5m.ts <= last_ts:
+                    continue
+                existing.append(bar_5m)
+                last_ts = bar_5m.ts
+                ind = self._calculators[symbol].update(bar_5m)
+                if ind is not None:
+                    self._latest_indicators[symbol] = ind
 
     def drain_decisions(self) -> list[DecisionRecord]:
         """Return and clear accumulated decision journal records."""
@@ -94,7 +123,12 @@ class VantageStrategyV1:
         latest_prices: dict[str, Decimal] = {}
         daily_vols: dict[str, int] = {}
         for s, ind in self._latest_indicators.items():
-            quote_ts[s] = ind.ts
+            # A 5-minute bar with open timestamp ind.ts closed at ind.ts + 5m
+            # (the quote timestamp is as of the bar close).
+            bar_5m_close = ind.ts + timedelta(minutes=5)
+            latest_1m = self._bars_1m[s][-1] if self._bars_1m.get(s) else None
+            bar_1m_close = (latest_1m.ts + timedelta(minutes=1)) if latest_1m else bar_5m_close
+            quote_ts[s] = max(bar_5m_close, bar_1m_close)
             latest_prices[s] = ind.close
             if ind.volume_avg is not None:
                 daily_vols[s] = int(ind.volume_avg)
@@ -115,7 +149,13 @@ class VantageStrategyV1:
                 )
                 for candidate in candidates:
                     order, decision = size_and_audit(
-                        candidate, account, now, self.config, seq=seq, market_state=market_state
+                        candidate,
+                        account,
+                        now,
+                        self.config,
+                        seq=seq,
+                        market_state=market_state,
+                        profile_id=profile.id,
                     )
                     seq += 1
                     self._pending_decisions.append(decision)

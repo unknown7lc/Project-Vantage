@@ -20,11 +20,17 @@ class DecisionRecord:
     ts: datetime
 
 
-def generate_decision_id(ts: datetime, symbol: str, seq: int = 1) -> str:
+def generate_decision_id(
+    ts: datetime,
+    symbol: str,
+    profile_id: str = "",
+    seq: int = 1,
+) -> str:
     """Deterministic, unique ID for a decision journal entry."""
     epoch_sec = int(ts.timestamp())
     sym_slug = symbol.replace(" ", "").replace("-", "").upper()[:6]
-    return f"dec_{epoch_sec:x}_{sym_slug}_{seq:02d}"
+    prof_slug = f"_{profile_id[:4]}" if profile_id else ""
+    return f"dec_{epoch_sec:x}{prof_slug}_{sym_slug}_{seq:02d}"
 
 
 def format_reasoning(

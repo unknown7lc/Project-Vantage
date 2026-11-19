@@ -246,6 +246,8 @@ def run_tick(
         except Exception as exc:
             log.exception("tick: bar fetch failed")
             return TickResult("FAILED", f"bar_fetch_failed: {exc}", errors=result.errors)
+        if strategy is not None and hasattr(strategy, "update_bars") and fetched:
+            strategy.update_bars(fetched)
         for spec in profiles:
             if spec.id not in loaded:
                 continue

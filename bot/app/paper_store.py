@@ -367,6 +367,8 @@ class PostgresAccountStore:
     def _insert_decision(
         self, session: Session, profile_id: str, dec: Any
     ) -> None:
+        if session.get(DecisionJournal, dec.id) is not None:
+            return
         session.add(
             DecisionJournal(
                 id=dec.id,

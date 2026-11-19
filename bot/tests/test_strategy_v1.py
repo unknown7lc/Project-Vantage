@@ -1,6 +1,6 @@
 """Unit and integration tests for WP-23 Strategy Engine v1 and Decision Journal."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
@@ -20,7 +20,7 @@ from app.paper_store import PostgresAccountStore
 from app.strategy.base import SignalCandidate
 from app.strategy.breakout import TrendBreakoutStrategy
 from app.strategy.engine import VantageStrategyV1
-from app.strategy.journal import DecisionRecord
+from app.strategy.journal import DecisionRecord, generate_decision_id
 from app.strategy.mean_reversion import MeanReversionStrategy
 from app.strategy.sizing import size_and_audit
 
@@ -387,3 +387,101 @@ def test_decision_journal_db_persistence_and_api():
         assert data[0]["confidence_score"] == 0.88
     finally:
         app.dependency_overrides.clear()
+
+
+def test_multi_profile_decision_id_uniqueness_and_store_save():
+    """Verify multiple profiles running in the same tick do not collide on decision IDs."""
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    store = PostgresAccountStore(session_factory)
+
+    now = _ts(minute=20, hour=9)
+    # Generate decisions for two profiles at the exact same second
+    dec_default = DecisionRecord(
+        id=generate_decision_id(now, "APOLLOHOSP", profile_id="default", seq=1),
+        symbol="APOLLOHOSP",
+        strategy="trend_breakout",
+        action="SKIP_ENTRY",
+        risk_gate_result="BLOCKED",
+        confidence_score=Decimal("0.85"),
+        llm_reasoning="Blocked by risk check",
+        ts=now,
+    )
+    dec_live = DecisionRecord(
+        id=generate_decision_id(now, "APOLLOHOSP", profile_id="live_pilot", seq=1),
+        symbol="APOLLOHOSP",
+        strategy="trend_breakout",
+        action="SKIP_ENTRY",
+        risk_gate_result="BLOCKED",
+        confidence_score=Decimal("0.85"),
+        llm_reasoning="Blocked by risk check",
+        ts=now,
+    )
+    assert dec_default.id != dec_live.id
+
+    res_default = ProfileTickResult("default", decisions=[dec_default])
+    state_default = {
+        "version": 1,
+        "last_bar_ts": None,
+        "account": PaperAccount("default", 10_000_000).snapshot(),
+    }
+    store.save("default", state_default, res_default)
+
+    res_live = ProfileTickResult("live_pilot", decisions=[dec_live])
+    state_live = {
+        "version": 1,
+        "last_bar_ts": None,
+        "account": PaperAccount("live_pilot", 2_500_000).snapshot(),
+    }
+    # Must save without throwing UniqueViolation
+    store.save("live_pilot", state_live, res_live)
+
+    # Calling save again with the same decision record must gracefully skip without UniqueViolation
+    store.save("live_pilot", state_live, res_live)
+
+    with session_factory() as s:
+        assert s.get(DecisionJournal, dec_default.id) is not None
+        assert s.get(DecisionJournal, dec_live.id) is not None
+
+
+def test_streaming_1m_bars_aggregate_into_5m_and_update_indicators():
+    """Verify 1m bars streamed minute-by-minute aggregate into 5m bars and update indicators."""
+    strategy = VantageStrategyV1(
+        config={"strategy.trend_breakout.enabled": True}
+    )
+    # Seed 100 warmup bars so IndicatorCalculator is primed past WARMUP_BARS
+    warmup: list[Bar] = []
+    base_t = datetime(2026, 11, 18, 9, 15, tzinfo=IST)
+    for i in range(100):
+        t = base_t + timedelta(minutes=5 * i)
+        warmup.append(_bar(t, "1500", "1505", "1495", "1500", 1000))
+    strategy.seed_warmup({"INFY": warmup})
+    assert "INFY" in strategy._latest_indicators
+    old_ind_ts = strategy._latest_indicators["INFY"].ts
+
+    # Stream minutes 09:15, 09:16, 09:17, 09:18 one by one for 19 Nov
+    for minute in [15, 16, 17, 18]:
+        t = datetime(2026, 11, 19, 9, minute, tzinfo=IST)
+        bar = _bar(t, "1500", "1505", "1498", "1502", 500)
+        strategy.update_bars([("INFY", bar)])
+        # Bucket not yet complete: 5m bar count still 100
+        assert len(strategy._bars_5m["INFY"]) == 100
+
+    # Stream 5th minute 09:19
+    t_19 = datetime(2026, 11, 19, 9, 19, tzinfo=IST)
+    bar_19 = _bar(t_19, "1502", "1510", "1501", "1508", 800)
+    strategy.update_bars([("INFY", bar_19)])
+
+    # Completed 5m bar (09:15) must now exist and indicators updated
+    assert len(strategy._bars_5m["INFY"]) == 101
+    bar_5m = strategy._bars_5m["INFY"][-1]
+    assert bar_5m.ts == datetime(2026, 11, 19, 9, 15, tzinfo=IST)
+    assert bar_5m.close == Decimal("1508")
+    assert strategy._latest_indicators["INFY"].ts == bar_5m.ts
+    assert strategy._latest_indicators["INFY"].ts > old_ind_ts
+
