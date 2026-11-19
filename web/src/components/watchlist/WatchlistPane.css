@@ -252,6 +252,12 @@
   border: 1px solid var(--accent-border);
 }
 
+.v-watchlist__tag--mean-rev {
+  background: var(--info-subtle);
+  color: var(--info);
+  border: 1px solid var(--info-border);
+}
+
 .v-watchlist__tag--blackout {
   background: rgba(248, 81, 73, 0.18);
   color: var(--loss);
@@ -301,6 +307,10 @@
 
 .text-loss {
   color: var(--loss);
+}
+
+.text-muted {
+  color: var(--text-muted);
 }
 
 .v-watchlist__empty {

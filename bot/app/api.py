@@ -1,7 +1,7 @@
 """WP-11: control plane routes (health, system status, config registry, audit log)."""
 
 import hmac
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from decimal import Decimal
 from typing import Any
 
@@ -23,6 +23,7 @@ from app.market_clock import (
 )
 from app.models import (
     AuditLog,
+    Candle5m,
     DecisionJournal,
     NewsItem,
     NewsScore,
@@ -35,9 +36,11 @@ from app.models import (
     Trade,
     utcnow,
 )
+from app.news.entity_linker import NIFTY50_ALIASES
 from app.news.pipeline import NewsIngestionPipeline
 from app.paper.account import PaperAccount
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
+from app.risk.sectors import get_symbol_sector
 from app.schemas import (
     AuditLogEntry,
     ClosedTradeResponse,
@@ -58,6 +61,7 @@ from app.schemas import (
     RiskMetricsResponse,
     SystemStatusResponse,
     TradeAlertRequest,
+    UniverseSymbolResponse,
 )
 from app.security import require_admin
 from app.settings import Settings, get_settings
@@ -69,6 +73,7 @@ from app.telegram_service import (
     send_exit_alert,
     send_trade_alert,
 )
+from app.universe import NIFTY50
 
 router = APIRouter(prefix="/api/v1")
 
@@ -150,6 +155,80 @@ def get_profiles(session: Session = Depends(get_session)) -> list[ProfileRespons
     """List available trading profiles (e.g. default paper ₹1L, live staged pilot)."""
     profiles = list(session.scalars(select(Profile).order_by(Profile.id)))
     return [ProfileResponse.model_validate(p) for p in profiles]
+
+
+@router.get("/universe", response_model=list[UniverseSymbolResponse], tags=["trading"])
+def get_universe(
+    profile_id: str = "default",
+    session: Session = Depends(get_session),
+) -> list[UniverseSymbolResponse]:
+    """Return canonical NIFTY 50 symbols with latest marks and previous-close % change."""
+    state_row = session.get(PaperAccountState, profile_id)
+    if state_row is None and profile_id != "default":
+        state_row = session.get(PaperAccountState, "default")
+
+    marks: dict[str, Decimal] = {}
+    last_updated: datetime | None = None
+    if state_row and isinstance(state_row.snapshot, dict):
+        snap = state_row.snapshot.get("account", state_row.snapshot)
+        if isinstance(snap, dict) and isinstance(snap.get("last_close"), dict):
+            marks = {k: Decimal(str(v)) for k, v in snap["last_close"].items()}
+        raw_ts = state_row.snapshot.get("last_bar_ts")
+        if raw_ts:
+            try:
+                last_updated = _aware(datetime.fromisoformat(str(raw_ts)))
+            except ValueError:
+                last_updated = None
+
+    ref_ist_date = (last_updated.astimezone(IST) if last_updated else datetime.now(IST)).date()
+    day_start_ist = datetime.combine(ref_ist_date, time(0, 0), tzinfo=IST)
+
+    prev_ts_subq = (
+        select(Candle5m.symbol, func.max(Candle5m.ts).label("max_ts"))
+        .where(Candle5m.ts < day_start_ist)
+        .group_by(Candle5m.symbol)
+        .subquery()
+    )
+    prev_rows = session.execute(
+        select(Candle5m.symbol, Candle5m.close).join(
+            prev_ts_subq,
+            (Candle5m.symbol == prev_ts_subq.c.symbol)
+            & (Candle5m.ts == prev_ts_subq.c.max_ts),
+        )
+    ).all()
+    prev_closes: dict[str, Decimal] = {sym: close for sym, close in prev_rows}
+
+    results: list[UniverseSymbolResponse] = []
+    for symbol in sorted(NIFTY50.keys()):
+        name = NIFTY50_ALIASES.get(symbol, [symbol])[0]
+        sector = get_symbol_sector(symbol)
+
+        if symbol in marks:
+            ltp_dec = marks[symbol]
+            prev = prev_closes.get(symbol)
+            change_pct = (
+                round(float((ltp_dec - prev) / prev * 100), 2)
+                if prev is not None and prev > Decimal("0")
+                else None
+            )
+        elif symbol in prev_closes:
+            ltp_dec = prev_closes[symbol]
+            change_pct = None
+        else:
+            ltp_dec = None
+            change_pct = None
+
+        results.append(
+            UniverseSymbolResponse(
+                symbol=symbol,
+                name=name,
+                sector=sector,
+                ltp=f"{ltp_dec:.2f}" if ltp_dec is not None else None,
+                change_pct=change_pct,
+                last_updated=last_updated,
+            )
+        )
+    return results
 
 
 @router.get(

@@ -3,6 +3,7 @@ import type {
   HealthResponse,
   SystemStatusResponse,
   Profile,
+  UniverseSymbol,
   PortfolioSummary,
   Position,
   ConfigEntry,
@@ -29,6 +30,7 @@ import {
   mockHealth,
   mockSystemStatus,
   mockProfiles,
+  mockUniverse,
   mockPortfolioSummary,
   mockPositions,
   mockConfig,
@@ -218,6 +220,15 @@ export const api = {
   getHealth: () => request<HealthResponse>('/api/v1/health', () => mockHealth),
   getSystemStatus: () => request<SystemStatusResponse>('/api/v1/system/status', () => mockSystemStatus),
   getProfiles: () => request<Profile[]>('/api/v1/profiles', () => loadFromStorage('profiles', mockProfiles)),
+  getUniverse: (profileId?: string | unknown) => {
+    const pid = typeof profileId === 'string' ? profileId : undefined;
+    const qs = pid ? `?profile_id=${encodeURIComponent(pid)}` : '';
+    return requestOptional<UniverseSymbol[]>(
+      `/api/v1/universe${qs}`,
+      () => mockUniverse,
+      []
+    );
+  },
   saveProfiles: (data: Profile[]) => {
     assertMockOnly('Profile editing');
     saveToStorage('profiles', data);

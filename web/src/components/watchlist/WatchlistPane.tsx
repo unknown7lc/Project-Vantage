@@ -1,58 +1,41 @@
 import { useState, useMemo } from 'react';
 import { Icon } from '../common/Icon';
-import type { Position } from '../../types/api';
+import { mockUniverse } from '../../mocks/fixtures';
+import { isMockApiMode } from '../../utils/operatorAuth';
+import type {
+  DecisionJournalEntry,
+  EarningsEvent,
+  Position,
+  UniverseSymbol,
+} from '../../types/api';
 import './WatchlistPane.css';
 
 export interface WatchlistSymbol {
   symbol: string;
   name: string;
   sector: string;
-  ltp: number;
-  changePct: number;
+  ltp: number | null;
+  changePct: number | null;
   positionQty?: number;
   rMultiple?: number;
   signalTag?: 'BREAKOUT' | 'MEAN_REV' | 'BLACKOUT';
 }
 
-const DEFAULT_NIFTY_SYMBOLS: WatchlistSymbol[] = [
-  { symbol: 'RELIANCE', name: 'Reliance Industries', sector: 'Energy', ltp: 2918.40, changePct: 1.42, positionQty: 25, rMultiple: 1.82 },
-  { symbol: 'INFY', name: 'Infosys Ltd', sector: 'IT', ltp: 1842.20, changePct: 0.85, positionQty: 40, rMultiple: 0.94 },
-  { symbol: 'HDFCBANK', name: 'HDFC Bank Ltd', sector: 'Financials', ltp: 1685.00, changePct: -0.32, positionQty: 30, rMultiple: 0.42 },
-  { symbol: 'TCS', name: 'Tata Consultancy Services', sector: 'IT', ltp: 4120.00, changePct: 1.95, signalTag: 'BREAKOUT' },
-  { symbol: 'ICICIBANK', name: 'ICICI Bank Ltd', sector: 'Financials', ltp: 1248.50, changePct: 0.12 },
-  { symbol: 'LT', name: 'Larsen & Toubro', sector: 'Industrials', ltp: 3560.10, changePct: -0.48 },
-  { symbol: 'TATAMOTORS', name: 'Tata Motors Ltd', sector: 'Auto', ltp: 892.40, changePct: 0.60, signalTag: 'BLACKOUT' },
-  { symbol: 'BHARTIARTL', name: 'Bharti Airtel', sector: 'Telecom', ltp: 1540.30, changePct: 1.15 },
-  { symbol: 'SBIN', name: 'State Bank of India', sector: 'Financials', ltp: 812.90, changePct: -0.22 },
-  { symbol: 'ITC', name: 'ITC Ltd', sector: 'FMCG', ltp: 492.10, changePct: 0.35 },
-  { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank', sector: 'Financials', ltp: 1778.00, changePct: -0.15 },
-  { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', sector: 'FMCG', ltp: 2480.00, changePct: 0.28 },
-  { symbol: 'BAJFINANCE', name: 'Bajaj Finance', sector: 'Financials', ltp: 6920.00, changePct: 1.62, signalTag: 'BREAKOUT' },
-  { symbol: 'MARUTI', name: 'Maruti Suzuki', sector: 'Auto', ltp: 11250.00, changePct: -0.65 },
-  { symbol: 'SUNPHARMA', name: 'Sun Pharma', sector: 'Healthcare', ltp: 1785.40, changePct: 0.72 },
-  { symbol: 'AXISBANK', name: 'Axis Bank Ltd', sector: 'Financials', ltp: 1165.20, changePct: 0.44 },
-  { symbol: 'TITAN', name: 'Titan Company', sector: 'Consumer', ltp: 3410.00, changePct: -0.18 },
-  { symbol: 'ULTRACEMCO', name: 'UltraTech Cement', sector: 'Materials', ltp: 10840.00, changePct: 0.52 },
-  { symbol: 'WIPRO', name: 'Wipro Ltd', sector: 'IT', ltp: 545.20, changePct: -0.90 },
-  { symbol: 'POWERGRID', name: 'Power Grid Corp', sector: 'Utilities', ltp: 318.50, changePct: 0.40 },
-  { symbol: 'NTPC', name: 'NTPC Ltd', sector: 'Utilities', ltp: 382.10, changePct: 0.88 },
-  { symbol: 'ONGC', name: 'Oil & Natural Gas Corp', sector: 'Energy', ltp: 254.30, changePct: 1.05 },
-  { symbol: 'ADANIENT', name: 'Adani Enterprises', sector: 'Metals & Mining', ltp: 2840.00, changePct: -1.20 },
-  { symbol: 'ADANIPORTS', name: 'Adani Ports & SEZ', sector: 'Infrastructure', ltp: 1320.50, changePct: 0.15 },
-  { symbol: 'ASIANPAINT', name: 'Asian Paints', sector: 'Consumer', ltp: 2680.00, changePct: -0.75 },
-  { symbol: 'COALINDIA', name: 'Coal India Ltd', sector: 'Mining', ltp: 422.30, changePct: 0.30 },
-  { symbol: 'BAJAJFINSV', name: 'Bajaj Finserv', sector: 'Financials', ltp: 1640.20, changePct: 0.95 },
-  { symbol: 'JSWSTEEL', name: 'JSW Steel Ltd', sector: 'Metals', ltp: 945.00, changePct: 1.35 },
-  { symbol: 'TATASTEEL', name: 'Tata Steel Ltd', sector: 'Metals', ltp: 148.60, changePct: 0.82 },
-  { symbol: 'HCLTECH', name: 'HCL Technologies', sector: 'IT', ltp: 1780.00, changePct: 0.50 },
-];
+const MOCK_SIGNAL_TAGS: Record<string, 'BREAKOUT' | 'MEAN_REV' | 'BLACKOUT'> = {
+  TCS: 'BREAKOUT',
+  BAJFINANCE: 'BREAKOUT',
+  TMPV: 'BLACKOUT',
+};
 
 type WatchlistFilter = 'ALL' | 'LONGS' | 'SIGNALS' | 'BLACKOUT';
 
 interface WatchlistPaneProps {
   selectedSymbol: string;
   onSelectSymbol: (symbol: string) => void;
+  universe?: UniverseSymbol[];
   positions?: Position[];
+  decisions?: DecisionJournalEntry[];
+  earnings?: EarningsEvent[];
   isOpen?: boolean;
   onToggle?: () => void;
 }
@@ -60,52 +43,131 @@ interface WatchlistPaneProps {
 export function WatchlistPane({
   selectedSymbol,
   onSelectSymbol,
+  universe,
   positions,
+  decisions,
+  earnings,
   isOpen = true,
   onToggle,
 }: WatchlistPaneProps) {
   const [filter, setFilter] = useState<WatchlistFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const isMock = isMockApiMode();
 
-  const symbols = useMemo(() => {
-    return DEFAULT_NIFTY_SYMBOLS.map((s) => {
-      const livePos = positions?.find((p) => p.symbol === s.symbol);
+  const symbols = useMemo<WatchlistSymbol[]>(() => {
+    const bySymbol = new Map<string, WatchlistSymbol>();
+
+    // Seed canonical 50 constituents (strip prices/changes in live mode until API responds)
+    for (const item of mockUniverse) {
+      const parsedLtp = item.ltp !== null ? parseFloat(item.ltp) : NaN;
+      bySymbol.set(item.symbol, {
+        symbol: item.symbol,
+        name: item.name,
+        sector: item.sector,
+        ltp: isMock && Number.isFinite(parsedLtp) ? parsedLtp : null,
+        changePct: isMock ? item.change_pct : null,
+      });
+    }
+
+    // Merge live/latest universe marks from GET /api/v1/universe (handles index changes too)
+    if (universe && universe.length > 0) {
+      for (const u of universe) {
+        const parsedLtp = u.ltp !== null ? parseFloat(u.ltp) : NaN;
+        const nextLtp = Number.isFinite(parsedLtp) ? parsedLtp : null;
+        const existing = bySymbol.get(u.symbol);
+        bySymbol.set(u.symbol, {
+          symbol: u.symbol,
+          name: u.name || existing?.name || u.symbol,
+          sector: u.sector || existing?.sector || 'Diversified',
+          ltp: !isMock ? nextLtp : (nextLtp ?? existing?.ltp ?? null),
+          changePct: !isMock ? (u.change_pct ?? null) : (u.change_pct ?? existing?.changePct ?? null),
+        });
+      }
+    }
+
+    const activeBlackouts = new Set(
+      (earnings ?? []).filter((e) => e.blackout_active).map((e) => e.symbol)
+    );
+    const entryDecisions = new Map<string, 'BREAKOUT' | 'MEAN_REV'>();
+    for (const d of decisions ?? []) {
+      if (d.action === 'ENTER_LONG' && !entryDecisions.has(d.symbol)) {
+        entryDecisions.set(
+          d.symbol,
+          d.strategy.toLowerCase().includes('mean') ? 'MEAN_REV' : 'BREAKOUT'
+        );
+      }
+    }
+
+    const posBySymbol = new Map<string, Position>();
+    for (const p of positions ?? []) {
+      if (!posBySymbol.has(p.symbol)) {
+        posBySymbol.set(p.symbol, p);
+      }
+    }
+
+    const merged: WatchlistSymbol[] = Array.from(bySymbol.values()).map((s) => {
+      const livePos = posBySymbol.get(s.symbol);
+      let ltp = s.ltp;
+      let positionQty: number | undefined;
+      let rMultiple: number | undefined;
+
       if (livePos) {
-        let rMult: number | undefined;
         const entry = parseFloat(livePos.entry_price);
         const current = parseFloat(livePos.current_price);
         const stop = livePos.stop_loss ? parseFloat(livePos.stop_loss) : 0;
         const risk = Math.abs(entry - stop);
-        if (stop > 0 && risk > 0) {
-          const pnl = livePos.side === 'BUY' ? (current - entry) : (entry - current);
-          rMult = parseFloat((pnl / risk).toFixed(2));
+        if (stop > 0 && risk > 0 && Number.isFinite(current) && Number.isFinite(entry)) {
+          const pnl = livePos.side === 'BUY' ? current - entry : entry - current;
+          rMultiple = parseFloat((pnl / risk).toFixed(2));
         }
-        return {
-          ...s,
-          positionQty: livePos.quantity,
-          rMultiple: rMult,
-          ltp: parseFloat(livePos.current_price) || s.ltp,
-        };
+        positionQty = livePos.quantity;
+        if (Number.isFinite(current) && current > 0) {
+          ltp = current;
+        }
       }
+
+      let signalTag: WatchlistSymbol['signalTag'];
+      if (activeBlackouts.has(s.symbol)) {
+        signalTag = 'BLACKOUT';
+      } else if (entryDecisions.has(s.symbol)) {
+        signalTag = entryDecisions.get(s.symbol);
+      } else if (isMock) {
+        signalTag = MOCK_SIGNAL_TAGS[s.symbol];
+      }
+
       return {
         ...s,
-        positionQty: undefined,
-        rMultiple: undefined,
+        ltp,
+        positionQty,
+        rMultiple,
+        signalTag,
       };
     });
-  }, [positions]);
+
+    // Pin active open positions to the top, then sort alphabetically by symbol
+    merged.sort((a, b) => {
+      const aHasPos = (a.positionQty ?? 0) > 0;
+      const bHasPos = (b.positionQty ?? 0) > 0;
+      if (aHasPos !== bHasPos) return aHasPos ? -1 : 1;
+      return a.symbol.localeCompare(b.symbol);
+    });
+
+    return merged;
+  }, [universe, positions, decisions, earnings, isMock]);
 
   const filteredSymbols = useMemo(() => {
     return symbols.filter((item) => {
-      // Filter tab check
       if (filter === 'LONGS' && (!item.positionQty || item.positionQty <= 0)) return false;
       if (filter === 'SIGNALS' && item.signalTag !== 'BREAKOUT' && item.signalTag !== 'MEAN_REV') return false;
       if (filter === 'BLACKOUT' && item.signalTag !== 'BLACKOUT') return false;
 
-      // Search check
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        return item.symbol.toLowerCase().includes(q) || item.name.toLowerCase().includes(q);
+        return (
+          item.symbol.toLowerCase().includes(q) ||
+          item.name.toLowerCase().includes(q) ||
+          item.sector.toLowerCase().includes(q)
+        );
       }
       return true;
     });
@@ -124,7 +186,7 @@ export function WatchlistPane({
         title="Open NIFTY 50 Universe Watchlist"
       >
         <Icon name="chevron-down" size={12} style={{ transform: 'rotate(-90deg)' }} />
-        <span className="watchlist-toggle-docked__text font-mono">WATCHLIST ({DEFAULT_NIFTY_SYMBOLS.length})</span>
+        <span className="watchlist-toggle-docked__text font-mono">WATCHLIST ({symbols.length})</span>
       </button>
     );
   }
@@ -138,7 +200,7 @@ export function WatchlistPane({
           <span className="font-mono font-bold">NIFTY 50 UNIVERSE</span>
         </div>
         <div className="v-watchlist__meta">
-          <span className="v-watchlist__count tnum font-mono">{DEFAULT_NIFTY_SYMBOLS.length} PAIRS</span>
+          <span className="v-watchlist__count tnum font-mono">{symbols.length} PAIRS</span>
           {onToggle && (
             <button
               type="button"
@@ -158,7 +220,7 @@ export function WatchlistPane({
         <input
           type="text"
           className="v-watchlist__search-input font-mono"
-          placeholder="Filter ticker... (e.g. INFY)"
+          placeholder="Filter ticker or sector... (e.g. INFY)"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -209,7 +271,10 @@ export function WatchlistPane({
       <div className="v-watchlist__list">
         {filteredSymbols.map((item) => {
           const isSelected = selectedSymbol === item.symbol;
-          const isGain = item.changePct >= 0;
+          const chg = item.changePct;
+          const chgClass = chg === null ? 'text-muted' : chg >= 0 ? 'text-gain' : 'text-loss';
+          const chgLabel =
+            chg === null ? '—' : chg >= 0 ? `+${chg.toFixed(2)}%` : `${chg.toFixed(2)}%`;
 
           return (
             <div
@@ -218,7 +283,7 @@ export function WatchlistPane({
               onClick={() => onSelectSymbol(item.symbol)}
               role="button"
               tabIndex={0}
-              title={`Click to analyze ${item.symbol} in Charts tab`}
+              title={`Click to analyze ${item.symbol} (${item.name}) in Charts tab`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   onSelectSymbol(item.symbol);
@@ -234,6 +299,9 @@ export function WatchlistPane({
                   {item.signalTag === 'BREAKOUT' && (
                     <span className="v-watchlist__tag v-watchlist__tag--breakout">BREAKOUT</span>
                   )}
+                  {item.signalTag === 'MEAN_REV' && (
+                    <span className="v-watchlist__tag v-watchlist__tag--mean-rev">MEAN REV</span>
+                  )}
                   {item.signalTag === 'BLACKOUT' && (
                     <span className="v-watchlist__tag v-watchlist__tag--blackout">BLACKOUT</span>
                   )}
@@ -241,7 +309,9 @@ export function WatchlistPane({
 
                 <div className="v-watchlist__price-box">
                   <span className="v-watchlist__ltp tnum font-mono">
-                    ₹{item.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {item.ltp !== null
+                      ? `₹${item.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      : '—'}
                   </span>
                 </div>
               </div>
@@ -250,15 +320,19 @@ export function WatchlistPane({
                 <div className="v-watchlist__name-box">
                   {item.positionQty ? (
                     <span className="v-watchlist__pos-pill font-mono tnum">
-                      POS: {item.positionQty} ({item.rMultiple ? `+${item.rMultiple}R` : 'OPEN'})
+                      POS: {item.positionQty} (
+                      {item.rMultiple !== undefined
+                        ? `${item.rMultiple >= 0 ? '+' : ''}${item.rMultiple}R`
+                        : 'OPEN'}
+                      )
                     </span>
                   ) : (
                     <span className="v-watchlist__sector">{item.sector}</span>
                   )}
                 </div>
 
-                <div className={`v-watchlist__chg tnum font-mono ${isGain ? 'text-gain' : 'text-loss'}`}>
-                  {isGain ? `+${item.changePct.toFixed(2)}%` : `${item.changePct.toFixed(2)}%`}
+                <div className={`v-watchlist__chg tnum font-mono ${chgClass}`}>
+                  {chgLabel}
                 </div>
               </div>
             </div>
@@ -274,4 +348,3 @@ export function WatchlistPane({
     </aside>
   );
 }
-
