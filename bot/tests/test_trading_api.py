@@ -1,0 +1,142 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from app.models import Order, PaperAccountState, Position, Trade
+from app.paper.account import PaperAccount
+
+
+def test_portfolio_summary_default(client):
+    res = client.get("/api/v1/portfolio/summary?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["initial_capital_paise"] == 10000000
+    assert data["currency"] == "INR"
+    assert data["open_positions_count"] == 0
+
+
+def test_portfolio_summary_not_found(client):
+    res = client.get("/api/v1/portfolio/summary?profile_id=nonexistent")
+    assert res.status_code == 404
+
+
+def test_portfolio_summary_with_state(client, session):
+    acct = PaperAccount(
+        profile_id="default",
+        starting_capital_paise=10000000,
+    )
+    snap = acct.snapshot()
+    session.add(PaperAccountState(profile_id="default", snapshot=snap))
+    session.commit()
+
+    res = client.get("/api/v1/portfolio/summary?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["initial_capital_paise"] == 10000000
+    assert data["total_equity_paise"] == 10000000
+    assert data["available_margin_paise"] == 10000000
+    assert data["day_pnl_paise"] == 0
+    assert data["day_pnl_pct"] == 0.0
+
+
+def test_positions_endpoint(client, session):
+    now = datetime.now(UTC)
+    session.add(
+        Position(
+            id="pos_def_01",
+            profile_id="default",
+            symbol="RELIANCE",
+            side="BUY",
+            quantity=10,
+            entry_price=Decimal("2500.00"),
+            stop_loss=Decimal("2450.00"),
+            target=Decimal("2600.00"),
+            strategy="trend_breakout",
+            horizon="INTRADAY",
+            opened_at=now,
+        )
+    )
+    session.commit()
+
+    res = client.get("/api/v1/positions?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    p = data[0]
+    assert p["id"] == "pos_def_01"
+    assert p["symbol"] == "RELIANCE"
+    assert p["side"] == "BUY"
+    assert p["quantity"] == 10
+    assert p["entry_price"] == "2500.00"
+    assert p["current_price"] == "2500.00"
+    assert p["unrealized_pnl_paise"] == 0
+
+
+def test_orders_endpoint(client, session):
+    now = datetime.now(UTC)
+    session.add(
+        Order(
+            id="ord_def_01",
+            profile_id="default",
+            symbol="TCS",
+            side="BUY",
+            order_type="LIMIT",
+            quantity=5,
+            price=Decimal("3500.00"),
+            status="FILLED",
+            strategy="mean_reversion",
+            horizon="INTRADAY",
+            placed_at=now,
+            filled_at=now,
+            filled_price=Decimal("3500.00"),
+        )
+    )
+    session.commit()
+
+    res = client.get("/api/v1/orders?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    o = data[0]
+    assert o["id"] == "ord_def_01"
+    assert o["symbol"] == "TCS"
+    assert o["status"] == "FILLED"
+    assert o["price"] == "3500.00"
+    assert o["filled_price"] == "3500.00"
+
+
+def test_trades_history_endpoint(client, session):
+    now = datetime.now(UTC)
+    session.add(
+        Trade(
+            id="trd_def_01",
+            profile_id="default",
+            position_id="pos_def_01",
+            symbol="INFY",
+            side="BUY",
+            quantity=15,
+            entry_price=Decimal("1500.00"),
+            exit_price=Decimal("1530.00"),
+            realized_pnl_paise=45000,
+            fees_paise=500,
+            r_multiple=Decimal("2.00"),
+            strategy="trend_breakout",
+            horizon="INTRADAY",
+            exit_reason="TARGET_HIT",
+            opened_at=now,
+            closed_at=now,
+        )
+    )
+    session.commit()
+
+    res = client.get("/api/v1/trades/history?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    t = data[0]
+    assert t["id"] == "trd_def_01"
+    assert t["symbol"] == "INFY"
+    assert t["entry_price"] == "1500.00"
+    assert t["exit_price"] == "1530.00"
+    assert t["realized_pnl_paise"] == 45000
+    assert t["exit_reason"] == "TARGET_HIT"
+    assert t["r_multiple"] == 2.0

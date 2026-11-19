@@ -210,7 +210,10 @@ export function OverviewView({
   ];
 
   const meters = systemStatus?.free_tier_meters;
-  const latency = tickLatencyMs ?? systemStatus?.last_tick_latency_ms ?? 1840;
+  const latency =
+    tickLatencyMs && tickLatencyMs > 0
+      ? tickLatencyMs
+      : (systemStatus?.last_tick_latency_ms ?? 1840);
 
   return (
     <div className="v-overview">

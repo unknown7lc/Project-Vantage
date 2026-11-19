@@ -2,6 +2,7 @@
 
 import hmac
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -25,10 +26,13 @@ from app.models import (
     DecisionJournal,
     NewsItem,
     NewsScore,
+    Order,
     PaperAccountState,
+    Position,
     Profile,
     SystemState,
     TickRun,
+    Trade,
     utcnow,
 )
 from app.news.pipeline import NewsIngestionPipeline
@@ -36,6 +40,7 @@ from app.paper.account import PaperAccount
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.schemas import (
     AuditLogEntry,
+    ClosedTradeResponse,
     ConfigEntry,
     ConfigUpdateRequest,
     ConfigUpdateResponse,
@@ -46,6 +51,9 @@ from app.schemas import (
     HealthResponse,
     NewsFetchResponse,
     NewsItemResponse,
+    OrderResponse,
+    PortfolioSummaryResponse,
+    PositionResponse,
     ProfileResponse,
     RiskMetricsResponse,
     SystemStatusResponse,
@@ -142,6 +150,189 @@ def get_profiles(session: Session = Depends(get_session)) -> list[ProfileRespons
     """List available trading profiles (e.g. default paper ₹1L, live staged pilot)."""
     profiles = list(session.scalars(select(Profile).order_by(Profile.id)))
     return [ProfileResponse.model_validate(p) for p in profiles]
+
+
+@router.get(
+    "/portfolio/summary",
+    response_model=PortfolioSummaryResponse,
+    tags=["trading"],
+)
+def get_portfolio_summary(
+    profile_id: str = "default",
+    session: Session = Depends(get_session),
+) -> PortfolioSummaryResponse:
+    profile = session.get(Profile, profile_id)
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Profile '{profile_id}' not found",
+        )
+    state_row = session.get(PaperAccountState, profile_id)
+    if state_row and state_row.snapshot:
+        acct = PaperAccount.from_snapshot(state_row.snapshot)
+        total_equity = acct.equity_paise()
+        available_margin = acct.cash_paise
+        day_pnl = acct.realized_net_pnl_paise + acct.unrealized_paise()
+        init_cap = acct.starting_capital_paise
+        day_pct = round((day_pnl / init_cap) * 100, 2) if init_cap > 0 else 0.0
+        open_count = len(acct.positions)
+        return PortfolioSummaryResponse(
+            initial_capital_paise=init_cap,
+            total_equity_paise=total_equity,
+            available_margin_paise=available_margin,
+            day_pnl_paise=day_pnl,
+            day_pnl_pct=day_pct,
+            currency="INR",
+            open_positions_count=open_count,
+        )
+
+    return PortfolioSummaryResponse(
+        initial_capital_paise=profile.starting_capital_paise,
+        total_equity_paise=profile.starting_capital_paise,
+        available_margin_paise=profile.starting_capital_paise,
+        day_pnl_paise=0,
+        day_pnl_pct=0.0,
+        currency="INR",
+        open_positions_count=0,
+    )
+
+
+@router.get(
+    "/positions",
+    response_model=list[PositionResponse],
+    tags=["trading"],
+)
+def get_positions(
+    profile_id: str | None = None,
+    session: Session = Depends(get_session),
+) -> list[PositionResponse]:
+    query = select(Position).order_by(Position.opened_at.desc())
+    if profile_id:
+        query = query.where(Position.profile_id == profile_id)
+    positions = list(session.scalars(query))
+
+    target_profile = profile_id or "default"
+    st = session.get(PaperAccountState, target_profile)
+    marks: dict[str, Decimal] = {}
+    if st and st.snapshot and "last_close" in st.snapshot:
+        marks = {k: Decimal(str(v)) for k, v in st.snapshot["last_close"].items()}
+
+    results: list[PositionResponse] = []
+    for pos in positions:
+        curr = marks.get(pos.symbol, pos.entry_price)
+        if pos.side == "BUY":
+            diff = curr - pos.entry_price
+            pnl_pct = (
+                round(float(diff / pos.entry_price * 100), 2)
+                if pos.entry_price > Decimal("0")
+                else 0.0
+            )
+            pnl_paise = int(diff * pos.quantity * 100)
+        else:
+            diff = pos.entry_price - curr
+            pnl_pct = (
+                round(float(diff / pos.entry_price * 100), 2)
+                if pos.entry_price > Decimal("0")
+                else 0.0
+            )
+            pnl_paise = int(diff * pos.quantity * 100)
+
+        results.append(
+            PositionResponse(
+                id=pos.id,
+                profile_id=pos.profile_id,
+                symbol=pos.symbol,
+                side=pos.side,
+                horizon=pos.horizon,
+                quantity=pos.quantity,
+                entry_price=f"{pos.entry_price:.2f}",
+                current_price=f"{curr:.2f}",
+                unrealized_pnl_paise=pnl_paise,
+                unrealized_pnl_pct=pnl_pct,
+                stop_loss=f"{pos.stop_loss:.2f}",
+                target=f"{pos.target:.2f}",
+                strategy=pos.strategy,
+                opened_at=pos.opened_at,
+            )
+        )
+    return results
+
+
+@router.get(
+    "/orders",
+    response_model=list[OrderResponse],
+    tags=["trading"],
+)
+def get_orders(
+    profile_id: str | None = None,
+    session: Session = Depends(get_session),
+) -> list[OrderResponse]:
+    query = select(Order).order_by(Order.placed_at.desc()).limit(100)
+    if profile_id:
+        query = query.where(Order.profile_id == profile_id)
+    orders = list(session.scalars(query))
+    return [
+        OrderResponse(
+            id=o.id,
+            profile_id=o.profile_id,
+            symbol=o.symbol,
+            side=o.side,
+            horizon=o.horizon,
+            order_type=o.order_type,
+            quantity=o.quantity,
+            price=f"{o.price:.2f}",
+            trigger_price=f"{o.trigger_price:.2f}" if o.trigger_price is not None else None,
+            status=o.status,
+            strategy=o.strategy,
+            placed_at=o.placed_at,
+            filled_at=o.filled_at,
+            filled_price=f"{o.filled_price:.2f}" if o.filled_price is not None else None,
+            slippage_bps=float(o.slippage_bps) if o.slippage_bps is not None else None,
+        )
+        for o in orders
+    ]
+
+
+@router.get(
+    "/trades/history",
+    response_model=list[ClosedTradeResponse],
+    tags=["trading"],
+)
+def get_trades_history(
+    profile_id: str | None = None,
+    session: Session = Depends(get_session),
+) -> list[ClosedTradeResponse]:
+    query = select(Trade).order_by(Trade.closed_at.desc()).limit(100)
+    if profile_id:
+        query = query.where(Trade.profile_id == profile_id)
+    trades = list(session.scalars(query))
+    return [
+        ClosedTradeResponse(
+            id=t.id,
+            profile_id=t.profile_id,
+            symbol=t.symbol,
+            side=t.side,
+            horizon=t.horizon,
+            quantity=t.quantity,
+            entry_price=f"{t.entry_price:.2f}",
+            exit_price=f"{t.exit_price:.2f}",
+            realized_pnl_paise=t.realized_pnl_paise,
+            realized_pnl_pct=round(
+                float((t.exit_price - t.entry_price) / t.entry_price * 100)
+                if t.side == "BUY"
+                else float((t.entry_price - t.exit_price) / t.entry_price * 100),
+                2,
+            )
+            if t.entry_price > Decimal("0")
+            else 0.0,
+            strategy=t.strategy,
+            opened_at=t.opened_at,
+            closed_at=t.closed_at,
+            exit_reason=t.exit_reason,
+            r_multiple=float(t.r_multiple),
+        )
+        for t in trades
+    ]
 
 
 @router.get("/config/schema", tags=["config"])

@@ -14,7 +14,7 @@ let nextActivitySeq = 1;
 export interface UseVantageStreamReturn {
   connectionStatus: StreamConnectionStatus;
   lastPulse: number;
-  tickLatencyMs: number;
+  tickLatencyMs: number | undefined;
   tickCountToday: number;
   missedTicksToday: number;
   activities: BotActivityLog[];
@@ -26,7 +26,9 @@ export function useVantageStream(): UseVantageStreamReturn {
     IS_MOCK ? 'connected' : 'polling'
   );
   const [lastPulse, setLastPulse] = useState<number>(() => (IS_MOCK ? Date.now() : 0));
-  const [tickLatencyMs, setTickLatencyMs] = useState<number>(IS_MOCK ? 1840 : 0);
+  const [tickLatencyMs, setTickLatencyMs] = useState<number | undefined>(
+    IS_MOCK ? 1840 : undefined
+  );
   const [tickCountToday, setTickCountToday] = useState<number>(IS_MOCK ? 184 : 0);
   const [missedTicksToday] = useState<number>(0);
   const [activities, setActivities] = useState<BotActivityLog[]>(IS_MOCK ? mockActivityLogs : []);

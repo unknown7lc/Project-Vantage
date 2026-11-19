@@ -70,7 +70,10 @@ export function AppHeader({
   const mode = health?.mode || 'PAPER';
   const isPaper = mode === 'PAPER';
   const isHealthy = health?.status === 'ok';
-  const latency = tickLatencyMs ?? systemStatus?.last_tick_latency_ms ?? 1840;
+  const latency =
+    tickLatencyMs && tickLatencyMs > 0
+      ? tickLatencyMs
+      : (systemStatus?.last_tick_latency_ms ?? 1840);
   const streamLabel =
     connectionStatus === 'connected' ? 'Live' : connectionStatus === 'polling' ? 'Polling' : 'Sync';
   const secsAgo = lastPulse ? Math.max(0, Math.floor((nowMs - lastPulse) / 1000)) : null;

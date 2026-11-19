@@ -197,3 +197,66 @@ class NewsFetchResponse(BaseModel):
     errors: list[str] = []
 
 
+class PortfolioSummaryResponse(BaseModel):
+    initial_capital_paise: int
+    total_equity_paise: int
+    available_margin_paise: int
+    day_pnl_paise: int
+    day_pnl_pct: float
+    currency: str = "INR"
+    open_positions_count: int
+
+
+class PositionResponse(BaseModel):
+    id: str
+    profile_id: str | None = None
+    symbol: str
+    side: str
+    horizon: str | None = "INTRADAY"
+    quantity: int
+    entry_price: str
+    current_price: str
+    unrealized_pnl_paise: int
+    unrealized_pnl_pct: float
+    stop_loss: str
+    target: str
+    strategy: str
+    opened_at: datetime
+
+
+class OrderResponse(BaseModel):
+    id: str
+    profile_id: str | None = None
+    symbol: str
+    side: str
+    horizon: str | None = "INTRADAY"
+    order_type: str
+    quantity: int
+    price: str
+    trigger_price: str | None = None
+    status: str
+    strategy: str
+    placed_at: datetime
+    filled_at: datetime | None = None
+    filled_price: str | None = None
+    slippage_bps: float | None = None
+
+
+class ClosedTradeResponse(BaseModel):
+    id: str
+    profile_id: str | None = None
+    symbol: str
+    side: str
+    horizon: str | None = "INTRADAY"
+    quantity: int
+    entry_price: str
+    exit_price: str
+    realized_pnl_paise: int
+    realized_pnl_pct: float
+    strategy: str
+    opened_at: datetime
+    closed_at: datetime
+    exit_reason: str
+    r_multiple: float
+
+
