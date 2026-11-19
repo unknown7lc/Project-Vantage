@@ -3,6 +3,11 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.3] - 2026-11-19
+### Added
+- `GET /api/v1/universe` - canonical 50-constituent NIFTY 50 trading universe with optional latest mark (`ltp` from `PaperAccountState.snapshot["last_close"]`) and session % change vs previous trading day close in `candles_5m` (`change_pct`), plus `last_updated`.
+- Schema `UniverseSymbol` (`symbol`, `name`, `sector`, `ltp`, `change_pct`, `last_updated`).
+
 ## [v0.10.2] - 2026-11-19
 ### Added
 - `POST /api/v1/tick` - internal HMAC-signed scheduler endpoint invoked by the Cloudflare Worker (`X-Tick-Timestamp`, `X-Tick-Signature` headers); never called by the web app. Returns `TickResponse` (`200` for `OK` | `SKIPPED` | `FAILED`), `401` on bad or stale signature, or `503` when `TICK_HMAC_SECRET` / `UPSTOX_ANALYTICS_TOKEN` is unconfigured.

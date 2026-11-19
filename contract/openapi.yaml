@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.2
+  version: 0.10.3
 servers:
   - url: /api/v1
     description: Base API path
@@ -280,6 +280,29 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Profile'
+
+  /universe:
+    get:
+      summary: Canonical NIFTY 50 trading universe with latest marks
+      operationId: getUniverse
+      tags: [trading]
+      parameters:
+        - name: profile_id
+          in: query
+          required: false
+          schema:
+            type: string
+            default: "default"
+          description: Target profile identifier for snapshot marks
+      responses:
+        '200':
+          description: List of canonical NIFTY 50 universe symbols with optional latest marks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UniverseSymbol'
 
   /portfolio/summary:
     get:
@@ -907,6 +930,38 @@ components:
           type: string
           format: date-time
           example: "2026-11-09T00:00:00Z"
+
+    UniverseSymbol:
+      type: object
+      required:
+        - symbol
+        - name
+        - sector
+      properties:
+        symbol:
+          type: string
+          example: "RELIANCE"
+        name:
+          type: string
+          example: "Reliance Industries Limited"
+        sector:
+          type: string
+          example: "Energy / Oil & Gas"
+        ltp:
+          type: string
+          nullable: true
+          description: "Latest mark price as decimal string (null if no bar recorded yet)"
+          example: "2918.40"
+        change_pct:
+          type: number
+          nullable: true
+          description: "Session percentage change vs previous trading day close in candles_5m (null if unavailable)"
+          example: 1.42
+        last_updated:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-19T14:30:00+05:30"
 
     PortfolioSummary:
       type: object

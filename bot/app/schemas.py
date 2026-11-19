@@ -260,3 +260,12 @@ class ClosedTradeResponse(BaseModel):
     r_multiple: float
 
 
+class UniverseSymbolResponse(BaseModel):
+    symbol: str
+    name: str
+    sector: str
+    ltp: str | None = None
+    change_pct: float | None = None
+    last_updated: datetime | None = None
+
+

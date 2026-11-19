@@ -1,5 +1,5 @@
 /**
- * TypeScript API definitions generated from /contract/openapi.yaml (v0.10.0)
+ * TypeScript API definitions generated from /contract/openapi.yaml (v0.10.3)
  */
 
 export type Mode = 'PAPER' | 'LIVE';
@@ -77,6 +77,15 @@ export interface Profile {
   is_active: boolean;
   description?: string | null;
   created_at: string;
+}
+
+export interface UniverseSymbol {
+  symbol: string;
+  name: string;
+  sector: string;
+  ltp: string | null;
+  change_pct: number | null;
+  last_updated?: string | null;
 }
 
 export interface Position {
