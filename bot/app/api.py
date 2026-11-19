@@ -286,6 +286,11 @@ def get_portfolio_summary(
         init_cap = acct.starting_capital_paise
         day_pct = round((day_pnl / init_cap) * 100, 2) if init_cap > 0 else 0.0
         open_count = len(acct.positions)
+        peak_equity = (
+            acct.peak_equity_paise
+            if acct.peak_equity_paise > 0
+            else max(total_equity, init_cap)
+        )
         return PortfolioSummaryResponse(
             initial_capital_paise=init_cap,
             total_equity_paise=total_equity,
@@ -294,6 +299,7 @@ def get_portfolio_summary(
             day_pnl_pct=day_pct,
             currency="INR",
             open_positions_count=open_count,
+            peak_equity_paise=peak_equity,
         )
 
     return PortfolioSummaryResponse(
@@ -304,6 +310,7 @@ def get_portfolio_summary(
         day_pnl_pct=0.0,
         currency="INR",
         open_positions_count=0,
+        peak_equity_paise=profile.starting_capital_paise,
     )
 
 

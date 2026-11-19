@@ -3,6 +3,10 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.5] - 2026-11-19
+### Changed
+- `GET /api/v1/portfolio/summary`: added `peak_equity_paise` (integer paise) to schema `PortfolioSummary` to expose all-time high / peak portfolio equity for accurate dashboard ATH reporting.
+
 ## [v0.10.4] - 2026-11-19
 ### Added
 - `GET /api/v1/charts/candles` - OHLCV chart series (`1m`, `5m`, `15m`, `1D`) for any NIFTY 50 symbol combining Neon `candles_5m` history with a 60s cached single-symbol live intraday merge plus `IndicatorCalculator` readouts.
