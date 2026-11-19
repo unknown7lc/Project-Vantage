@@ -13,6 +13,7 @@ def test_portfolio_summary_default(client):
     assert data["initial_capital_paise"] == 10000000
     assert data["currency"] == "INR"
     assert data["open_positions_count"] == 0
+    assert data["peak_equity_paise"] == 10000000
 
 
 def test_portfolio_summary_not_found(client):
@@ -37,6 +38,7 @@ def test_portfolio_summary_with_state(client, session):
     assert data["available_margin_paise"] == 10000000
     assert data["day_pnl_paise"] == 0
     assert data["day_pnl_pct"] == 0.0
+    assert data["peak_equity_paise"] == 10000000
 
 
 def test_portfolio_summary_with_wrapped_state(client, session):

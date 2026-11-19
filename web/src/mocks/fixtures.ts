@@ -53,6 +53,7 @@ export const mockPortfolioSummary: PortfolioSummary = {
   day_pnl_pct: 1.45,
   currency: 'INR',
   open_positions_count: 2,
+  peak_equity_paise: 101850000,     // ₹10,18,500.00 (All-Time High / Peak Equity)
 };
 
 export const mockProfiles: Profile[] = [

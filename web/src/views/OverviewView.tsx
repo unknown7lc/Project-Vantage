@@ -112,7 +112,10 @@ export function OverviewView({
 
   const totalUnrealizedPaise = positions.reduce((acc, p) => acc + p.unrealized_pnl_paise, 0);
   const totalRealizedPaise = dayPnlPaise - totalUnrealizedPaise;
-  const peakEquity = Math.max(totalEquity, initialCap);
+  const peakEquity =
+    portfolio?.peak_equity_paise && portfolio.peak_equity_paise > 0
+      ? portfolio.peak_equity_paise
+      : (isMock ? 101850000 : Math.max(totalEquity, initialCap));
   const deployedMarginPaise = Math.max(0, totalEquity - availableMargin);
 
   // Calculate gross exposure across positions
@@ -238,7 +241,7 @@ export function OverviewView({
           <div className="kpi-value tnum">{paiseToInr(totalEquity)}</div>
           <div className="kpi-sub">
             <span>Benchmark: {paiseToInr(initialCap)}</span>
-            <span className="tnum" style={{ color: 'var(--gain)' }}>Peak: {paiseToInr(peakEquity)}</span>
+            <span className="tnum" style={{ color: 'var(--gain)' }}>All-Time High: {paiseToInr(peakEquity)}</span>
           </div>
         </div>
 

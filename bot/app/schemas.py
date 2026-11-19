@@ -205,6 +205,7 @@ class PortfolioSummaryResponse(BaseModel):
     day_pnl_pct: float
     currency: str = "INR"
     open_positions_count: int
+    peak_equity_paise: int = 0
 
 
 class PositionResponse(BaseModel):

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.4
+  version: 0.10.5
 servers:
   - url: /api/v1
     description: Base API path
@@ -1122,6 +1122,7 @@ components:
         - day_pnl_pct
         - currency
         - open_positions_count
+        - peak_equity_paise
       properties:
         initial_capital_paise:
           type: integer
@@ -1148,6 +1149,12 @@ components:
           example: "INR"
         open_positions_count:
           type: integer
+          description: Number of currently open positions
+          example: 3
+        peak_equity_paise:
+          type: integer
+          description: All-time high / peak portfolio equity in integer paise
+          example: 101850000
           example: 2
 
     Position:

@@ -67,6 +67,8 @@ export interface PortfolioSummary {
   day_pnl_pct: number;
   currency: string;
   open_positions_count: number;
+  /** All-time high / peak portfolio equity in integer paise */
+  peak_equity_paise?: number;
 }
 
 export interface Profile {
