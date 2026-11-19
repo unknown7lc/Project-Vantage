@@ -351,3 +351,18 @@ def test_unsupported_snapshot_version_is_rejected():
     snap["version"] = 99
     with pytest.raises(ValueError):
         PaperAccount.from_snapshot(snap)
+
+
+def test_update_stop_loss_tightening_only():
+    acct = open_standard()
+    pos = list(acct.positions.values())[0]
+    assert pos.stop_loss == D("990.00")
+
+    # Tighten BUY stop loss to 995.00 -> True
+    assert acct.update_stop_loss(pos.id, D("995.00")) is True
+    assert acct.positions[pos.id].stop_loss == D("995.00")
+    # Loosen BUY stop loss back down to 992.00 -> False (rejected)
+    assert acct.update_stop_loss(pos.id, D("992.00")) is False
+    assert acct.positions[pos.id].stop_loss == D("995.00")
+    # Non-existent position ID -> False
+    assert acct.update_stop_loss(999, D("1000.00")) is False

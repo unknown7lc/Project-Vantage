@@ -57,7 +57,12 @@ class MeanReversionStrategy:
         if ind.vwap is None or current_bar.close >= ind.vwap:
             return []
 
-        # 4. Bracket Stops & Targets
+        # 4. Trend filter: Avoid falling knives in steep waterfall downtrends
+        # (Fast EMA > 5% below Slow EMA)
+        if ind.ema_fast < ind.ema_slow * Decimal("0.95"):
+            return []
+
+        # 5. Bracket Stops & Targets
         stop_dist = ONE_HALF * ind.atr
         stop_loss = floor_to_tick(current_bar.close - stop_dist)
         if stop_loss >= current_bar.close:

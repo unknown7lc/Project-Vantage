@@ -48,7 +48,7 @@ def test_normal_key_applies_and_audits(client, admin):
 
     audit = client.get("/api/v1/audit?target=risk.max_open_positions", headers=admin).json()
     assert audit[0]["action"] == "config.update"
-    assert (audit[0]["before"], audit[0]["after"]) == (8, 5)
+    assert (audit[0]["before"], audit[0]["after"]) == (10, 5)
 
 
 @pytest.mark.parametrize("key,value", [

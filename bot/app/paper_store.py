@@ -78,6 +78,11 @@ class PostgresAccountStore:
         with self._session_factory() as session, session.begin():
             self._upsert_state(session, profile_id, state)
             state_positions = _positions_by_id_from_state(state)
+            for pos_id, pos_dict in state_positions.items():
+                pos_key = _key(profile_id, pos_id)
+                pos_row = session.get(Position, pos_key)
+                if pos_row is not None and "stop_loss" in pos_dict:
+                    pos_row.stop_loss = Decimal(str(pos_dict["stop_loss"]))
 
             for sub in getattr(result, "submitted", ()):
                 self._insert_submitted_entry(session, profile_id, sub)

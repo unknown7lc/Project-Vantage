@@ -12,7 +12,7 @@ short sale; a new position needs cash for its whole turnover plus fees.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Self
@@ -299,6 +299,24 @@ class PaperAccount:
         removed = len(self._pending_entries) - len(kept)
         self._pending_entries = kept
         return removed
+
+    def update_stop_loss(self, position_id: int, new_stop_loss: Decimal) -> bool:
+        """Tighten stop loss for an open position (pure accounting).
+
+        Only allows tightening:
+        - For BUY: new_stop_loss > current stop_loss.
+        - For SELL: new_stop_loss < current stop_loss.
+        """
+        pos = self.positions.get(position_id)
+        if pos is None:
+            return False
+        if pos.side is Side.BUY and new_stop_loss > pos.stop_loss:
+            self.positions[position_id] = replace(pos, stop_loss=new_stop_loss)
+            return True
+        if pos.side is Side.SELL and new_stop_loss < pos.stop_loss:
+            self.positions[position_id] = replace(pos, stop_loss=new_stop_loss)
+            return True
+        return False
 
     # ---- bars -----------------------------------------------------------------------------
 

@@ -29,7 +29,7 @@ from app.engine.ports import (
 from app.market_clock import CLOSING, IST, OPEN, in_tick_window, ist_midnight
 from app.paper.account import PaperAccount
 from app.paper.broker import PaperBroker
-from app.paper.common import ExitReason, Horizon
+from app.paper.common import ExitReason, Horizon, Side
 from app.paper.fills import Bar, FillModel
 from app.paper.slippage import SlippageModel
 
@@ -166,6 +166,68 @@ def _is_decision_time(local: datetime, timeframe: str) -> bool:
     return timeframe == "1m" or local.minute % 5 == 0
 
 
+def _manage_open_positions(account: PaperAccount, now: datetime, out: ProfileTickResult) -> None:
+    """Manage open intraday positions:
+    1. Break-even stop: When gain >= +1.0R, tighten stop loss to entry price + TICK_SIZE.
+    2. Profit lock: When gain >= +1.5R, trail stop loss to +0.75R.
+    3. Stagnation exit (TIME_STOP): If held >= 90 mins with stagnant progress
+       between -0.4R and +0.4R, exit.
+    """
+    tick_size = Decimal("0.05")
+    for position in list(account.positions.values()):
+        if position.horizon is not Horizon.INTRADAY or account.has_pending_exit(position.id):
+            continue
+
+        r_dist = abs(position.entry_price - position.initial_stop_loss)
+        if r_dist <= Decimal("0"):
+            continue
+
+        current_mark = account._last_close.get(position.symbol)
+        if current_mark is None:
+            continue
+
+        # 1 & 2. Trailing and break-even stop
+        if position.side is Side.BUY:
+            gain = current_mark - position.entry_price
+            r_gain = gain / r_dist
+            if r_gain >= Decimal("1.5"):
+                trail_stop = (position.entry_price + (Decimal("0.75") * r_dist)).quantize(tick_size)
+                account.update_stop_loss(position.id, trail_stop)
+            elif r_gain >= Decimal("1.0") and position.stop_loss < position.entry_price:
+                be_stop = position.entry_price + tick_size
+                account.update_stop_loss(position.id, be_stop)
+        elif position.side is Side.SELL:
+            gain = position.entry_price - current_mark
+            r_gain = gain / r_dist
+            if r_gain >= Decimal("1.5"):
+                trail_stop = (position.entry_price - (Decimal("0.75") * r_dist)).quantize(tick_size)
+                account.update_stop_loss(position.id, trail_stop)
+            elif r_gain >= Decimal("1.0") and position.stop_loss > position.entry_price:
+                be_stop = position.entry_price - tick_size
+                account.update_stop_loss(position.id, be_stop)
+
+        # 3. Stagnation Time Stop (>= 90 mins holding with dead progress between -0.4R and +0.4R)
+        holding_mins = (now - position.opened_at).total_seconds() / 60.0
+        if holding_mins >= 90.0:
+            if position.side is Side.BUY:
+                gain = current_mark - position.entry_price
+            else:
+                gain = position.entry_price - current_mark
+            r_gain = gain / r_dist
+            if Decimal("-0.4") <= r_gain <= Decimal("0.4"):
+                order_id = account.request_exit(position.id, ExitReason.TIME_STOP)
+                out.exit_requests.append(
+                    RequestedExit(
+                        order_id,
+                        position.id,
+                        ExitReason.TIME_STOP,
+                        now,
+                        symbol=position.symbol,
+                        quantity=position.quantity,
+                    )
+                )
+
+
 def _run_profile(
     spec: ProfileSpec,
     account: PaperAccount,
@@ -199,6 +261,8 @@ def _run_profile(
     in_entry_hours = OPEN <= local.time() < settings.squareoff_time
     if local.time() >= settings.squareoff_time:
         _square_off(account, now, out)  # `>=`, not `==`: a late tick still squares off
+    else:
+        _manage_open_positions(account, now, out)
     if halted or not in_entry_hours:
         _cancel_pending_entries(account, out)  # halted, or square-off time reached
     elif strategy is not None and _is_decision_time(local, settings.decision_timeframe):

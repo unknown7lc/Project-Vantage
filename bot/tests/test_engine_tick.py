@@ -223,3 +223,125 @@ def test_a_gap_past_the_grace_period_is_accepted_and_logged(caplog):
     source.add([flat(10, 1, symbol="BBB")])  # too late now: before the cursor
     tick(at(10, 5, 10), store, source, universe=PAIR)
     assert store.results[-1].bars_processed == 0
+
+
+def test_manage_open_positions_breakeven_trailing_and_stagnation():
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from app.engine.ports import ProfileTickResult
+    from app.engine.tick import _manage_open_positions
+    from app.paper.account import EntryOrder, PaperAccount
+    from app.paper.common import ExitReason, Horizon, Side
+    from app.paper.fills import Bar
+
+    acct = PaperAccount("default", 10000000)
+    now = datetime(2026, 11, 19, 10, 0, tzinfo=UTC)
+
+    # Submit entry: Buy TCS @ 1000, Stop @ 980, Target @ 1040 (R = 20)
+    acct.submit_entry(
+        EntryOrder(
+            symbol="TCS",
+            side=Side.BUY,
+            quantity=10,
+            stop_loss=Decimal("980.00"),
+            target=Decimal("1040.00"),
+            strategy="trend_breakout",
+            horizon=Horizon.INTRADAY,
+        ),
+        now=now,
+    )
+    # Fill entry at bar 10:00 (open=1000, close=1000)
+    acct.on_bar(
+        "TCS",
+        Bar(
+            ts=now,
+            open=Decimal("1000.00"),
+            high=Decimal("1005.00"),
+            low=Decimal("998.00"),
+            close=Decimal("1000.00"),
+            volume=100,
+        ),
+    )
+    pos = list(acct.positions.values())[0]
+    assert pos.stop_loss == Decimal("980.00")
+
+    # 1. Gain < +1.0R (Close = 1010, gain = 10 < 20): Stop stays 980
+    acct.on_bar(
+        "TCS",
+        Bar(
+            ts=now + timedelta(minutes=5),
+            open=Decimal("1000.00"),
+            high=Decimal("1012.00"),
+            low=Decimal("1000.00"),
+            close=Decimal("1010.00"),
+            volume=100,
+        ),
+    )
+    out = ProfileTickResult("default")
+    _manage_open_positions(acct, now + timedelta(minutes=5), out)
+    assert acct.positions[pos.id].stop_loss == Decimal("980.00")
+
+    # 2. Gain >= +1.0R (Close = 22 >= 20): Break-even stop at 1000.05
+    acct.on_bar(
+        "TCS",
+        Bar(
+            ts=now + timedelta(minutes=10),
+            open=Decimal("1010.00"),
+            high=Decimal("1025.00"),
+            low=Decimal("1010.00"),
+            close=Decimal("1022.00"),
+            volume=100,
+        ),
+    )
+    _manage_open_positions(acct, now + timedelta(minutes=10), out)
+    assert acct.positions[pos.id].stop_loss == pos.entry_price + Decimal("0.05")
+
+    # 3. Gain >= +1.5R: Trailing stop locks in +0.75R
+    acct.on_bar(
+        "TCS",
+        Bar(
+            ts=now + timedelta(minutes=15),
+            open=Decimal("1022.00"),
+            high=Decimal("1035.00"),
+            low=Decimal("1020.00"),
+            close=Decimal("1032.00"),
+            volume=100,
+        ),
+    )
+    _manage_open_positions(acct, now + timedelta(minutes=15), out)
+    r_dist = abs(pos.entry_price - pos.initial_stop_loss)
+    expected_trail = (pos.entry_price + Decimal("0.75") * r_dist).quantize(Decimal("0.05"))
+    assert acct.positions[pos.id].stop_loss == expected_trail
+
+    # 4. Stagnation exit: Position held for >= 90 mins with flat progress
+    acct.submit_entry(
+        EntryOrder(
+            symbol="INFY",
+            side=Side.BUY,
+            quantity=10,
+            stop_loss=Decimal("980.00"),
+            target=Decimal("1040.00"),
+            strategy="trend_breakout",
+            horizon=Horizon.INTRADAY,
+        ),
+        now=now,
+    )
+    acct.on_bar(
+        "INFY",
+        Bar(
+            ts=now,
+            open=Decimal("1000.00"),
+            high=Decimal("1002.00"),
+            low=Decimal("998.00"),
+            close=Decimal("1001.00"),
+            volume=100,
+        ),
+    )
+    infy_pos = [p for p in acct.positions.values() if p.symbol == "INFY"][0]
+    out2 = ProfileTickResult("default")
+    _manage_open_positions(acct, now + timedelta(minutes=95), out2)
+    assert len(out2.exit_requests) == 1
+    assert out2.exit_requests[0].reason is ExitReason.TIME_STOP
+    assert out2.exit_requests[0].position_id == infy_pos.id
+
