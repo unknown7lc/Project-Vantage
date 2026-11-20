@@ -129,6 +129,144 @@ def test_trend_breakout_blocked_by_volume_or_ema_or_disabled():
     assert strat.evaluate("RELIANCE", ind, bars, {"strategy.trend_breakout.enabled": False}) == []
 
 
+def test_trend_breakout_candle_confirmation_rejects_upper_wick_traps():
+    strat = TrendBreakoutStrategy()
+    bars: list[Bar] = []
+    for i in range(20):
+        t = _ts(minute=i * 5 % 60, hour=9 + (i * 5 // 60))
+        bars.append(_bar(t, "102", "110", "100", "105", 1000))
+
+    curr_t = _ts(minute=45, hour=10)
+    # Shooting star: pierced to 118, but closed at 111 (close > 110 Donchian high, but range = 11,
+    # top 25% floor is 107 + 0.75*11 = 115.25. Close 111 is in bottom 36% of bar).
+    shooting_star = _bar(curr_t, "108", "118", "107", "111", 2500)
+    bars_wick = bars + [shooting_star]
+
+    ind = Indicators(
+        ts=curr_t,
+        close=Decimal("111"),
+        ema_fast=Decimal("108"),
+        ema_slow=Decimal("104"),
+        rsi=Decimal("65"),
+        atr=Decimal("3.0"),
+        vwap=Decimal("106"),
+        volume_avg=Decimal("1000"),
+    )
+    cfg = {
+        "strategy.trend_breakout.lookback_bars": 20,
+        "strategy.trend_breakout.volume_multiplier": 1.8,
+    }
+    assert strat.evaluate("RELIANCE", ind, bars_wick, cfg) == []
+
+    # Valid bullish close in top 25%: High 113, Low 107, Close 112 (range 6, floor 111.5)
+    strong_bar = _bar(curr_t, "108", "113", "107", "112", 2500)
+    bars_strong = bars + [strong_bar]
+    ind_strong = Indicators(
+        ts=curr_t,
+        close=Decimal("112"),
+        ema_fast=Decimal("108"),
+        ema_slow=Decimal("104"),
+        rsi=Decimal("65"),
+        atr=Decimal("3.0"),
+        vwap=Decimal("106"),
+        volume_avg=Decimal("1000"),
+    )
+    signals = strat.evaluate("RELIANCE", ind_strong, bars_strong, cfg)
+    assert len(signals) == 1
+    assert signals[0].limit_price == Decimal("112")
+
+
+def test_trend_breakout_opening_filter_blocks_early_morning_whipsaws():
+    strat = TrendBreakoutStrategy()
+    bars: list[Bar] = []
+    for i in range(20):
+        t = datetime(2026, 11, 23, 9, 15, tzinfo=IST) - timedelta(minutes=(20 - i) * 5)
+        bars.append(_bar(t, "102", "110", "100", "105", 1000))
+
+    # Bar at 09:15-09:20 (ts = 09:15, close = 09:20)
+    early_ts = datetime(2026, 11, 23, 9, 15, tzinfo=IST)
+    early_bar = _bar(early_ts, "108", "113", "107", "112", 2000)
+    bars_early = bars + [early_bar]
+
+    ind = Indicators(
+        ts=early_ts,
+        close=Decimal("112"),
+        ema_fast=Decimal("108"),
+        ema_slow=Decimal("104"),
+        rsi=Decimal("65"),
+        atr=Decimal("3.0"),
+        vwap=Decimal("106"),
+        volume_avg=Decimal("1000"),
+    )
+
+    # Default opening_filter_mins = 30 -> blocks before 09:45 IST
+    assert strat.evaluate("RELIANCE", ind, bars_early, {}) == []
+
+    # Disabled opening filter (opening_filter_mins = 0) -> allows entry
+    no_filter_cfg = {"strategy.trend_breakout.opening_filter_mins": 0}
+    signals = strat.evaluate("RELIANCE", ind, bars_early, no_filter_cfg)
+    assert len(signals) == 1
+
+    # Bar closing at 09:45 IST (ts = 09:40) with default opening_filter_mins = 30 -> allowed
+    ok_ts = datetime(2026, 11, 23, 9, 40, tzinfo=IST)
+    ok_bar = _bar(ok_ts, "108", "113", "107", "112", 2000)
+    ind_ok = Indicators(
+        ts=ok_ts,
+        close=Decimal("112"),
+        ema_fast=Decimal("108"),
+        ema_slow=Decimal("104"),
+        rsi=Decimal("65"),
+        atr=Decimal("3.0"),
+        vwap=Decimal("106"),
+        volume_avg=Decimal("1000"),
+    )
+    assert len(strat.evaluate("RELIANCE", ind_ok, bars + [ok_bar], {})) == 1
+
+
+def test_trend_breakout_stop_loss_buffer_handles_sleepy_atr_and_wide_bars():
+    strat = TrendBreakoutStrategy()
+    bars: list[Bar] = []
+    for i in range(20):
+        t = _ts(minute=i * 5 % 60, hour=9 + (i * 5 // 60))
+        bars.append(_bar(t, "950", "990", "940", "980", 1000))
+
+    curr_t = _ts(minute=45, hour=10)
+    # Sleepy ATR scenario: ATR is only 1.0 on a 1000 stock (0.1%), 2x ATR = 2.0
+    # min_stop_pct = 0.010 (1.0% = 10.0 pts)
+    bar1 = _bar(curr_t, "995", "1002", "994", "1000", 2000)
+    ind_sleepy = Indicators(
+        ts=curr_t,
+        close=Decimal("1000"),
+        ema_fast=Decimal("980"),
+        ema_slow=Decimal("970"),
+        rsi=Decimal("65"),
+        atr=Decimal("1.0"),  # sleepy ATR
+        vwap=Decimal("985"),
+        volume_avg=Decimal("1000"),
+    )
+    sigs1 = strat.evaluate("TCS", ind_sleepy, bars + [bar1], {})
+    assert len(sigs1) == 1
+    # stop must be at least 1% = 10 pts away, floor_to_tick(1000 - 10) = 990.00
+    assert sigs1[0].stop_loss == Decimal("990.00")
+
+    # Wide bar scenario: candle low is 975 (candle risk = 1000 - 975 = 25 pts), while 2x ATR = 10.0
+    bar2 = _bar(curr_t, "980", "1005", "975", "1000", 2000)
+    ind_wide = Indicators(
+        ts=curr_t,
+        close=Decimal("1000"),
+        ema_fast=Decimal("980"),
+        ema_slow=Decimal("970"),
+        rsi=Decimal("65"),
+        atr=Decimal("5.0"),
+        vwap=Decimal("985"),
+        volume_avg=Decimal("1000"),
+    )
+    sigs2 = strat.evaluate("TCS", ind_wide, bars + [bar2], {})
+    assert len(sigs2) == 1
+    # stop covers candle low: 1000 - 25 = 975.00
+    assert sigs2[0].stop_loss == Decimal("975.00")
+
+
 # ---------------------------------------------------------------------------
 # 2. MeanReversionStrategy tests
 # ---------------------------------------------------------------------------
@@ -284,9 +422,9 @@ def test_vantage_strategy_v1_decide_and_drain_decisions():
     # Seed warmup
     strategy.seed_warmup({"INFY": bars_5m})
 
-    # Breakout bar
+    # Breakout bar (high 109, close 108 in top 25% of 103-109 range > prior 105 high)
     curr_t = _ts(30)
-    breakout_5m = _bar(curr_t, "104", "110", "103", "108", 2000)
+    breakout_5m = _bar(curr_t, "104", "109", "103", "108", 2000)
     strategy._bars_5m["INFY"].append(breakout_5m)
     strategy._latest_indicators["INFY"] = Indicators(
         ts=curr_t,

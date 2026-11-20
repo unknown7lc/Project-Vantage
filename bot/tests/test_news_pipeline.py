@@ -108,7 +108,7 @@ def test_pipeline_cross_run_deduplication():
     session = make_test_db()
     pipeline = NewsIngestionPipeline()
 
-    now = datetime(2026, 11, 18, 13, 0, 0, tzinfo=UTC)
+    now = datetime.now(UTC) - timedelta(hours=1)
 
     # First outlet publishes
     item1 = [
@@ -147,7 +147,7 @@ def test_pipeline_cross_run_deduplication():
 def test_pipeline_exact_title_hash_cross_run_dedupe():
     session = make_test_db()
     pipeline = NewsIngestionPipeline()
-    now = datetime(2026, 11, 18, 12, 0, 0, tzinfo=UTC)
+    now = datetime.now(UTC) - timedelta(hours=1)
 
     # Item in DB with no URL (or distinct URL)
     item1 = [

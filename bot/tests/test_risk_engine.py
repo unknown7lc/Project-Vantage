@@ -1143,7 +1143,7 @@ def test_tick_integration_stale_quote_trips_rc07():
         for i in range(20)
     ]
     bars_5m.append(
-        Bar(ts=stale_ts, open=Decimal("2485"), high=Decimal("2510"),
+        Bar(ts=stale_ts, open=Decimal("2485"), high=Decimal("2505"),
             low=Decimal("2480"), close=Decimal("2500"), volume=2000)
     )
     strat._bars_5m["RELIANCE"] = bars_5m
@@ -1238,7 +1238,7 @@ def test_tick_integration_strategy_cooldown_trips_rc11():
         for i in range(20)
     ]
     bars_5m.append(
-        Bar(ts=now, open=Decimal("2485"), high=Decimal("2510"), low=Decimal("2480"),
+        Bar(ts=now, open=Decimal("2485"), high=Decimal("2505"), low=Decimal("2480"),
             close=Decimal("2500"), volume=2000)
     )
     strat._bars_5m["RELIANCE"] = bars_5m

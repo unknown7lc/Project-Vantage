@@ -145,21 +145,32 @@ def _cancel_pending_entries(account: PaperAccount, out: ProfileTickResult) -> No
 
 
 def _square_off(account: PaperAccount, now: datetime, out: ProfileTickResult) -> None:
-    """Queue an exit for every intraday position that has none yet (safe to repeat)."""
+    """Queue an exit for every intraday position that has none yet (safe to repeat).
+
+    Per-position isolation: an error squaring off one position never aborts remaining positions.
+    """
     for position in list(account.positions.values()):
         if position.horizon is not Horizon.INTRADAY or account.has_pending_exit(position.id):
             continue
-        order_id = account.request_exit(position.id, ExitReason.EOD_SQUAREOFF)
-        out.exit_requests.append(
-            RequestedExit(
-                order_id,
-                position.id,
-                ExitReason.EOD_SQUAREOFF,
-                now,
-                symbol=position.symbol,
-                quantity=position.quantity,
+        try:
+            order_id = account.request_exit(position.id, ExitReason.EOD_SQUAREOFF)
+            out.exit_requests.append(
+                RequestedExit(
+                    order_id,
+                    position.id,
+                    ExitReason.EOD_SQUAREOFF,
+                    now,
+                    symbol=position.symbol,
+                    quantity=position.quantity,
+                )
             )
-        )
+        except Exception as exc:
+            log.exception(
+                "tick: square-off request failed for position %s (%s): %s",
+                position.id,
+                position.symbol,
+                exc,
+            )
 
 
 def _is_decision_time(local: datetime, timeframe: str) -> bool:
@@ -172,60 +183,70 @@ def _manage_open_positions(account: PaperAccount, now: datetime, out: ProfileTic
     2. Profit lock: When gain >= +1.5R, trail stop loss to +0.75R.
     3. Stagnation exit (TIME_STOP): If held >= 90 mins with stagnant progress
        between -0.4R and +0.4R, exit.
+
+    Per-position isolation: an error managing one position never aborts remaining positions.
     """
     tick_size = Decimal("0.05")
     for position in list(account.positions.values()):
         if position.horizon is not Horizon.INTRADAY or account.has_pending_exit(position.id):
             continue
 
-        r_dist = abs(position.entry_price - position.initial_stop_loss)
-        if r_dist <= Decimal("0"):
-            continue
+        try:
+            r_dist = abs(position.entry_price - position.initial_stop_loss)
+            if r_dist <= Decimal("0"):
+                continue
 
-        current_mark = account._last_close.get(position.symbol)
-        if current_mark is None:
-            continue
+            current_mark = account._last_close.get(position.symbol)
+            if current_mark is None:
+                continue
 
-        # 1 & 2. Trailing and break-even stop
-        if position.side is Side.BUY:
-            gain = current_mark - position.entry_price
-            r_gain = gain / r_dist
-            if r_gain >= Decimal("1.5"):
-                trail_stop = (position.entry_price + (Decimal("0.75") * r_dist)).quantize(tick_size)
-                account.update_stop_loss(position.id, trail_stop)
-            elif r_gain >= Decimal("1.0") and position.stop_loss < position.entry_price:
-                be_stop = position.entry_price + tick_size
-                account.update_stop_loss(position.id, be_stop)
-        elif position.side is Side.SELL:
-            gain = position.entry_price - current_mark
-            r_gain = gain / r_dist
-            if r_gain >= Decimal("1.5"):
-                trail_stop = (position.entry_price - (Decimal("0.75") * r_dist)).quantize(tick_size)
-                account.update_stop_loss(position.id, trail_stop)
-            elif r_gain >= Decimal("1.0") and position.stop_loss > position.entry_price:
-                be_stop = position.entry_price - tick_size
-                account.update_stop_loss(position.id, be_stop)
-
-        # 3. Stagnation Time Stop (>= 90 mins holding with dead progress between -0.4R and +0.4R)
-        holding_mins = (now - position.opened_at).total_seconds() / 60.0
-        if holding_mins >= 90.0:
+            # 1 & 2. Trailing and break-even stop
             if position.side is Side.BUY:
                 gain = current_mark - position.entry_price
-            else:
+                r_gain = gain / r_dist
+                if r_gain >= Decimal("1.5"):
+                    trail = position.entry_price + (Decimal("0.75") * r_dist)
+                    account.update_stop_loss(position.id, trail.quantize(tick_size))
+                elif r_gain >= Decimal("1.0") and position.stop_loss < position.entry_price:
+                    be_stop = position.entry_price + tick_size
+                    account.update_stop_loss(position.id, be_stop)
+            elif position.side is Side.SELL:
                 gain = position.entry_price - current_mark
-            r_gain = gain / r_dist
-            if Decimal("-0.4") <= r_gain <= Decimal("0.4"):
-                order_id = account.request_exit(position.id, ExitReason.TIME_STOP)
-                out.exit_requests.append(
-                    RequestedExit(
-                        order_id,
-                        position.id,
-                        ExitReason.TIME_STOP,
-                        now,
-                        symbol=position.symbol,
-                        quantity=position.quantity,
+                r_gain = gain / r_dist
+                if r_gain >= Decimal("1.5"):
+                    trail = position.entry_price - (Decimal("0.75") * r_dist)
+                    account.update_stop_loss(position.id, trail.quantize(tick_size))
+                elif r_gain >= Decimal("1.0") and position.stop_loss > position.entry_price:
+                    be_stop = position.entry_price - tick_size
+                    account.update_stop_loss(position.id, be_stop)
+
+            # 3. Stagnation Time Stop (>= 90 mins holding with dead progress: -0.4R to +0.4R)
+            holding_mins = (now - position.opened_at).total_seconds() / 60.0
+            if holding_mins >= 90.0:
+                if position.side is Side.BUY:
+                    gain = current_mark - position.entry_price
+                else:
+                    gain = position.entry_price - current_mark
+                r_gain = gain / r_dist
+                if Decimal("-0.4") <= r_gain <= Decimal("0.4"):
+                    order_id = account.request_exit(position.id, ExitReason.TIME_STOP)
+                    out.exit_requests.append(
+                        RequestedExit(
+                            order_id,
+                            position.id,
+                            ExitReason.TIME_STOP,
+                            now,
+                            symbol=position.symbol,
+                            quantity=position.quantity,
+                        )
                     )
-                )
+        except Exception as exc:
+            log.exception(
+                "tick: position management failed for position %s (%s): %s",
+                position.id,
+                position.symbol,
+                exc,
+            )
 
 
 def _run_profile(

@@ -345,3 +345,90 @@ def test_manage_open_positions_breakeven_trailing_and_stagnation():
     assert out2.exit_requests[0].reason is ExitReason.TIME_STOP
     assert out2.exit_requests[0].position_id == infy_pos.id
 
+
+def test_square_off_resilience_one_failing_position_does_not_abort_others():
+    from unittest.mock import patch
+
+    from app.engine.ports import ProfileTickResult
+    from app.engine.tick import _square_off
+    from app.paper.account import EntryOrder, PaperAccount
+    from app.paper.common import ExitReason, Horizon, Side
+    from app.paper.fills import Bar
+
+    acct = PaperAccount("default", 10000000)
+    now = at(10, 0)
+
+    # Open two positions: AAA and BBB with distant target so target isn't hit
+    for sym in ("AAA", "BBB"):
+        acct.submit_entry(
+            EntryOrder(sym, Side.BUY, 10, Decimal("90"), Decimal("140"), "test", Horizon.INTRADAY),
+            now=now,
+        )
+        bar = Bar(now, Decimal("100"), Decimal("105"), Decimal("95"), Decimal("100"), 100)
+        acct.on_bar(sym, bar)
+
+    assert len(acct.positions) == 2
+    pos_ids = list(acct.positions.keys())
+    bad_id, good_id = pos_ids[0], pos_ids[1]
+
+    original_request_exit = acct.request_exit
+
+    def flaky_request_exit(position_id, reason):
+        if position_id == bad_id:
+            raise RuntimeError(f"boom on position {position_id}")
+        return original_request_exit(position_id, reason)
+
+    out = ProfileTickResult("default")
+    with patch.object(acct, "request_exit", side_effect=flaky_request_exit):
+        _square_off(acct, at(15, 10), out)
+
+    # The good position was successfully queued despite the bad position failing
+    assert len(out.exit_requests) == 1
+    assert out.exit_requests[0].position_id == good_id
+    assert out.exit_requests[0].reason is ExitReason.EOD_SQUAREOFF
+
+
+def test_manage_open_positions_resilience_one_failing_position_does_not_abort_others():
+    from unittest.mock import patch
+
+    from app.engine.ports import ProfileTickResult
+    from app.engine.tick import _manage_open_positions
+    from app.paper.account import EntryOrder, PaperAccount
+    from app.paper.common import Horizon, Side
+    from app.paper.fills import Bar
+
+    acct = PaperAccount("default", 10000000)
+    now = at(10, 0)
+
+    # Open two positions: AAA and BBB with distant target so target isn't hit
+    for sym in ("AAA", "BBB"):
+        acct.submit_entry(
+            EntryOrder(sym, Side.BUY, 10, Decimal("90"), Decimal("140"), "test", Horizon.INTRADAY),
+            now=now,
+        )
+        bar = Bar(now, Decimal("100"), Decimal("105"), Decimal("95"), Decimal("100"), 100)
+        acct.on_bar(sym, bar)
+
+    pos_ids = list(acct.positions.keys())
+    bad_id, good_id = pos_ids[0], pos_ids[1]
+
+    # Feed bars that generate gain >= 1.0R for both (R = 10, close = 111 -> gain = 11 >= 1.0R)
+    gain_bar = Bar(at(10, 10), Decimal("100"), Decimal("112"), Decimal("100"), Decimal("111"), 100)
+    for sym in ("AAA", "BBB"):
+        acct.on_bar(sym, gain_bar)
+
+    original_update = acct.update_stop_loss
+
+    def flaky_update_stop_loss(position_id, stop_loss):
+        if position_id == bad_id:
+            raise RuntimeError(f"error updating position {position_id}")
+        return original_update(position_id, stop_loss)
+
+    out = ProfileTickResult("default")
+    with patch.object(acct, "update_stop_loss", side_effect=flaky_update_stop_loss):
+        _manage_open_positions(acct, at(10, 10), out)
+
+    # Good position had its stop updated to breakeven (entry_price + 0.05)
+    expected_be = acct.positions[good_id].entry_price + Decimal("0.05")
+    assert acct.positions[good_id].stop_loss == expected_be
+

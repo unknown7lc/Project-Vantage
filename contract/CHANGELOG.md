@@ -3,6 +3,12 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.6] - 2026-11-20
+### Added
+- Configuration keys for Trend Breakout strategy engine:
+  - `strategy.trend_breakout.opening_filter_mins` (number, default 30): suppress new breakout entries during opening volatility window (09:15-09:45 IST).
+  - `strategy.trend_breakout.min_stop_pct` (number, default 1.0): minimum stop loss distance as a percentage of entry price to protect against tight morning noise stop-outs.
+
 ## [v0.10.5] - 2026-11-19
 ### Changed
 - `GET /api/v1/portfolio/summary`: added `peak_equity_paise` (integer paise) to schema `PortfolioSummary` to expose all-time high / peak portfolio equity for accurate dashboard ATH reporting.

@@ -45,6 +45,16 @@ CONFIG_SEED: list[dict[str, Any]] = [
          step=0.1, level="normal",
          description="Minimum volume confirmation surge multiplier required for breakout "
                      "candidate."),
+    dict(key="strategy.trend_breakout.opening_filter_mins", label="Opening Filter Window",
+         group="strategy", type="number", unit="minutes after open", default=30, min=0, max=60,
+         step=5, level="normal",
+         description="Minutes after session open (09:15 IST) during which new breakout entries "
+                     "are suppressed to avoid opening whipsaws."),
+    dict(key="strategy.trend_breakout.min_stop_pct", label="Minimum Breakout Stop Loss %",
+         group="strategy", type="number", unit="percent", default=1.0, min=0.25, max=3.0,
+         step=0.05, level="normal",
+         description="Minimum stop loss distance as a percentage of entry price to protect against "
+                     "tight morning noise stop-outs."),
     dict(key="strategy.mean_reversion.enabled", label="Mean Reversion Engine", group="strategy",
          type="boolean", unit=None, default=True, level="sensitive",
          description="Toggle the Mean Reversion (RSI / Bollinger) strategy engine."),
