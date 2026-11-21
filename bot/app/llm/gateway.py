@@ -41,11 +41,18 @@ def repair_json_content(raw: str) -> str:
     if code_block_match:
         text = code_block_match.group(1).strip()
 
-    # 2. Extract substring from first '{' to last '}'
+    # 2. Extract substring from first '{' or '[' to matching last '}' or ']'
     start_brace = text.find("{")
-    end_brace = text.rfind("}")
-    if start_brace != -1 and end_brace != -1 and end_brace > start_brace:
-        text = text[start_brace : end_brace + 1]
+    start_bracket = text.find("[")
+
+    if start_bracket != -1 and (start_brace == -1 or start_bracket < start_brace):
+        end_bracket = text.rfind("]")
+        if end_bracket != -1 and end_bracket > start_bracket:
+            text = text[start_bracket : end_bracket + 1]
+    elif start_brace != -1:
+        end_brace = text.rfind("}")
+        if end_brace != -1 and end_brace > start_brace:
+            text = text[start_brace : end_brace + 1]
 
     # 3. Clean common trailing commas before closing braces/brackets
     text = re.sub(r",\s*([\]}])", r"\1", text)
@@ -221,6 +228,12 @@ class LLMGateway:
                         # Attempt one repair: try loads then validate
                         try:
                             raw_dict = json.loads(cleaned_content)
+                            if (
+                                isinstance(raw_dict, list)
+                                and hasattr(response_schema, "model_fields")
+                                and "items" in response_schema.model_fields
+                            ):
+                                raw_dict = {"items": raw_dict}
                             parsed_obj = response_schema.model_validate(raw_dict)
                         except Exception as re_err:
                             logger.warning(

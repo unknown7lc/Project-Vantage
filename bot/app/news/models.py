@@ -94,4 +94,5 @@ class NewsPipelineStats:
     relevant_count: int = 0
     duplicate_count: int = 0
     persisted_count: int = 0
+    scored_count: int = 0
     errors: list[str] = field(default_factory=list)

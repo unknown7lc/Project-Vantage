@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -33,11 +34,13 @@ class NewsIngestionPipeline:
         deduplicator: NewsDeduplicator | None = None,
         entity_linker: NewsEntityLinker | None = None,
         relevance_filter: NewsRelevanceFilter | None = None,
+        scorer: Any | None = None,
     ) -> None:
         self.fetcher = fetcher or NewsFetcher()
         self.deduplicator = deduplicator or NewsDeduplicator()
         self.entity_linker = entity_linker or NewsEntityLinker()
         self.relevance_filter = relevance_filter or NewsRelevanceFilter()
+        self.scorer = scorer
 
     def load_recent_normalized_items(
         self,
@@ -224,6 +227,8 @@ class NewsIngestionPipeline:
         sources: Sequence[NewsSource] | None = None,
         pre_fetched_items: Sequence[RawNewsItem] | None = None,
         fetched_at: datetime | None = None,
+        auto_score: bool = False,
+        score_batch_size: int = 15,
     ) -> NewsPipelineStats:
         """Runs the full ingestion pipeline: fetch, process, and persist."""
         if pre_fetched_items is not None:
@@ -242,14 +247,31 @@ class NewsIngestionPipeline:
         persisted = self.persist_processed_items(session, processed)
         stats.persisted_count = persisted
 
+        # Optional automated LLM scoring of newly persisted relevant items
+        if auto_score and self.scorer is not None and persisted > 0:
+            relevant_to_score = [p for p in processed if p.is_relevant and not p.is_duplicate]
+            if relevant_to_score:
+                try:
+                    _, score_stats = self.scorer.score_batch(
+                        items=relevant_to_score,
+                        session=session,
+                        batch_size=score_batch_size,
+                    )
+                    stats.scored_count = score_stats.scores_created
+                    stats.errors.extend(score_stats.errors)
+                except Exception as sc_err:
+                    logger.error("Auto-scoring failed during pipeline run: %s", sc_err)
+                    stats.errors.append(f"Auto-scoring error: {sc_err}")
+
         logger.info(
             "News pipeline completed: fetched=%d, normalized=%d, linked=%d, "
-            "relevant=%d, duplicates=%d, persisted=%d",
+            "relevant=%d, duplicates=%d, persisted=%d, scored=%d",
             stats.fetched_count,
             stats.normalized_count,
             stats.linked_count,
             stats.relevant_count,
             stats.duplicate_count,
             stats.persisted_count,
+            stats.scored_count,
         )
         return stats
