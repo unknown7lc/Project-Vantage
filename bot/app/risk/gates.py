@@ -6,7 +6,7 @@ Every gate is implemented as a pure function: zero SQLAlchemy, FastAPI, or wall-
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import time
+from datetime import UTC, datetime, time
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -624,6 +624,13 @@ def eval_rc09_earnings_blackout(
     )
 
 
+def _normalize_dt(dt: datetime) -> datetime:
+    """Normalize datetime to UTC-aware datetime to prevent TypeError on subtraction."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
+
+
 # ---------------------------------------------------------------------------
 # Gate RC-10: News-Shock Breaker
 # ---------------------------------------------------------------------------
@@ -631,13 +638,18 @@ def eval_rc10_news_shock(
     candidate: SignalCandidate,
     market_state: MarketRiskState,
     config: Mapping[str, Any],
+    portfolio: PortfolioRiskContext | None = None,
 ) -> GateResult:
-    """Evaluate adverse high-materiality news shock in last 30 minutes."""
+    """Evaluate adverse high-materiality news shock in last 30 minutes (Section 6 M8)."""
+    shock_window_sec = float(config.get("risk.news_shock_window_sec", 1800))  # 30 minutes
+    min_materiality = float(config.get("risk.news_shock_min_materiality", 0.70))
+    limit_str = f"Materiality >= {min_materiality:.2f}, window {int(shock_window_sec // 60)}m"
+
     if candidate.side is not Side.BUY:
         return GateResult(
             gate_id="RC-10",
             name="News-Shock Breaker",
-            limit="Materiality score > 0.70",
+            limit=limit_str,
             current="Armed & Clear",
             status=GateStatus.PASS,
             description="Negative LLM sentiment shock freezes entries on affected ticker for 30m.",
@@ -645,31 +657,34 @@ def eval_rc10_news_shock(
             message="Shorts / Exits not blocked by news shock",
         )
 
-    shock_window_sec = float(config.get("risk.news_shock_window_sec", 1800))  # 30 minutes
-    now = market_state.now
+    now_utc = _normalize_dt(market_state.now)
 
     for item in market_state.news_scores:
         if item.ticker.upper() == candidate.symbol.upper():
-            age = (now - item.timestamp).total_seconds()
-            if 0 <= age <= shock_window_sec:
+            item_ts = _normalize_dt(item.timestamp)
+            age = (now_utc - item_ts).total_seconds()
+            if -30.0 <= age <= shock_window_sec:
                 is_high_mat = (
                     item.materiality.upper() == "HIGH"
-                    or item.materiality_score >= 0.70
+                    or item.materiality_score >= min_materiality
                 )
                 is_negative = (
                     item.sentiment_label.upper() == "BEARISH"
                     or item.sentiment_score < 0.0
                 )
                 if is_high_mat and is_negative:
+                    hl = getattr(item, "headline", "")
+                    head_info = f": \"{hl[:60]}\"" if hl else ""
+                    age_mins = max(0, int(age / 60))
                     msg = (
-                        f"Adverse news on {candidate.symbol} {int(age / 60)}m ago "
+                        f"Adverse news on {candidate.symbol} {age_mins}m ago{head_info} "
                         f"(score {item.sentiment_score:+.2f}) freezes new longs"
                     )
                     return GateResult(
                         gate_id="RC-10",
                         name="News-Shock Breaker",
-                        limit="Materiality score > 0.70",
-                        current=f"Shock Active (-{abs(item.sentiment_score):.2f})",
+                        limit=limit_str,
+                        current=f"Shock Active ({item.sentiment_score:+.2f})",
                         status=GateStatus.BREACHED,
                         description="Negative sentiment shock freezes ticker for 30m.",
                         passed=False,
@@ -679,12 +694,12 @@ def eval_rc10_news_shock(
     return GateResult(
         gate_id="RC-10",
         name="News-Shock Breaker",
-        limit="Materiality score > 0.70",
+        limit=limit_str,
         current="Armed & Clear",
         status=GateStatus.PASS,
         description="Negative LLM sentiment shock freezes entries on affected ticker for 30m.",
         passed=True,
-        message="No adverse breaking news shock detected in 30m window",
+        message=f"No adverse breaking news shock detected in {int(shock_window_sec // 60)}m window",
     )
 
 

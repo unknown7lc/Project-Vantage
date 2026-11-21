@@ -1,4 +1,6 @@
+import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -117,3 +119,15 @@ def test_reject_request(session):
     assert cfg.get_entry(session, "risk.daily_loss_limit_pct").value == 2.0
     actions = [a.action for a in session.query(AuditLog).filter_by(target=req.key)]
     assert "config.change_rejected" in actions
+
+
+def test_config_seed_matches_web_fixtures():
+    """Enforce Contract & Config Parity rule between CONFIG_SEED and web/src/mocks/fixtures.ts."""
+    fixtures_path = Path(__file__).resolve().parents[2] / "web" / "src" / "mocks" / "fixtures.ts"
+    if not fixtures_path.exists():
+        pytest.skip("web fixtures.ts not found")
+    fixtures_text = fixtures_path.read_text(encoding="utf-8")
+    fixture_keys = set(re.findall(r"key:\s*'([^']+)'", fixtures_text))
+    seed_keys = {s["key"] for s in CONFIG_SEED}
+    missing = seed_keys - fixture_keys
+    assert not missing, f"Keys in CONFIG_SEED missing from web/src/mocks/fixtures.ts: {missing}"

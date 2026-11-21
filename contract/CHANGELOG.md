@@ -3,6 +3,18 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.9] - 2026-11-21
+### Added
+- Configuration keys for Gate RC-10 News-Shock Breaker and Signal Fusion v2:
+  - `risk.news_shock_window_sec` (number, default 1800s / 30m): adverse high-materiality news lookback window freezing new long entries on affected ticker.
+  - `risk.news_shock_min_materiality` (number, default 0.70): minimum materiality threshold required to trigger Gate RC-10 breaker.
+  - `strategy.fusion.enabled` (boolean, default true): toggle Signal Fusion v2 multi-family agreement engine.
+  - `strategy.fusion.news_lookback_hours` (number, default 24h): lookback window for news sentiment fusion with technical trade setups.
+  - `strategy.fusion.min_agreement_families` (number, default 2): minimum independent confirming signal families required to approve a trade candidate.
+  - `strategy.fusion.news_sentiment_threshold` (number, default 0.20): minimum polarity score for news to qualify as independent confirmation.
+  - `strategy.fusion.veto_on_negative_news` (boolean, default true): veto long entries on conflicting adverse news.
+- Synchronized mock config registry in `web/src/mocks/fixtures.ts` with 100% parity across all 35 config entries (including LLM gateway knobs: `llm.daily_call_cap`, `llm.provider_priority`, `llm.gemini_model`, `llm.cache_enabled`, `llm.temperature`).
+
 ## [v0.10.8] - 2026-11-21
 ### Added
 - Configuration key `llm.gemini_model` (string, default `gemini-2.0-flash`) allowing runtime selection of Google Gemini model for structured analysis and news scoring.

@@ -18,6 +18,7 @@ from app.db import get_session, get_sessionmaker
 from app.engine.ports import AccountStore, BarSource, Strategy
 from app.engine.service import handle_tick
 from app.models import ConfigRegistry
+from app.news.loader import load_recent_news_scores
 from app.paper_store import PostgresAccountStore
 from app.settings import Settings, get_settings
 from app.strategy.engine import VantageStrategyV1
@@ -66,11 +67,16 @@ def get_strategy(session: Session = Depends(get_session)) -> Strategy | None:
     ).all()
     config_map = {k: v for k, v in cfg_rows}
 
+    news_lookback = int(config_map.get("strategy.fusion.news_lookback_hours", 48))
+    recent_news = load_recent_news_scores(
+        session, symbols=NIFTY50, lookback_hours=max(48, news_lookback)
+    )
     if _strategy_instance is None:
         warmup = load_warmup_bars(session, NIFTY50, datetime.now(UTC).date(), n_sessions=3)
         _strategy_instance = VantageStrategyV1(config=config_map, warmup_bars=warmup)
     else:
         _strategy_instance.config = config_map
+    _strategy_instance.update_news(recent_news)
     return _strategy_instance
 
 

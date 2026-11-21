@@ -15,7 +15,7 @@ from app.engine.ports import ProfileSpec
 from app.indicators import IndicatorCalculator, Indicators
 from app.paper.account import EntryOrder, PaperAccount
 from app.paper.fills import Bar
-from app.risk.models import MarketRiskState
+from app.risk.models import MarketRiskState, NewsScoreItem
 from app.strategy.base import BaseStrategy, SignalCandidate
 from app.strategy.breakout import TrendBreakoutStrategy
 from app.strategy.journal import DecisionRecord
@@ -45,9 +45,14 @@ class VantageStrategyV1:
         self._bars_5m: dict[str, list[Bar]] = defaultdict(list)
         self._latest_indicators: dict[str, Indicators] = {}
         self._pending_decisions: list[DecisionRecord] = []
+        self._news_scores: list[NewsScoreItem] = []
 
         if warmup_bars:
             self.seed_warmup(warmup_bars)
+
+    def update_news(self, news_scores: Sequence[NewsScoreItem]) -> None:
+        """Update scored financial news feed for Gate RC-10 news shock and Signal Fusion v2."""
+        self._news_scores = list(news_scores)
 
     def seed_warmup(self, warmup_bars: Mapping[str, Sequence[Bar]]) -> None:
         """Seed indicator calculators and history with completed 5m bars from candles_store."""
@@ -138,6 +143,7 @@ class VantageStrategyV1:
             quote_timestamps=quote_ts,
             latest_prices=latest_prices,
             daily_volumes=daily_vols,
+            news_scores=list(self._news_scores),
         )
 
         # Evaluate all universe symbols that have valid indicators

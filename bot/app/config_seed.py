@@ -32,6 +32,16 @@ CONFIG_SEED: list[dict[str, Any]] = [
          type="number", unit="seconds", default=90, min=15, max=300, step=1, level="normal",
          description="Stale quote threshold: block new entries if market data latency exceeds "
                      "limit."),
+    dict(key="risk.news_shock_window_sec", label="News-Shock Breaker Window",
+         group="risk", type="number", unit="seconds", default=1800, min=300, max=7200,
+         step=60, level="sensitive",
+         description="Adverse high-materiality news lookback window: freezes new long entries on "
+                     "affected ticker."),
+    dict(key="risk.news_shock_min_materiality", label="News-Shock Materiality Threshold",
+         group="risk", type="number", unit="materiality_score", default=0.70, min=0.50, max=1.0,
+         step=0.05, level="normal",
+         description="Minimum materiality score required to trigger Gate RC-10 News-Shock "
+                     "Breaker."),
     # 2. strategy
     dict(key="strategy.trend_breakout.enabled", label="Trend / Breakout Momentum Engine",
          group="strategy", type="boolean", unit=None, default=True, level="sensitive",
@@ -70,6 +80,29 @@ CONFIG_SEED: list[dict[str, Any]] = [
          group="strategy", type="select", unit="bar interval", default="5m",
          options=["1m", "5m"], level="normal",
          description="Timeframe for strategy entry signal evaluation (5m default, 1m alternate)."),
+    dict(key="strategy.fusion.enabled", label="Signal Fusion Engine v2", group="strategy",
+         type="boolean", unit=None, default=True, level="sensitive",
+         description="Toggle Signal Fusion v2 blending technical momentum signals with AI news "
+                     "sentiment."),
+    dict(key="strategy.fusion.news_lookback_hours", label="Fusion News Recency Window",
+         group="strategy", type="number", unit="hours", default=24, min=1, max=72, step=1,
+         level="normal",
+         description="Recency lookback window for news sentiment fusion with technical trade "
+                     "candidates."),
+    dict(key="strategy.fusion.min_agreement_families", label="Minimum Independent Signal Families",
+         group="strategy", type="number", unit="count", default=2, min=1, max=3, step=1,
+         level="normal",
+         description="Minimum independent confirming signal families required to approve a trade "
+                     "candidate."),
+    dict(key="strategy.fusion.news_sentiment_threshold", label="Bullish News Sentiment Threshold",
+         group="strategy", type="number", unit="sentiment_score", default=0.20, min=0.05, max=0.80,
+         step=0.05, level="normal",
+         description="Minimum positive sentiment score for news to qualify as an independent "
+                     "confirming family."),
+    dict(key="strategy.fusion.veto_on_negative_news", label="Adverse News Veto", group="strategy",
+         type="boolean", unit=None, default=True, level="sensitive",
+         description="Veto long entries when conflicting adverse or bearish news is detected on "
+                     "the ticker."),
     dict(key="swing.enabled", label="Swing Trading Engine",
          group="strategy", type="boolean", unit=None, default=False, level="sensitive",
          description="Toggle multi-day swing holding strategy (disabled until intraday runs "
