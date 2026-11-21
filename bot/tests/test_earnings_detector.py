@@ -32,9 +32,33 @@ def test_extract_date_from_text_formats():
     d5 = extract_date_from_text("Audit committee review on 30/10/2026")
     assert d5 == date(2026, 10, 30)
 
-    # 6. None when no valid date present
-    d6 = extract_date_from_text("Company announces generic expansion plans")
-    assert d6 is None
+    # 6. DD.MM.YYYY dot format
+    d6 = extract_date_from_text("Meeting scheduled on 25.11.2026")
+    assert d6 == date(2026, 11, 25)
+
+    # 7. Date without explicit year (inferred from reference_date)
+    d7 = extract_date_from_text(
+        "Board to meet on 28th November to consider Q3 results",
+        reference_date=date(2026, 11, 15),
+    )
+    assert d7 == date(2026, 11, 28)
+
+    d8 = extract_date_from_text(
+        "Results announcement scheduled on Nov 28",
+        reference_date=date(2026, 11, 1),
+    )
+    assert d8 == date(2026, 11, 28)
+
+    # 8. Multiple dates in announcement: meeting date prioritized over intimation date
+    d9 = extract_date_from_text(
+        "Intimation dated 10th November 2026: Board meeting scheduled on "
+        "28th November 2026 to consider financial results"
+    )
+    assert d9 == date(2026, 11, 28)
+
+    # 9. None when no valid date present
+    d10 = extract_date_from_text("Company announces generic expansion plans")
+    assert d10 is None
 
 
 def test_extract_quarter_from_text():
@@ -47,6 +71,15 @@ def test_extract_quarter_from_text():
         "Board to consider Q3 results", fallback_date=date(2026, 11, 25)
     )
     assert q2 == "Q3 FY27"
+
+    # Quarter ended September 30 phrasing (SEBI standard)
+    q3_sebi = extract_quarter_from_text(
+        "Financial results for the quarter ended September 30, 2026"
+    )
+    assert q3_sebi == "Q2 FY27"
+
+    q1_sebi = extract_quarter_from_text("Results for the quarter ended 30th June 2026")
+    assert q1_sebi == "Q1 FY27"
 
     # Inferred from November date (Q2 in Indian financial calendar)
     q3 = extract_quarter_from_text(
@@ -65,6 +98,8 @@ def test_find_symbol_in_text():
     assert find_symbol_in_text("Reliance Industries board to consider dividend") == "RELIANCE"
     assert find_symbol_in_text("TCS reports quarterly net profit") == "TCS"
     assert find_symbol_in_text("Tata Motors intimates meeting") == "TMPV"
+    assert find_symbol_in_text("TATAMOTORS board to consider results") == "TMPV"
+    assert find_symbol_in_text("Larsen & Toubro Ltd announces board meeting") == "LT"
     assert find_symbol_in_text("HDFC Bank Q2 net profit jumps 15%") == "HDFCBANK"
     assert find_symbol_in_text("Global oil prices stabilize") is None
 
@@ -91,6 +126,27 @@ def test_detect_board_meeting_scheduled():
     assert event.fiscal_quarter == "Q3 FY27"
     assert event.status == EarningsStatus.UPCOMING.value
     assert event.raw_announcement_id == "news_infy_bm_01"
+
+
+def test_detect_board_meeting_regulation_29():
+    detector = EarningsDetector(blackout_days=1)
+    published_at = datetime(2026, 11, 15, 9, 0, 0, tzinfo=UTC)
+
+    # SEBI Regulation 29 filing without explicit 4-digit year in body
+    event = detector.detect_announcement(
+        title="TCS: Intimation under Regulation 29 of SEBI (LODR) Regulations, 2015",
+        summary=(
+            "Notice is given that a meeting of the Board of Directors is scheduled on "
+            "28th November to consider and approve financial results."
+        ),
+        published_at=published_at,
+        announcement_id="news_tcs_reg29",
+    )
+
+    assert event is not None
+    assert event.symbol == "TCS"
+    assert event.announcement_date == date(2026, 11, 28)
+    assert event.status == EarningsStatus.UPCOMING.value
 
 
 def test_detect_results_declared():

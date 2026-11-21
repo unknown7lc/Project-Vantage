@@ -972,6 +972,7 @@ def detect_earnings_announcements(
             "summary": r.summary,
             "published_at": r.published_at,
             "source": r.source,
+            "primary_ticker": r.primary_ticker,
         }
         for r in rows
     ]
@@ -981,6 +982,7 @@ def detect_earnings_announcements(
 
     if detected_events:
         bulk_upsert_earnings_events(session, detected_events)
+        session.commit()
 
     return EarningsDetectionResponse(
         detected_count=len(detected_events),

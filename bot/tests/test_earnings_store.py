@@ -117,3 +117,39 @@ def test_earnings_store_upsert_idempotency(tmp_path):
         all_events = load_earnings_calendar(session, symbols=["HDFCBANK"])
         assert len(all_events) == 1
         assert all_events[0].actual_eps == 25.50
+
+        # Attempt to demote already ANNOUNCED event with a late UPCOMING board meeting notice
+        stale_notice = EarningsEvent(
+            id="earn_hdfc_q3",
+            symbol="HDFCBANK",
+            company_name="HDFC Bank Ltd",
+            announcement_date=date(2026, 11, 25),
+            fiscal_quarter="Q3 FY27",
+            status=EarningsStatus.UPCOMING.value,
+        )
+        not_demoted = upsert_earnings_event(session, stale_notice)
+        session.commit()
+        # Status must remain ANNOUNCED
+        assert not_demoted.status == EarningsStatus.ANNOUNCED.value
+        assert not_demoted.actual_eps == 25.50
+
+
+def test_earnings_store_seed_persists_across_sessions(tmp_path):
+    db_path = tmp_path / "test_earnings_persist.db"
+    engine = create_engine(f"sqlite:///{db_path}")
+    Base.metadata.create_all(engine)
+
+    # 1. Seed without manual commit - seed_default_earnings must commit internally
+    with Session(engine) as session1:
+        count = seed_default_earnings(session1)
+        assert count == 13
+
+    # 2. Open fresh session and verify rows persisted
+    with Session(engine) as session2:
+        events = load_earnings_calendar(session2)
+        assert len(events) == 13
+
+        # Test TMPV query loads TATAMOTORS event
+        tmpv_events = load_earnings_calendar(session2, symbols=["TMPV"])
+        assert len(tmpv_events) == 1
+        assert tmpv_events[0].symbol in ("TATAMOTORS", "TMPV")

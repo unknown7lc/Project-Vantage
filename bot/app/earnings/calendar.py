@@ -46,6 +46,16 @@ def build_risk_earnings_calendar(
         if sym not in calendar or ev.announcement_date < calendar[sym]:
             calendar[sym] = ev.announcement_date
 
+        # Alias synchronization between TMPV and TATAMOTORS
+        if sym == "TATAMOTORS" and (
+            "TMPV" not in calendar or ev.announcement_date < calendar["TMPV"]
+        ):
+            calendar["TMPV"] = ev.announcement_date
+        elif sym == "TMPV" and (
+            "TATAMOTORS" not in calendar or ev.announcement_date < calendar["TATAMOTORS"]
+        ):
+            calendar["TATAMOTORS"] = ev.announcement_date
+
     return calendar
 
 

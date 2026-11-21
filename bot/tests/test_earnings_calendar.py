@@ -97,6 +97,12 @@ def test_blackout_window_computation():
     assert active is False
     assert st == EarningsStatus.ANNOUNCED.value
 
+    # 5. Day after announcement (2026-11-22): results date has passed -> status ANNOUNCED
+    ev.status = EarningsStatus.UPCOMING.value
+    st, active, _, _ = ev.compute_blackout_window(as_of=date(2026, 11, 22), blackout_days=1)
+    assert active is False
+    assert st == EarningsStatus.ANNOUNCED.value
+
 
 def test_build_risk_earnings_calendar(sample_events):
     as_of = date(2026, 11, 20)
@@ -112,6 +118,18 @@ def test_build_risk_earnings_calendar(sample_events):
 
     # MARUTI is ANNOUNCED and past -> must NOT be present
     assert "MARUTI" not in risk_cal
+
+    # Test alias synchronization: TATAMOTORS event maps to both TATAMOTORS and TMPV
+    tm_event = EarningsEvent(
+        id="earn_tm_test",
+        symbol="TATAMOTORS",
+        company_name="Tata Motors Ltd",
+        announcement_date=as_of + timedelta(days=2),
+        fiscal_quarter="Q3 FY27",
+    )
+    cal_with_tm = build_risk_earnings_calendar([tm_event], as_of=as_of)
+    assert cal_with_tm["TATAMOTORS"] == as_of + timedelta(days=2)
+    assert cal_with_tm["TMPV"] == as_of + timedelta(days=2)
 
 
 def test_get_active_blackouts(sample_events):

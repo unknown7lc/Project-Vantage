@@ -156,3 +156,18 @@ def test_the_default_account_store_is_the_postgres_store(session_factory, monkey
     store = get_account_store()
     assert isinstance(store, PostgresAccountStore)
     assert store.load("default") is None
+
+
+def test_tick_endpoint_wires_earnings_calendar_to_strategy(wired, session):
+    from app.earnings.store import seed_default_earnings
+    from app.tick_api import get_strategy
+    seed_default_earnings(session)
+    session.commit()
+
+    client, _ = wired
+    res = post_tick(client)
+    assert res.status_code == 200
+    strat = get_strategy(session)
+    assert strat is not None
+    assert hasattr(strat, "_earnings_calendar")
+    assert len(strat._earnings_calendar) >= 1

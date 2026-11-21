@@ -749,6 +749,16 @@ def test_startup_self_check_fails_loudly_on_missing_inputs():
         engine.verify_inputs_or_raise(port_zero, _market())
     assert "Non-positive equity" in str(exc_info3.value)
 
+    # 4. Missing earnings calendar
+    market_no_earn = MarketRiskState(
+        now=_ts(),
+        quote_timestamps={"RELIANCE": _ts()},
+        earnings_calendar=None,  # type: ignore[arg-type]
+    )
+    with pytest.raises(MissingRiskInputError) as exc_info4:
+        engine.verify_inputs_or_raise(_portfolio(), market_no_earn)
+    assert "Missing earnings calendar input" in str(exc_info4.value)
+
 
 # ===========================================================================
 # 6. Integration Test: Populated Inputs Through Tick Engine
@@ -1266,6 +1276,73 @@ def test_tick_integration_strategy_cooldown_trips_rc11():
         or "consecutive losses" in dec.llm_reasoning
     )
     assert cooldown_blocked
+
+
+def test_tick_integration_earnings_blackout_trips_rc09():
+    """Integration test: Upcoming earnings release trips Gate RC-09 inside run_tick execution."""
+    from app.indicators import Indicators
+    from app.strategy.breakout import TrendBreakoutStrategy
+    from app.strategy.engine import VantageStrategyV1
+
+    acct_store = InMemoryAccountStore()
+    strat = VantageStrategyV1(
+        strategies=[TrendBreakoutStrategy()],
+        config={
+            "strategy.trend_breakout.enabled": True,
+            "strategy.trend_breakout.lookback_bars": 20,
+            "strategy.trend_breakout.volume_multiplier": 1.5,
+            "universe.earnings_blackout_days": 1,
+        },
+    )
+    now = _ts(hour=11, minute=0)
+    tomorrow_d = now.date() + timedelta(days=1)
+
+    # Wire active blackout (T-1) into strategy's earnings calendar
+    strat.update_earnings_calendar({"RELIANCE": tomorrow_d})
+
+    # Setup valid fresh indicators and breakout setup
+    strat._latest_indicators["RELIANCE"] = Indicators(
+        ts=now,
+        close=Decimal("2500"),
+        ema_fast=Decimal("2480"),
+        ema_slow=Decimal("2450"),
+        rsi=Decimal("60"),
+        atr=Decimal("15.0"),
+        vwap=Decimal("2470"),
+        volume_avg=Decimal("1000"),
+    )
+    bars_5m = [
+        Bar(ts=now - timedelta(minutes=(20 - i) * 5), open=Decimal("2450"), high=Decimal("2490"),
+            low=Decimal("2440"), close=Decimal("2480"), volume=1000)
+        for i in range(20)
+    ]
+    bars_5m.append(
+        Bar(ts=now, open=Decimal("2485"), high=Decimal("2505"), low=Decimal("2480"),
+            close=Decimal("2500"), volume=2000)
+    )
+    strat._bars_5m["RELIANCE"] = bars_5m
+
+    result = run_tick(
+        now,
+        profiles=[ProfileSpec("default", 100_000_00)],
+        settings=EngineSettings(decision_timeframe="5m"),
+        halted=False,
+        bars=InMemoryBarSource(),
+        store=acct_store,
+        strategy=strat,
+        universe=["RELIANCE"],
+    )
+
+    assert result.status == "OK"
+    p_res = result.profiles[0]
+    # No order submitted due to Gate RC-09 blackout!
+    assert len(p_res.submitted) == 0
+    assert len(p_res.decisions) == 1
+    dec = p_res.decisions[0]
+    assert dec.action == "SKIP_ENTRY"
+    assert dec.risk_gate_result == "BLOCKED"
+    assert "RC-09" in dec.llm_reasoning
+    assert "blackout" in dec.llm_reasoning.lower()
 
 
 def test_tick_integration_enforces_paper_broker_approval():

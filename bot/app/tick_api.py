@@ -58,7 +58,10 @@ def get_account_store() -> AccountStore:
 _strategy_instance: VantageStrategyV1 | None = None
 
 
-def get_strategy(session: Session = Depends(get_session)) -> Strategy | None:
+def get_strategy(
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> Strategy | None:
     global _strategy_instance
     cfg_rows = session.execute(
         select(ConfigRegistry.key, ConfigRegistry.value).where(
@@ -76,13 +79,14 @@ def get_strategy(session: Session = Depends(get_session)) -> Strategy | None:
     )
 
     blackout_days = int(config_map.get("universe.earnings_blackout_days", 1))
-    as_of_date = datetime.now(IST).date()
+    ref_now = now if isinstance(now, datetime) else get_now()
+    as_of_date = ref_now.astimezone(IST).date()
     earnings_cal = load_risk_earnings_calendar(
         session, symbols=NIFTY50, as_of=as_of_date, blackout_days=blackout_days
     )
 
     if _strategy_instance is None:
-        warmup = load_warmup_bars(session, NIFTY50, datetime.now(UTC).date(), n_sessions=3)
+        warmup = load_warmup_bars(session, NIFTY50, ref_now.astimezone(UTC).date(), n_sessions=3)
         _strategy_instance = VantageStrategyV1(config=config_map, warmup_bars=warmup)
     else:
         _strategy_instance.config = config_map

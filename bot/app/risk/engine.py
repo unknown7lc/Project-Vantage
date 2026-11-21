@@ -285,6 +285,8 @@ class RiskEngine:
                 errors.append("market_state.now: Missing or naive timestamp input")
             if not market_state.sector_map and not NIFTY50_SECTOR_MAP:
                 errors.append("market_state.sector_map: Missing sector mapping input")
+            if market_state.earnings_calendar is None:
+                errors.append("market_state.earnings_calendar: Missing earnings calendar input")
 
         if config is not None:
             effective_cfg = dict(self.config)
@@ -298,6 +300,7 @@ class RiskEngine:
                 ("risk.max_open_positions", 1.0, 100.0),
                 ("risk.strategy_cooldown_losses", 1.0, 50.0),
                 ("universe.sector_cap_pct", 0.0, 100.0),
+                ("universe.earnings_blackout_days", 0.0, 30.0),
             ]
             for k, min_v, max_v in required_numeric_keys:
                 if k not in effective_cfg:
@@ -402,10 +405,11 @@ class RiskEngine:
 
         now_d = market_state.now.astimezone(IST).date()
         bo_days = int(cfg.get("universe.earnings_blackout_days", 1))
+        cal = market_state.earnings_calendar or {}
         bo_syms = sorted(
             [
                 s
-                for s, d in market_state.earnings_calendar.items()
+                for s, d in cal.items()
                 if 0 <= (d - now_d).days <= bo_days
             ]
         )

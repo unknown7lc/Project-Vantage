@@ -89,6 +89,17 @@ def test_detect_earnings_announcements_api(client, session):
     assert detected["fiscal_quarter"] == "Q3 FY27"
     assert detected["announcement_date"] == "2026-11-28"
 
+    # Verify detected event was committed to database
+    from sqlalchemy import select
+
+    from app.models import EarningsEvent as EarningsEventModel
+    db_row = session.execute(
+        select(EarningsEventModel).where(EarningsEventModel.symbol == "TCS")
+    ).scalar_one_or_none()
+    assert db_row is not None
+    assert db_row.fiscal_quarter == "Q3 FY27"
+    assert db_row.announcement_date.isoformat() == "2026-11-28"
+
 
 def test_risk_metrics_reflects_earnings_blackout(client, session):
     now = datetime.now(IST)

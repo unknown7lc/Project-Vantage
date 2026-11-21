@@ -81,9 +81,10 @@ class EarningsEvent:
             Tuple of (effective_status, is_blackout_active, start_dt, end_dt).
         """
         ref_date = as_of or datetime.now(IST).date()
+        bo_days = max(0, blackout_days)
 
         # Start of blackout window: 00:00:00 IST on announcement_date - blackout_days
-        start_date = self.announcement_date - timedelta(days=blackout_days)
+        start_date = self.announcement_date - timedelta(days=bo_days)
         start_dt = datetime.combine(start_date, time(0, 0, 0), tzinfo=IST)
 
         # End of blackout window: 23:59:59 IST on announcement_date
@@ -97,9 +98,9 @@ class EarningsEvent:
         if start_date <= ref_date <= self.announcement_date:
             return EarningsStatus.BLACKOUT_ACTIVE.value, True, start_dt, end_dt
 
-        # If reference date is past announcement date but results not yet marked announced
+        # If reference date is past announcement date, results date has passed
         if ref_date > self.announcement_date:
-            return EarningsStatus.UPCOMING.value, False, start_dt, end_dt
+            return EarningsStatus.ANNOUNCED.value, False, start_dt, end_dt
 
         # Future date before blackout begins
         return EarningsStatus.UPCOMING.value, False, start_dt, end_dt

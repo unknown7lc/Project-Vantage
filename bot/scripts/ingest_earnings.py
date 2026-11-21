@@ -83,6 +83,7 @@ def main() -> None:
                     "summary": r.summary,
                     "published_at": r.published_at,
                     "source": r.source,
+                    "primary_ticker": r.primary_ticker,
                 }
                 for r in rows
             ]

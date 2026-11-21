@@ -273,11 +273,14 @@ def _orm_to_domain(row: EarningsEventModel) -> EarningsEvent:
 
 
 def upsert_earnings_event(session: Session, event: EarningsEvent) -> EarningsEvent:
-    """Insert or update a corporate earnings event based on (symbol, fiscal_quarter)."""
+    """Insert or update a corporate earnings event based on (symbol, fiscal_quarter) or id."""
     existing = session.execute(
         select(EarningsEventModel).where(
-            (EarningsEventModel.symbol == event.symbol.upper())
-            & (EarningsEventModel.fiscal_quarter == event.fiscal_quarter)
+            (
+                (EarningsEventModel.symbol == event.symbol.upper())
+                & (EarningsEventModel.fiscal_quarter == event.fiscal_quarter)
+            )
+            | (EarningsEventModel.id == event.id)
         )
     ).scalar_one_or_none()
 
@@ -286,7 +289,12 @@ def upsert_earnings_event(session: Session, event: EarningsEvent) -> EarningsEve
     if existing:
         existing.announcement_date = event.announcement_date
         existing.company_name = event.company_name
-        existing.status = event.status
+        # Never demote an already declared/announced result back to UPCOMING
+        if (
+            existing.status != EarningsStatus.ANNOUNCED.value
+            or event.status == EarningsStatus.ANNOUNCED.value
+        ):
+            existing.status = event.status
         existing.blackout_active = event.blackout_active
         existing.blackout_start = event.blackout_start
         existing.blackout_end = event.blackout_end
@@ -349,6 +357,7 @@ def bulk_upsert_earnings_events(
         upsert_earnings_event(session, ev)
         count += 1
     session.flush()
+    session.commit()
     return count
 
 
@@ -380,6 +389,11 @@ def load_earnings_calendar(
     stmt = select(EarningsEventModel)
     if symbols:
         sym_set = {s.upper() for s in symbols}
+        # Synchronize TMPV and TATAMOTORS aliases
+        if "TMPV" in sym_set:
+            sym_set.add("TATAMOTORS")
+        if "TATAMOTORS" in sym_set:
+            sym_set.add("TMPV")
         stmt = stmt.where(EarningsEventModel.symbol.in_(sym_set))
 
     if not include_announced:
@@ -464,4 +478,5 @@ def seed_default_earnings(session: Session) -> int:
         upsert_earnings_event(session, ev)
         count += 1
     session.flush()
+    session.commit()
     return count
