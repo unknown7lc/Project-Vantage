@@ -1,6 +1,6 @@
 # Project Vantage WP-42 News Scoring & Event Classification Evaluation Report
 
-**Generated:** 2026-11-21 03:51:35 UTC  
+**Generated:** 2026-11-21 04:07:22 UTC  
 **Dataset:** 100 hand-labelled real-world Indian equity market news items (`bot/app/news/eval_dataset.py`)  
 **Target Architecture:** Batched LLM completion with strict JSON schema adherence (`bot/app/llm/prompts/news_sentiment.py`)
 
