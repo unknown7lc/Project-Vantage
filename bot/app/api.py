@@ -39,6 +39,7 @@ from app.models import (
 )
 from app.news.entity_linker import NIFTY50_ALIASES
 from app.news.pipeline import NewsIngestionPipeline
+from app.news.scorer import NewsScorer
 from app.paper.account import PaperAccount
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.risk.sectors import get_symbol_sector
@@ -56,6 +57,7 @@ from app.schemas import (
     HealthResponse,
     NewsFetchResponse,
     NewsItemResponse,
+    NewsScoreResponse,
     OrderResponse,
     PortfolioSummaryResponse,
     PositionResponse,
@@ -839,6 +841,35 @@ def trigger_news_fetch(
         persisted_count=stats.persisted_count,
         errors=stats.errors,
     )
+
+
+@router.post(
+    "/news/score",
+    response_model=NewsScoreResponse,
+    tags=["news"],
+)
+def trigger_news_score(
+    limit: int = Query(default=45, ge=1, le=150),
+    batch_size: int = Query(default=15, ge=1, le=30),
+    session: Session = Depends(get_session),
+) -> NewsScoreResponse:
+    """Manually triggers batched LLM scoring across pending unscored news items."""
+    scorer = NewsScorer()
+    _, stats = scorer.score_unscored_items(
+        session=session,
+        limit=limit,
+        batch_size=batch_size,
+    )
+    return NewsScoreResponse(
+        items_evaluated=stats.items_evaluated,
+        items_scored=stats.items_scored,
+        scores_created=stats.scores_created,
+        batches_executed=stats.batches_executed,
+        llm_calls=stats.llm_calls,
+        quota_exceeded=stats.quota_exceeded,
+        errors=stats.errors,
+    )
+
 
 
 

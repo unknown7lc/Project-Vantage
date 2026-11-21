@@ -1,5 +1,6 @@
 """LLM Gateway orchestrator: provider chain, quota management, JSON repair, cache (WP-40)."""
 
+import contextlib
 import json
 import logging
 import re
@@ -34,6 +35,9 @@ T = TypeVar("T", bound=BaseModel)
 
 def repair_json_content(raw: str) -> str:
     """Strips markdown code blocks, trims surrounding prose, and fixes minor formatting."""
+    if not raw or not raw.strip():
+        return "{}"
+
     text = raw.strip()
 
     # 1. Strip ```json ... ``` or ``` ... ``` code blocks
@@ -41,15 +45,66 @@ def repair_json_content(raw: str) -> str:
     if code_block_match:
         text = code_block_match.group(1).strip()
 
-    # 2. Extract substring from first '{' to last '}'
+    # Fast path: already valid JSON
+    with contextlib.suppress(json.JSONDecodeError, ValueError):
+        json.loads(text)
+        return text
+
+    # 2. Extract candidate substring: JSON object {...} or JSON array [...]
     start_brace = text.find("{")
     end_brace = text.rfind("}")
-    if start_brace != -1 and end_brace != -1 and end_brace > start_brace:
-        text = text[start_brace : end_brace + 1]
+    obj_candidate = (
+        text[start_brace : end_brace + 1]
+        if (start_brace != -1 and end_brace > start_brace)
+        else None
+    )
 
-    # 3. Clean common trailing commas before closing braces/brackets
-    text = re.sub(r",\s*([\]}])", r"\1", text)
-    return text
+    start_bracket = text.find("[")
+    end_bracket = text.rfind("]")
+    arr_candidate = (
+        text[start_bracket : end_bracket + 1]
+        if (start_bracket != -1 and end_bracket > start_bracket)
+        else None
+    )
+
+    def try_parse(candidate: str | None) -> tuple[bool, str]:
+        if not candidate:
+            return False, ""
+        try:
+            json.loads(candidate)
+            return True, candidate
+        except Exception:
+            cleaned = re.sub(r",\s*([\]}])", r"\1", candidate)
+            try:
+                json.loads(cleaned)
+                return True, cleaned
+            except Exception:
+                return False, cleaned
+
+    # Check candidates
+    if obj_candidate and not (
+        arr_candidate and start_bracket < start_brace and end_bracket > end_brace
+    ):
+        ok, res = try_parse(obj_candidate)
+        if ok:
+            return res
+        if arr_candidate:
+            ok_arr, res_arr = try_parse(arr_candidate)
+            if ok_arr:
+                return res_arr
+        return res
+    elif arr_candidate:
+        ok_arr, res_arr = try_parse(arr_candidate)
+        if ok_arr:
+            return res_arr
+        if obj_candidate:
+            ok_obj, res_obj = try_parse(obj_candidate)
+            if ok_obj:
+                return res_obj
+        return res_arr
+
+    # 3. Clean common trailing commas before closing braces/brackets fallback
+    return re.sub(r",\s*([\]}])", r"\1", text)
 
 
 class LLMGateway:
@@ -67,7 +122,10 @@ class LLMGateway:
         if custom_providers:
             self._providers.update(custom_providers)
         else:
-            self._providers["gemini"] = GeminiProvider(api_key=settings.gemini_api_key)
+            self._providers["gemini"] = GeminiProvider(
+                api_key=settings.gemini_api_key,
+                default_model=settings.gemini_model,
+            )
             self._providers["groq"] = GroqProvider(api_key=settings.groq_api_key)
             self._providers["openrouter"] = OpenRouterProvider(
                 api_key=settings.openrouter_api_key
@@ -102,6 +160,10 @@ class LLMGateway:
         entries = {e.key: e.value for e in cfg.list_entries(session)}
         val = entries.get("llm.cache_enabled", self._settings.llm_cache_enabled)
         return bool(val)
+
+    def _get_gemini_model(self, session: Session) -> str:
+        entries = {e.key: e.value for e in cfg.list_entries(session)}
+        return str(entries.get("llm.gemini_model", self._settings.gemini_model))
 
     def complete(
         self,
@@ -201,13 +263,17 @@ class LLMGateway:
                 continue
 
             try:
-                res = provider.generate(
-                    prompt=prompt,
-                    system_prompt=system_prompt,
-                    max_output_tokens=max_output_tokens,
-                    temperature=temperature,
-                    json_mode=bool(response_schema),
-                )
+                generate_kwargs: dict[str, Any] = {
+                    "prompt": prompt,
+                    "system_prompt": system_prompt,
+                    "max_output_tokens": max_output_tokens,
+                    "temperature": temperature,
+                    "json_mode": bool(response_schema),
+                }
+                if p_name == "gemini":
+                    generate_kwargs["model"] = self._get_gemini_model(session)
+
+                res = provider.generate(**generate_kwargs)
                 circuit_breaker.record_success(p_name)
 
                 # 5. Schema Validation & Repair
@@ -221,6 +287,12 @@ class LLMGateway:
                         # Attempt one repair: try loads then validate
                         try:
                             raw_dict = json.loads(cleaned_content)
+                            if (
+                                isinstance(raw_dict, list)
+                                and hasattr(response_schema, "model_fields")
+                                and "items" in response_schema.model_fields
+                            ):
+                                raw_dict = {"items": raw_dict}
                             parsed_obj = response_schema.model_validate(raw_dict)
                         except Exception as re_err:
                             logger.warning(

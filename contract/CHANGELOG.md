@@ -3,6 +3,17 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.8] - 2026-11-21
+### Added
+- Configuration key `llm.gemini_model` (string, default `gemini-2.0-flash`) allowing runtime selection of Google Gemini model for structured analysis and news scoring.
+### Changed
+- Upgraded default primary LLM provider model from `gemini-2.0-flash-lite` to `gemini-2.0-flash` for higher-fidelity reasoning, nuanced financial polarity scoring, and stricter JSON adherence under the 1,500 RPD / 15 RPM free tier.
+
+## [v0.10.7] - 2026-11-21
+### Added
+- `POST /api/v1/news/score` - manually trigger batched LLM scoring across pending unscored news items with configurable `limit` (default 45) and `batch_size` (default 15).
+- Schema `NewsScoreResponse` (`items_evaluated`, `items_scored`, `scores_created`, `batches_executed`, `llm_calls`, `quota_exceeded`, `errors`).
+
 ## [v0.10.6] - 2026-11-20
 ### Added
 - Configuration keys for Trend Breakout strategy engine:

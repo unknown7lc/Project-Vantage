@@ -197,6 +197,16 @@ class NewsFetchResponse(BaseModel):
     errors: list[str] = []
 
 
+class NewsScoreResponse(BaseModel):
+    items_evaluated: int
+    items_scored: int
+    scores_created: int
+    batches_executed: int
+    llm_calls: int
+    quota_exceeded: bool
+    errors: list[str] = []
+
+
 class PortfolioSummaryResponse(BaseModel):
     initial_capital_paise: int
     total_equity_paise: int

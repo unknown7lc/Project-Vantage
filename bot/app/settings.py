@@ -39,6 +39,7 @@ class Settings(BaseSettings):
 
     # LLM Gateway settings (WP-40).
     gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.0-flash"
     groq_api_key: str | None = None
     openrouter_api_key: str | None = None
     cf_ai_token: str | None = None
