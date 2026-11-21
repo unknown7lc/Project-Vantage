@@ -297,7 +297,7 @@ def test_llm_gateway_fallback_chain_on_failure(session):
 
         @property
         def default_model(self) -> str:
-            return "gemini-2.0-flash-lite"
+            return "gemini-2.0-flash"
 
         def is_configured(self) -> bool:
             return True
@@ -390,3 +390,63 @@ def test_system_status_reports_live_llm_call_count(client, session):
     r2 = client.get("/api/v1/system/status")
     assert r2.status_code == 200
     assert r2.json()["free_tier_meters"]["llm_calls_today"] == baseline + 3
+
+
+def test_gemini_provider_default_model_and_override():
+    provider = GeminiProvider(api_key="test-key")
+    assert provider.default_model == "gemini-2.0-flash"
+
+    custom_provider = GeminiProvider(api_key="test-key", default_model="gemini-2.5-flash")
+    assert custom_provider.default_model == "gemini-2.5-flash"
+
+
+def test_gateway_gemini_model_dynamic_resolution(session):
+    from app import config_service as cfg
+
+    settings = Settings(
+        database_url="sqlite://", llm_calls_limit=60, gemini_model="gemini-2.0-flash"
+    )
+
+    captured_models = []
+
+    class MockGemini(BaseLLMProvider):
+        @property
+        def name(self) -> str:
+            return "gemini"
+
+        @property
+        def default_model(self) -> str:
+            return "gemini-2.0-flash"
+
+        def is_configured(self) -> bool:
+            return True
+
+        def generate(self, *args, **kwargs) -> ProviderResult:
+            captured_models.append(kwargs.get("model"))
+            return ProviderResult(
+                content='{"answer": "ok"}',
+                provider="gemini",
+                model=kwargs.get("model") or self.default_model,
+                input_tokens=10,
+                output_tokens=5,
+                latency_ms=100,
+                cost_usd=0.0,
+            )
+
+    gemini_spy = MockGemini()
+    gw = LLMGateway(settings=settings, custom_providers={"gemini": gemini_spy})
+
+    # Default resolution
+    assert gw._get_gemini_model(session) == "gemini-2.0-flash"
+
+    # Execution with default
+    gw.complete("Prompt 1", session=session, bypass_cache=True)
+    assert captured_models[-1] == "gemini-2.0-flash"
+
+    # Config entry override
+    cfg.request_update(session, "llm.gemini_model", "gemini-2.5-flash", 1, "test model upgrade")
+    assert gw._get_gemini_model(session) == "gemini-2.5-flash"
+
+    gw.complete("Prompt 2", session=session, bypass_cache=True)
+    assert captured_models[-1] == "gemini-2.5-flash"
+

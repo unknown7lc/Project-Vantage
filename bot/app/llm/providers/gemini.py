@@ -11,12 +11,12 @@ from app.llm.types import LLMProviderError, ProviderResult
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-2.0-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
 class GeminiProvider(BaseLLMProvider):
-    """Google Gemini Flash / Flash Lite REST API integration via httpx."""
+    """Google Gemini Flash REST API integration via httpx."""
 
     def __init__(
         self, api_key: str | None = None, default_model: str = DEFAULT_GEMINI_MODEL

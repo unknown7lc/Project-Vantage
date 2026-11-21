@@ -122,7 +122,10 @@ class LLMGateway:
         if custom_providers:
             self._providers.update(custom_providers)
         else:
-            self._providers["gemini"] = GeminiProvider(api_key=settings.gemini_api_key)
+            self._providers["gemini"] = GeminiProvider(
+                api_key=settings.gemini_api_key,
+                default_model=settings.gemini_model,
+            )
             self._providers["groq"] = GroqProvider(api_key=settings.groq_api_key)
             self._providers["openrouter"] = OpenRouterProvider(
                 api_key=settings.openrouter_api_key
@@ -157,6 +160,10 @@ class LLMGateway:
         entries = {e.key: e.value for e in cfg.list_entries(session)}
         val = entries.get("llm.cache_enabled", self._settings.llm_cache_enabled)
         return bool(val)
+
+    def _get_gemini_model(self, session: Session) -> str:
+        entries = {e.key: e.value for e in cfg.list_entries(session)}
+        return str(entries.get("llm.gemini_model", self._settings.gemini_model))
 
     def complete(
         self,
@@ -256,13 +263,17 @@ class LLMGateway:
                 continue
 
             try:
-                res = provider.generate(
-                    prompt=prompt,
-                    system_prompt=system_prompt,
-                    max_output_tokens=max_output_tokens,
-                    temperature=temperature,
-                    json_mode=bool(response_schema),
-                )
+                generate_kwargs: dict[str, Any] = {
+                    "prompt": prompt,
+                    "system_prompt": system_prompt,
+                    "max_output_tokens": max_output_tokens,
+                    "temperature": temperature,
+                    "json_mode": bool(response_schema),
+                }
+                if p_name == "gemini":
+                    generate_kwargs["model"] = self._get_gemini_model(session)
+
+                res = provider.generate(**generate_kwargs)
                 circuit_breaker.record_success(p_name)
 
                 # 5. Schema Validation & Repair
