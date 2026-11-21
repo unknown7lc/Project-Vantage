@@ -576,7 +576,12 @@ def eval_rc09_earnings_blackout(
 
     blackout_days = int(config.get("universe.earnings_blackout_days", 1))
     now_date = market_state.now.astimezone(IST).date()
-    earnings_d = market_state.earnings_calendar.get(candidate.symbol)
+    cal = market_state.earnings_calendar or {}
+    earnings_d = cal.get(candidate.symbol)
+    if earnings_d is None and candidate.symbol == "TMPV":
+        earnings_d = cal.get("TATAMOTORS")
+    elif earnings_d is None and candidate.symbol == "TATAMOTORS":
+        earnings_d = cal.get("TMPV")
 
     if earnings_d is not None:
         days_until = (earnings_d - now_date).days

@@ -283,7 +283,10 @@ NIFTY50_ALIASES: dict[str, list[str]] = {
     ],
     "TMPV": [
         "Tata Motors Passenger Vehicles",
+        "Tata Motors Ltd",
+        "Tata Motors Limited",
         "Tata Motors",
+        "TATAMOTORS",
         "Jaguar Land Rover",
         "JLR",
     ],

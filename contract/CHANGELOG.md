@@ -3,6 +3,12 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.10] - 2026-11-21
+### Added
+- `POST /api/v1/earnings/detect` - automated/manual scanning of corporate news and exchange filings to detect scheduled board meetings and declared quarterly results.
+- Schema `EarningsDetectionResponse` (`detected_count`, `events`).
+- Active Gate RC-09 blackout calendar wiring into tick engine `POST /api/v1/tick`, `VantageStrategyV1`, and `RiskEngine` metrics.
+
 ## [v0.10.9] - 2026-11-21
 ### Added
 - Configuration keys for Gate RC-10 News-Shock Breaker and Signal Fusion v2:

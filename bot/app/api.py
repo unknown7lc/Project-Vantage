@@ -14,6 +14,13 @@ from sqlalchemy.orm import Session
 from app import config_service as cfg
 from app.charts_service import get_chart_candles_data
 from app.db import get_session
+from app.earnings.detector import EarningsDetector
+from app.earnings.store import (
+    bulk_upsert_earnings_events,
+    load_active_blackouts,
+    load_earnings_calendar,
+    load_risk_earnings_calendar,
+)
 from app.llm import get_calls_today
 from app.market_clock import (
     IST,
@@ -25,6 +32,7 @@ from app.market_clock import (
 from app.models import (
     AuditLog,
     Candle5m,
+    ConfigRegistry,
     DecisionJournal,
     NewsItem,
     NewsScore,
@@ -52,6 +60,8 @@ from app.schemas import (
     ConfigUpdateResponse,
     DailyDigestRequest,
     DecisionJournalEntry,
+    EarningsDetectionResponse,
+    EarningsEventResponse,
     ExitAlertRequest,
     FreeTierMeters,
     HealthResponse,
@@ -723,7 +733,12 @@ def get_risk_metrics(
 
     now = utcnow()
     portfolio = PortfolioRiskContext.from_account(acct)
-    market_state = MarketRiskState(now=now)
+    blackout_days = int(entries.get("universe.earnings_blackout_days", 1))
+    as_of_date = now.astimezone(IST).date()
+    earnings_cal = load_risk_earnings_calendar(
+        session, symbols=NIFTY50, as_of=as_of_date, blackout_days=blackout_days
+    )
+    market_state = MarketRiskState(now=now, earnings_calendar=earnings_cal)
 
     engine = RiskEngine(config=entries)
     return engine.compute_risk_metrics(
@@ -869,6 +884,111 @@ def trigger_news_score(
         quota_exceeded=stats.quota_exceeded,
         errors=stats.errors,
     )
+
+
+# ---------------------------------------------------------------------- earnings (WP-50)
+
+
+@router.get(
+    "/earnings/calendar",
+    response_model=list[EarningsEventResponse],
+    summary="NIFTY 50 corporate quarterly earnings calendar and surprise history",
+    operation_id="getEarningsCalendar",
+    tags=["earnings"],
+)
+def get_earnings_calendar(
+    symbol: str | None = None,
+    include_announced: bool = True,
+    session: Session = Depends(get_session),
+) -> list[EarningsEventResponse]:
+    """Retrieve NIFTY 50 quarterly corporate earnings calendar and reaction history."""
+    cfg_row = session.get(ConfigRegistry, "universe.earnings_blackout_days")
+    blackout_days = int(cfg_row.value) if cfg_row and cfg_row.value is not None else 1
+
+    now_ist = utcnow().astimezone(IST)
+    symbols = [symbol.upper()] if symbol else None
+
+    # Load from database, dynamically evaluating Gate RC-09 blackout window
+    events = load_earnings_calendar(
+        session=session,
+        symbols=symbols,
+        as_of=now_ist.date(),
+        blackout_days=blackout_days,
+        include_announced=include_announced,
+    )
+    return [EarningsEventResponse(**ev.to_dict()) for ev in events]
+
+
+@router.get(
+    "/earnings/blackouts",
+    response_model=list[EarningsEventResponse],
+    summary="Active Gate RC-09 earnings blackout windows blocking new entries",
+    operation_id="getEarningsBlackouts",
+    tags=["earnings"],
+)
+def get_earnings_blackouts(
+    session: Session = Depends(get_session),
+) -> list[EarningsEventResponse]:
+    """Retrieve active Gate RC-09 corporate earnings blackout events blocking new entries."""
+    cfg_row = session.get(ConfigRegistry, "universe.earnings_blackout_days")
+    blackout_days = int(cfg_row.value) if cfg_row and cfg_row.value is not None else 1
+
+    now_ist = utcnow().astimezone(IST)
+    active_events = load_active_blackouts(
+        session=session,
+        as_of=now_ist.date(),
+        blackout_days=blackout_days,
+    )
+    return [EarningsEventResponse(**ev.to_dict()) for ev in active_events]
+
+
+@router.post(
+    "/earnings/detect",
+    response_model=EarningsDetectionResponse,
+    summary="Detect corporate earnings board meetings and results from news announcements",
+    operation_id="detectEarningsAnnouncements",
+    tags=["earnings"],
+)
+def detect_earnings_announcements(
+    limit: int = Query(default=100, ge=1, le=500),
+    session: Session = Depends(get_session),
+) -> EarningsDetectionResponse:
+    """Scan recent news items and announcements for corporate board meetings and results."""
+    cfg_row = session.get(ConfigRegistry, "universe.earnings_blackout_days")
+    blackout_days = int(cfg_row.value) if cfg_row and cfg_row.value is not None else 1
+
+    from app.models import NewsItem
+
+    rows = session.execute(
+        select(NewsItem)
+        .order_by(NewsItem.published_at.desc())
+        .limit(limit)
+    ).scalars().all()
+
+    announcements = [
+        {
+            "id": r.id,
+            "title": r.title,
+            "summary": r.summary,
+            "published_at": r.published_at,
+            "source": r.source,
+            "primary_ticker": r.primary_ticker,
+        }
+        for r in rows
+    ]
+
+    detector = EarningsDetector(blackout_days=blackout_days)
+    detected_events = detector.detect_batch(announcements)
+
+    if detected_events:
+        bulk_upsert_earnings_events(session, detected_events)
+        session.commit()
+
+    return EarningsDetectionResponse(
+        detected_count=len(detected_events),
+        events=[EarningsEventResponse(**ev.to_dict()) for ev in detected_events],
+    )
+
 
 
 

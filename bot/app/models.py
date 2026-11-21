@@ -6,7 +6,7 @@ Conventions (docs/STATUS.md section 11):
 - Every tunable value lives in config_registry; every change is written to audit_log.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -15,6 +15,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -448,5 +450,43 @@ class NewsScore(Base):
         Numeric(4, 2), default=Decimal("0.80")
     )
     created_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
+# ---------------------------------------------------------------------- earnings (WP-50)
+
+
+class EarningsEvent(Base):
+    """Corporate quarterly earnings calendar, results, and blackout windows (WP-50)."""
+
+    __tablename__ = "earnings_events"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('UPCOMING', 'ANNOUNCED', 'BLACKOUT_ACTIVE')",
+            name="ck_earnings_events_status",
+        ),
+        UniqueConstraint(
+            "symbol", "fiscal_quarter", name="uq_earnings_events_symbol_fiscal_quarter"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    company_name: Mapped[str] = mapped_column(String(256))
+    announcement_date: Mapped[date] = mapped_column(Date, index=True)
+    fiscal_quarter: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(32), default="UPCOMING")
+    blackout_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    blackout_start: Mapped[datetime | None] = TsCol(nullable=True)
+    blackout_end: Mapped[datetime | None] = TsCol(nullable=True)
+    consensus_eps: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    actual_eps: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    surprise_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    post_earnings_move_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    llm_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(String(64), default="EXCHANGE_FILING")
+    raw_announcement_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+    updated_at: Mapped[datetime] = TsCol(default=utcnow)
+
 
 

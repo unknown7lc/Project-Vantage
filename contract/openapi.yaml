@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.9
+  version: 0.10.10
 servers:
   - url: /api/v1
     description: Base API path
@@ -574,6 +574,27 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EarningsEvent'
+
+  /earnings/detect:
+    post:
+      summary: Detect corporate earnings board meetings and results from news announcements
+      operationId: detectEarningsAnnouncements
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 500
+          description: Max recent news items to scan
+      responses:
+        '200':
+          description: Detected earnings events batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarningsDetectionResponse'
 
   /stream:
     get:
@@ -1680,6 +1701,20 @@ components:
           type: string
           nullable: true
           example: "Consolidated EBITDA rose 16.5% YoY led by upstream O2C margin expansion and 18% retail footfall surge. Capex outlook maintained."
+
+    EarningsDetectionResponse:
+      type: object
+      required:
+        - detected_count
+        - events
+      properties:
+        detected_count:
+          type: integer
+          example: 3
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EarningsEvent'
 
     StreamTickEvent:
       type: object

@@ -15,8 +15,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.candles_store import load_warmup_bars
 from app.db import get_session, get_sessionmaker
+from app.earnings.store import load_risk_earnings_calendar
 from app.engine.ports import AccountStore, BarSource, Strategy
 from app.engine.service import handle_tick
+from app.market_clock import IST
 from app.models import ConfigRegistry
 from app.news.loader import load_recent_news_scores
 from app.paper_store import PostgresAccountStore
@@ -56,13 +58,17 @@ def get_account_store() -> AccountStore:
 _strategy_instance: VantageStrategyV1 | None = None
 
 
-def get_strategy(session: Session = Depends(get_session)) -> Strategy | None:
+def get_strategy(
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> Strategy | None:
     global _strategy_instance
     cfg_rows = session.execute(
         select(ConfigRegistry.key, ConfigRegistry.value).where(
             ConfigRegistry.key.like("strategy.%")
             | ConfigRegistry.key.like("risk.%")
             | ConfigRegistry.key.like("swing.%")
+            | ConfigRegistry.key.like("universe.%")
         )
     ).all()
     config_map = {k: v for k, v in cfg_rows}
@@ -71,12 +77,21 @@ def get_strategy(session: Session = Depends(get_session)) -> Strategy | None:
     recent_news = load_recent_news_scores(
         session, symbols=NIFTY50, lookback_hours=max(48, news_lookback)
     )
+
+    blackout_days = int(config_map.get("universe.earnings_blackout_days", 1))
+    ref_now = now if isinstance(now, datetime) else get_now()
+    as_of_date = ref_now.astimezone(IST).date()
+    earnings_cal = load_risk_earnings_calendar(
+        session, symbols=NIFTY50, as_of=as_of_date, blackout_days=blackout_days
+    )
+
     if _strategy_instance is None:
-        warmup = load_warmup_bars(session, NIFTY50, datetime.now(UTC).date(), n_sessions=3)
+        warmup = load_warmup_bars(session, NIFTY50, ref_now.astimezone(UTC).date(), n_sessions=3)
         _strategy_instance = VantageStrategyV1(config=config_map, warmup_bars=warmup)
     else:
         _strategy_instance.config = config_map
     _strategy_instance.update_news(recent_news)
+    _strategy_instance.update_earnings_calendar(earnings_cal)
     return _strategy_instance
 
 
