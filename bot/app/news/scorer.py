@@ -124,12 +124,13 @@ class NewsScorer:
         batch_size: int | None = None,
         force_provider: str | None = None,
         bypass_cache: bool = False,
+        dry_run: bool = False,
     ) -> tuple[list[NewsScore], ScoringStats]:
         """Scores a collection of news items in batches via LLMGateway.
 
         Batches items up to batch_size (default 15) to minimize LLM call quota consumption.
         Enforces database check constraints and commits created NewsScore rows in an ACID
-        transaction.
+        transaction unless dry_run is True.
         """
         bsize = batch_size or self.default_batch_size
         stats = ScoringStats(items_evaluated=len(items))
@@ -160,10 +161,22 @@ class NewsScorer:
                 stats.batches_executed += 1
 
                 parsed_result: BatchNewsSentimentResult | None = resp.parsed
+                if parsed_result is None or not parsed_result.items:
+                    batch_num = i // bsize + 1
+                    logger.warning(
+                        "Batch %d: LLM response could not be parsed into structured items",
+                        batch_num,
+                    )
+                    stats.errors.append(
+                        f"Batch {batch_num}: LLM response could not be parsed into items"
+                    )
+                    continue
+
                 scored_map: dict[str, BatchedNewsSentimentItem] = {}
-                if parsed_result and parsed_result.items:
-                    for it in parsed_result.items:
-                        scored_map[str(it.id)] = it
+                for p_idx, it in enumerate(parsed_result.items):
+                    key = str(it.id).strip()
+                    scored_map[key] = it
+                    scored_map[f"__pos_{p_idx}"] = it
 
                 # Query existing score keys for this chunk to prevent duplicate rows
                 chunk_ids = [
@@ -183,51 +196,55 @@ class NewsScorer:
                     item_id = getattr(item, "id", None) or (
                         item.get("id") if isinstance(item, dict) else str(idx)
                     )
-                    cand_tickers = getattr(item, "tickers", None) or (
+                    cand_tickers = getattr(item, "candidate_tickers", None) or getattr(
+                        item, "tickers", None
+                    ) or (item.get("candidate_tickers") if isinstance(item, dict) else None) or (
                         item.get("tickers") if isinstance(item, dict) else []
                     )
                     prim_ticker = getattr(item, "primary_ticker", None) or (
                         item.get("primary_ticker") if isinstance(item, dict) else None
                     )
 
-                    scored = scored_map.get(str(item_id))
+                    item_id_str = str(item_id).strip()
+                    scored = (
+                        scored_map.get(item_id_str)
+                        or scored_map.get(str(idx + 1))
+                        or scored_map.get(str(idx))
+                        or scored_map.get(f"item_{idx + 1}")
+                        or scored_map.get(f"Item {idx + 1}")
+                        or scored_map.get(f"item_{idx}")
+                        or scored_map.get(f"__pos_{idx}")
+                    )
 
-                    if scored:
-                        tickers = [t.strip().upper() for t in scored.tickers if t.strip()]
-                        if not tickers:
-                            tickers = (
-                                [prim_ticker]
-                                if prim_ticker
-                                else (list(cand_tickers) if cand_tickers else ["NIFTY50"])
-                            )
-                        sentiment_val = to_decimal_2(scored.sentiment, default="0.00")
-                        # Clamp to -1.00 and 1.00
-                        sentiment_val = max(Decimal("-1.00"), min(Decimal("1.00"), sentiment_val))
-                        sentiment_lbl = derive_sentiment_label(sentiment_val)
-                        materiality_str = normalize_materiality(scored.materiality)
-                        horizon_str = normalize_horizon(scored.horizon)
-                        event_type_str = normalize_event_type(scored.event_type)
-                        raw_conf = to_decimal_2(scored.confidence, default="0.70")
-                        confidence_val = max(Decimal("0.00"), min(Decimal("1.00"), raw_conf))
-                        raw_rel = to_decimal_2(scored.source_reliability, default="0.80")
-                        source_rel_val = max(Decimal("0.00"), min(Decimal("1.00"), raw_rel))
-                        default_rat = f"Automated LLM sentiment score for {tickers[0]}."
-                        rationale_text = scored.rationale.strip() or default_rat
-                    else:
-                        # Fallback for missing item in batch response
+                    if not scored:
+                        logger.warning(
+                            "Item %s (index %d) omitted from LLM batch output; leaving unscored",
+                            item_id,
+                            idx,
+                        )
+                        stats.errors.append(f"Item {item_id}: omitted from LLM response")
+                        continue
+
+                    tickers = [t.strip().upper() for t in scored.tickers if t.strip()]
+                    if not tickers:
                         tickers = (
                             [prim_ticker]
                             if prim_ticker
                             else (list(cand_tickers) if cand_tickers else ["NIFTY50"])
                         )
-                        sentiment_val = Decimal("0.00")
-                        sentiment_lbl = "NEUTRAL"
-                        materiality_str = "LOW"
-                        horizon_str = "INTRADAY"
-                        event_type_str = "OTHER"
-                        confidence_val = Decimal("0.50")
-                        source_rel_val = Decimal("0.80")
-                        rationale_text = "Unscored default neutral baseline."
+                    sentiment_val = to_decimal_2(scored.sentiment, default="0.00")
+                    # Clamp to -1.00 and 1.00
+                    sentiment_val = max(Decimal("-1.00"), min(Decimal("1.00"), sentiment_val))
+                    sentiment_lbl = derive_sentiment_label(sentiment_val)
+                    materiality_str = normalize_materiality(scored.materiality)
+                    horizon_str = normalize_horizon(scored.horizon)
+                    event_type_str = normalize_event_type(scored.event_type)
+                    raw_conf = to_decimal_2(scored.confidence, default="0.70")
+                    confidence_val = max(Decimal("0.00"), min(Decimal("1.00"), raw_conf))
+                    raw_rel = to_decimal_2(scored.source_reliability, default="0.80")
+                    source_rel_val = max(Decimal("0.00"), min(Decimal("1.00"), raw_rel))
+                    default_rat = f"Automated LLM sentiment score for {tickers[0]}."
+                    rationale_text = scored.rationale.strip() or default_rat
 
                     # Create a score record per affected ticker
                     item_had_score = False
@@ -261,7 +278,10 @@ class NewsScorer:
                     if item_had_score:
                         stats.items_scored += 1
 
-                session.commit()
+                if not dry_run:
+                    session.commit()
+                else:
+                    session.flush()
 
             except QuotaExceededError as q_err:
                 logger.warning("News scoring paused: LLM daily call quota exhausted (%s)", q_err)
@@ -273,6 +293,9 @@ class NewsScorer:
                 stats.errors.append(f"Batch scoring error: {exc}")
                 session.rollback()
 
+        if dry_run:
+            session.rollback()
+
         return created_scores, stats
 
     def score_unscored_items(
@@ -281,15 +304,20 @@ class NewsScorer:
         limit: int = 45,
         batch_size: int | None = None,
         force_provider: str | None = None,
+        dry_run: bool = False,
     ) -> tuple[list[NewsScore], ScoringStats]:
         """Finds unscored relevant items in news_items and scores them in batches."""
-        subquery = select(NewsScore.news_id).distinct()
+        subquery = (
+            select(NewsScore.news_id)
+            .where(NewsScore.news_id.isnot(None))
+            .distinct()
+        )
         stmt = (
             select(NewsItem)
             .where(
                 NewsItem.is_relevant.is_(True),
                 NewsItem.is_duplicate.is_(False),
-                NewsItem.id.not_in(subquery),
+                ~NewsItem.id.in_(subquery),
             )
             .order_by(NewsItem.published_at.desc())
             .limit(limit)
@@ -300,6 +328,7 @@ class NewsScorer:
             session=session,
             batch_size=batch_size,
             force_provider=force_provider,
+            dry_run=dry_run,
         )
 
     def score_single(
@@ -307,6 +336,7 @@ class NewsScorer:
         item: Any,
         session: Session,
         force_provider: str | None = None,
+        dry_run: bool = False,
     ) -> tuple[list[NewsScore], ScoringStats]:
         """Convenience method to score a single news item."""
         return self.score_batch(
@@ -314,4 +344,5 @@ class NewsScorer:
             session=session,
             batch_size=1,
             force_provider=force_provider,
+            dry_run=dry_run,
         )

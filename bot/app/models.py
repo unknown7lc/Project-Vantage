@@ -426,11 +426,11 @@ class NewsScore(Base):
     __table_args__ = (
         CheckConstraint(
             "sentiment_label IN ('BULLISH', 'BEARISH', 'NEUTRAL')",
-            name="sentiment_label",
+            name="ck_news_scores_sentiment_label",
         ),
         CheckConstraint(
             "materiality IN ('LOW', 'MEDIUM', 'HIGH')",
-            name="materiality",
+            name="ck_news_scores_materiality",
         ),
     )
 

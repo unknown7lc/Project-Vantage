@@ -403,7 +403,7 @@ def test_api_news_score_and_get_news(client, session):
 # ---------------------------------------------------------------------------
 # 5. 100-Item Evaluation Benchmark Test
 # ---------------------------------------------------------------------------
-def test_100_item_evaluation_benchmark(session, mock_gateway):
+def test_100_item_evaluation_benchmark(session, mock_gateway, tmp_path):
     import sys
     repo_root = Path(__file__).resolve().parent.parent.parent
     if str(repo_root) not in sys.path:
@@ -429,10 +429,146 @@ def test_100_item_evaluation_benchmark(session, mock_gateway):
     assert metrics["ticker_accuracy_pct"] >= 90.0
     assert metrics["sentiment_mae"] <= 0.25
 
-    # Verify markdown report output
-    report_path = repo_root / "docs" / "reports" / "news_scoring_evaluation_report.md"
-    generate_markdown_report(metrics, report_path)
-    assert report_path.exists()
-    content = report_path.read_text(encoding="utf-8")
+    # Verify markdown report output using tmp_path so repo working tree remains clean
+    test_report_path = tmp_path / "news_scoring_evaluation_report.md"
+    generate_markdown_report(metrics, test_report_path)
+    assert test_report_path.exists()
+    content = test_report_path.read_text(encoding="utf-8")
     assert "WP-42 News Scoring & Event Classification Evaluation Report" in content
     assert "93.0%" in content
+
+
+# ---------------------------------------------------------------------------
+# 6. Edge Cases & Resilience Tests
+# ---------------------------------------------------------------------------
+def test_repair_json_content_with_conversational_brackets():
+    from app.llm.gateway import repair_json_content
+
+    # Conversational text containing brackets before JSON object
+    raw = 'Note [Batch News 1]: {"items": [{"id": "item_1", "sentiment": 0.5}]}'
+    repaired = repair_json_content(raw)
+    import json
+    data = json.loads(repaired)
+    assert "items" in data
+    assert data["items"][0]["id"] == "item_1"
+
+
+def test_score_batch_dry_run_leaves_db_clean(session, mock_gateway):
+    scorer = NewsScorer(gateway=mock_gateway, default_batch_size=15)
+    item = {
+        "id": "item_dry_01",
+        "title": "TCS reports record deal signings",
+        "summary": "Record deal wins in North America.",
+        "tickers": ["TCS"],
+    }
+
+    scores, stats = scorer.score_batch(
+        items=[item],
+        session=session,
+        force_provider="mock",
+        dry_run=True,
+    )
+
+    # In dry_run mode, score objects and stats are generated
+    assert len(scores) == 1
+    assert stats.scores_created == 1
+    assert stats.items_scored == 1
+
+    # But zero records must be committed to the database
+    stmt = select(NewsScore).where(NewsScore.news_id == "item_dry_01")
+    db_scores = list(session.scalars(stmt).all())
+    assert len(db_scores) == 0
+
+
+def test_pipeline_auto_scoring_does_not_rescore_existing_items(session, mock_gateway):
+    scorer = NewsScorer(gateway=mock_gateway, default_batch_size=15)
+    pipeline = NewsIngestionPipeline(scorer=scorer)
+
+    item1 = RawNewsItem(
+        source="Reuters",
+        title="Tata Motors global wholesales rise 12%",
+        summary="Commercial vehicles drive volume gains.",
+        url="https://reuters.com/tatamotors-wholesales-12",
+        category="BUSINESS_NEWS",
+    )
+    item2 = RawNewsItem(
+        source="NSE",
+        title="Sun Pharma receives US FDA inspection report with zero observations",
+        summary="Halol facility passes US FDA cGMP inspection.",
+        url="https://nse.com/sunpharma-fda-0-obs",
+        category="EXCHANGE",
+    )
+
+    # Ingestion 1: item1
+    stats1 = pipeline.run(
+        session=session,
+        pre_fetched_items=[item1],
+        auto_score=True,
+    )
+    assert stats1.persisted_count == 1
+    assert stats1.scored_count == 1
+
+    # Ingestion 2: item1 (existing) + item2 (new)
+    stats2 = pipeline.run(
+        session=session,
+        pre_fetched_items=[item1, item2],
+        auto_score=True,
+    )
+    # Only item2 should be persisted and scored
+    assert stats2.persisted_count == 1
+    assert stats2.scored_count == 1
+
+    all_scores = list(session.scalars(select(NewsScore)).all())
+    assert len(all_scores) == 2
+
+
+def test_score_batch_unparseable_llm_response_leaves_items_unscored(session):
+    mock_gw = MagicMock()
+    # Provider returns LLMResponse where parsed is None (unparseable)
+    from app.llm.types import LLMResponse
+    mock_gw.complete.return_value = LLMResponse(
+        content="I am unable to analyze this news batch.",
+        parsed=None,
+        provider="mock",
+        model="mock",
+        latency_ms=10,
+        input_tokens=100,
+        output_tokens=20,
+    )
+
+    scorer = NewsScorer(gateway=mock_gw, default_batch_size=15)
+    item = {"id": "item_fail_01", "title": "Headline", "tickers": ["SBIN"]}
+
+    scores, stats = scorer.score_batch([item], session)
+    # No scores should be created or committed as dummy rows
+    assert len(scores) == 0
+    assert stats.scores_created == 0
+    assert stats.items_scored == 0
+    assert len(stats.errors) == 1
+    assert "could not be parsed" in stats.errors[0]
+
+    db_scores = list(session.scalars(select(NewsScore)).all())
+    assert len(db_scores) == 0
+
+
+def test_batched_news_sentiment_item_resilience():
+    from app.llm.prompts.news_sentiment import BatchedNewsSentimentItem
+
+    # Float drift out of [-1.0, 1.0] should be clamped, int ID converted, string tickers split
+    item = BatchedNewsSentimentItem.model_validate({
+        "id": 42,
+        "tickers": "TATASTEEL, JSWSTEEL",
+        "event_type": "contract_win",
+        "sentiment": 1.25,
+        "materiality": "VERY_HIGH",
+        "horizon": "positional",
+        "confidence": 1.5,
+        "rationale": "High-margin deal win.",
+        "source_reliability": 1.2,
+    })
+    assert item.id == "42"
+    assert item.tickers == ["TATASTEEL", "JSWSTEEL"]
+    assert item.sentiment == 1.0
+    assert item.confidence == 1.0
+    assert item.source_reliability == 1.0
+

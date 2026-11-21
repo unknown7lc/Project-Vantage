@@ -1,5 +1,6 @@
 """LLM Gateway orchestrator: provider chain, quota management, JSON repair, cache (WP-40)."""
 
+import contextlib
 import json
 import logging
 import re
@@ -34,6 +35,9 @@ T = TypeVar("T", bound=BaseModel)
 
 def repair_json_content(raw: str) -> str:
     """Strips markdown code blocks, trims surrounding prose, and fixes minor formatting."""
+    if not raw or not raw.strip():
+        return "{}"
+
     text = raw.strip()
 
     # 1. Strip ```json ... ``` or ``` ... ``` code blocks
@@ -41,22 +45,66 @@ def repair_json_content(raw: str) -> str:
     if code_block_match:
         text = code_block_match.group(1).strip()
 
-    # 2. Extract substring from first '{' or '[' to matching last '}' or ']'
+    # Fast path: already valid JSON
+    with contextlib.suppress(json.JSONDecodeError, ValueError):
+        json.loads(text)
+        return text
+
+    # 2. Extract candidate substring: JSON object {...} or JSON array [...]
     start_brace = text.find("{")
+    end_brace = text.rfind("}")
+    obj_candidate = (
+        text[start_brace : end_brace + 1]
+        if (start_brace != -1 and end_brace > start_brace)
+        else None
+    )
+
     start_bracket = text.find("[")
+    end_bracket = text.rfind("]")
+    arr_candidate = (
+        text[start_bracket : end_bracket + 1]
+        if (start_bracket != -1 and end_bracket > start_bracket)
+        else None
+    )
 
-    if start_bracket != -1 and (start_brace == -1 or start_bracket < start_brace):
-        end_bracket = text.rfind("]")
-        if end_bracket != -1 and end_bracket > start_bracket:
-            text = text[start_bracket : end_bracket + 1]
-    elif start_brace != -1:
-        end_brace = text.rfind("}")
-        if end_brace != -1 and end_brace > start_brace:
-            text = text[start_brace : end_brace + 1]
+    def try_parse(candidate: str | None) -> tuple[bool, str]:
+        if not candidate:
+            return False, ""
+        try:
+            json.loads(candidate)
+            return True, candidate
+        except Exception:
+            cleaned = re.sub(r",\s*([\]}])", r"\1", candidate)
+            try:
+                json.loads(cleaned)
+                return True, cleaned
+            except Exception:
+                return False, cleaned
 
-    # 3. Clean common trailing commas before closing braces/brackets
-    text = re.sub(r",\s*([\]}])", r"\1", text)
-    return text
+    # Check candidates
+    if obj_candidate and not (
+        arr_candidate and start_bracket < start_brace and end_bracket > end_brace
+    ):
+        ok, res = try_parse(obj_candidate)
+        if ok:
+            return res
+        if arr_candidate:
+            ok_arr, res_arr = try_parse(arr_candidate)
+            if ok_arr:
+                return res_arr
+        return res
+    elif arr_candidate:
+        ok_arr, res_arr = try_parse(arr_candidate)
+        if ok_arr:
+            return res_arr
+        if obj_candidate:
+            ok_obj, res_obj = try_parse(obj_candidate)
+            if ok_obj:
+                return res_obj
+        return res_arr
+
+    # 3. Clean common trailing commas before closing braces/brackets fallback
+    return re.sub(r",\s*([\]}])", r"\1", text)
 
 
 class LLMGateway:

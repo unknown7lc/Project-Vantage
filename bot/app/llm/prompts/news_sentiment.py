@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 NEWS_SENTIMENT_PROMPT_VERSION = "v1"
 
@@ -83,21 +83,60 @@ class BatchedNewsSentimentItem(BaseModel):
     )
     sentiment: float = Field(
         default=0.0,
-        ge=-1.0,
-        le=1.0,
         description="Directional polarity: -1.0 (bearish) to +1.0 (bullish)",
     )
-    materiality: Literal["low", "medium", "high", "LOW", "MEDIUM", "HIGH"] = Field(
-        default="low", description="Expected price impact"
+    materiality: str = Field(
+        default="low", description="Expected price impact: low | medium | high"
     )
-    horizon: Literal["intraday", "swing", "INTRADAY", "SWING"] = Field(
-        default="intraday", description="Trading horizon most impacted"
+    horizon: str = Field(
+        default="intraday", description="Trading horizon most impacted: intraday | swing"
     )
     confidence: float = Field(
-        default=0.7, ge=0.0, le=1.0, description="Confidence score of assessment"
+        default=0.7, description="Confidence score of assessment"
     )
     rationale: str = Field(default="", description="One-line explanation of catalyst")
-    source_reliability: float = Field(default=0.8, ge=0.0, le=1.0)
+    source_reliability: float = Field(default=0.8)
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def coerce_id(cls, v: Any) -> str:
+        return str(v).strip()
+
+    @field_validator("tickers", mode="before")
+    @classmethod
+    def clean_tickers(cls, v: Any) -> list[str]:
+        if isinstance(v, str):
+            return [t.strip().upper() for t in v.split(",") if t.strip()]
+        if isinstance(v, (list, tuple, set)):
+            return [str(t).strip().upper() for t in v if str(t).strip()]
+        return []
+
+    @field_validator("sentiment", mode="before")
+    @classmethod
+    def clamp_sentiment(cls, v: Any) -> float:
+        try:
+            val = float(v)
+            return max(-1.0, min(1.0, val))
+        except (ValueError, TypeError):
+            return 0.0
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def clamp_confidence(cls, v: Any) -> float:
+        try:
+            val = float(v)
+            return max(0.0, min(1.0, val))
+        except (ValueError, TypeError):
+            return 0.7
+
+    @field_validator("source_reliability", mode="before")
+    @classmethod
+    def clamp_reliability(cls, v: Any) -> float:
+        try:
+            val = float(v)
+            return max(0.0, min(1.0, val))
+        except (ValueError, TypeError):
+            return 0.8
 
 
 class BatchNewsSentimentResult(BaseModel):
@@ -142,6 +181,9 @@ def format_batch_news_prompt(
         content = getattr(item, "content", None) or (
             item.get("content") if isinstance(item, dict) else ""
         )
+        body = getattr(item, "body", None) or (
+            item.get("body") if isinstance(item, dict) else ""
+        )
         source = getattr(item, "source", None) or (
             item.get("source") if isinstance(item, dict) else "exchange"
         )
@@ -155,7 +197,8 @@ def format_batch_news_prompt(
             or (item.get("tickers") if isinstance(item, dict) else [])
         )
 
-        body_snippet = (summary or content or "")[:500].strip()
+        body_text = summary or content or body or ""
+        body_snippet = str(body_text)[:500].strip()
         pub_str = f"Date: {pub}\n" if pub else ""
         ticker_hint = (
             f"Candidate Tickers: {', '.join(candidate_tickers)}\n"

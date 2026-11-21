@@ -82,11 +82,11 @@ def main() -> None:
             limit=args.limit,
             batch_size=args.batch_size,
             force_provider=args.provider,
+            dry_run=args.dry_run,
         )
 
         if args.dry_run:
-            session.rollback()
-            log.info("[DRY RUN] Rolled back %d generated score records.", len(scores))
+            log.info("[DRY RUN] Generated %d score records without committing to database.", len(scores))
 
         if args.show_scores and scores:
             print("\n--- SCORED NEWS ITEMS ---")

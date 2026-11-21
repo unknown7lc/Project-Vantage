@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.6
+  version: 0.10.7
 servers:
   - url: /api/v1
     description: Base API path
@@ -499,6 +499,39 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/NewsItem'
+
+  /news/score:
+    post:
+      summary: Manually trigger batched LLM scoring across pending unscored news items
+      operationId: scoreNews
+      tags:
+        - news
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of unscored items to process
+          required: false
+          schema:
+            type: integer
+            default: 45
+            minimum: 1
+            maximum: 150
+        - name: batch_size
+          in: query
+          description: Items per LLM prompt batch
+          required: false
+          schema:
+            type: integer
+            default: 15
+            minimum: 1
+            maximum: 30
+      responses:
+        '200':
+          description: News scoring execution statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsScoreResponse'
 
   /journal/decisions:
     get:
@@ -1506,6 +1539,40 @@ components:
           type: string
           enum: [EARNINGS, CONTRACT_WIN, REGULATORY, MACRO]
           example: "EARNINGS"
+
+    NewsScoreResponse:
+      type: object
+      required:
+        - items_evaluated
+        - items_scored
+        - scores_created
+        - batches_executed
+        - llm_calls
+        - quota_exceeded
+        - errors
+      properties:
+        items_evaluated:
+          type: integer
+          example: 45
+        items_scored:
+          type: integer
+          example: 45
+        scores_created:
+          type: integer
+          example: 52
+        batches_executed:
+          type: integer
+          example: 3
+        llm_calls:
+          type: integer
+          example: 3
+        quota_exceeded:
+          type: boolean
+          example: false
+        errors:
+          type: array
+          items:
+            type: string
 
     DecisionJournalEntry:
       type: object

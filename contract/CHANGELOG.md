@@ -3,6 +3,11 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.7] - 2026-11-21
+### Added
+- `POST /api/v1/news/score` - manually trigger batched LLM scoring across pending unscored news items with configurable `limit` (default 45) and `batch_size` (default 15).
+- Schema `NewsScoreResponse` (`items_evaluated`, `items_scored`, `scores_created`, `batches_executed`, `llm_calls`, `quota_exceeded`, `errors`).
+
 ## [v0.10.6] - 2026-11-20
 ### Added
 - Configuration keys for Trend Breakout strategy engine:

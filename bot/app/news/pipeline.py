@@ -188,6 +188,7 @@ class NewsIngestionPipeline:
 
         seen_hashes = set(existing_hashes)
         persisted = 0
+        newly_persisted_ids: set[str] = set()
 
         for item in processed_items:
             if item.id in existing_ids:
@@ -217,8 +218,10 @@ class NewsIngestionPipeline:
             )
             session.add(db_item)
             persisted += 1
+            newly_persisted_ids.add(item.id)
 
         session.commit()
+        self._last_persisted_ids = newly_persisted_ids
         return persisted
 
     def run(
@@ -249,7 +252,12 @@ class NewsIngestionPipeline:
 
         # Optional automated LLM scoring of newly persisted relevant items
         if auto_score and self.scorer is not None and persisted > 0:
-            relevant_to_score = [p for p in processed if p.is_relevant and not p.is_duplicate]
+            new_ids = getattr(self, "_last_persisted_ids", set())
+            relevant_to_score = [
+                p
+                for p in processed
+                if p.id in new_ids and p.is_relevant and not p.is_duplicate
+            ]
             if relevant_to_score:
                 try:
                     _, score_stats = self.scorer.score_batch(
