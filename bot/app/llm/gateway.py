@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import config_service as cfg
 from app.llm.cache import compute_prompt_hash, get_cached_response, set_cached_response
 from app.llm.providers.base import BaseLLMProvider
-from app.llm.providers.gemini import GeminiProvider
+from app.llm.providers.gemini import DEFAULT_GEMINI_MODEL, GeminiProvider
 from app.llm.providers.groq import GroqProvider
 from app.llm.providers.mock import MockLLMProvider
 from app.llm.providers.openrouter import OpenRouterProvider
@@ -138,9 +138,12 @@ class LLMGateway:
     def register_provider(self, provider: BaseLLMProvider) -> None:
         self._providers[provider.name] = provider
 
-    def _resolve_provider_order(self, session: Session) -> list[str]:
+    def _resolve_provider_order(
+        self, session: Session, entries: dict[str, Any] | None = None
+    ) -> list[str]:
         """Reads priority chain from config registry or defaults."""
-        entries = {e.key: e.value for e in cfg.list_entries(session)}
+        if entries is None:
+            entries = {e.key: e.value for e in cfg.list_entries(session)}
         priority_str = entries.get("llm.provider_priority", "gemini,groq,openrouter")
         providers = [p.strip().lower() for p in str(priority_str).split(",") if p.strip()]
 
@@ -151,19 +154,34 @@ class LLMGateway:
 
         return providers
 
-    def _get_daily_cap(self, session: Session) -> int:
-        entries = {e.key: e.value for e in cfg.list_entries(session)}
+    def _get_daily_cap(
+        self, session: Session, entries: dict[str, Any] | None = None
+    ) -> int:
+        if entries is None:
+            entries = {e.key: e.value for e in cfg.list_entries(session)}
         cfg_cap = int(entries.get("llm.daily_call_cap", self._settings.llm_calls_limit))
         return min(cfg_cap, self._settings.llm_calls_limit)
 
-    def _is_cache_enabled(self, session: Session) -> bool:
-        entries = {e.key: e.value for e in cfg.list_entries(session)}
+    def _is_cache_enabled(
+        self, session: Session, entries: dict[str, Any] | None = None
+    ) -> bool:
+        if entries is None:
+            entries = {e.key: e.value for e in cfg.list_entries(session)}
         val = entries.get("llm.cache_enabled", self._settings.llm_cache_enabled)
         return bool(val)
 
-    def _get_gemini_model(self, session: Session) -> str:
-        entries = {e.key: e.value for e in cfg.list_entries(session)}
-        return str(entries.get("llm.gemini_model", self._settings.gemini_model))
+    def _get_gemini_model(
+        self, session: Session, entries: dict[str, Any] | None = None
+    ) -> str:
+        if entries is None:
+            entries = {e.key: e.value for e in cfg.list_entries(session)}
+        raw_model = entries.get("llm.gemini_model")
+        if raw_model is not None and str(raw_model).strip():
+            return str(raw_model).strip()
+        default = self._settings.gemini_model
+        if default and str(default).strip():
+            return str(default).strip()
+        return DEFAULT_GEMINI_MODEL
 
     def complete(
         self,
@@ -177,12 +195,15 @@ class LLMGateway:
         temperature: float = 0.1,
         force_provider: str | None = None,
         bypass_cache: bool = False,
+        model: str | None = None,
     ) -> LLMResponse:
         """Executes LLM call with quota enforcement, cache, and multi-provider fallback."""
+        # Single database read for all configuration entries
+        entries = {e.key: e.value for e in cfg.list_entries(session)}
         schema_name = response_schema.__name__ if response_schema else None
         p_hash = compute_prompt_hash(prompt, system_prompt, schema_name)
-        daily_cap = self._get_daily_cap(session)
-        use_cache = self._is_cache_enabled(session) and not bypass_cache
+        daily_cap = self._get_daily_cap(session, entries)
+        use_cache = self._is_cache_enabled(session, entries) and not bypass_cache
 
         # 1. Check Cache
         if use_cache:
@@ -248,7 +269,7 @@ class LLMGateway:
         if force_provider:
             provider_chain = [force_provider.lower()]
         else:
-            provider_chain = self._resolve_provider_order(session)
+            provider_chain = self._resolve_provider_order(session, entries)
 
         provider_errors: list[str] = []
 
@@ -262,6 +283,12 @@ class LLMGateway:
                 logger.info("Skipping provider '%s' (circuit breaker open)", p_name)
                 continue
 
+            target_model: str | None = None
+            if model and str(model).strip():
+                target_model = str(model).strip()
+            elif p_name == "gemini":
+                target_model = self._get_gemini_model(session, entries)
+
             try:
                 generate_kwargs: dict[str, Any] = {
                     "prompt": prompt,
@@ -270,8 +297,8 @@ class LLMGateway:
                     "temperature": temperature,
                     "json_mode": bool(response_schema),
                 }
-                if p_name == "gemini":
-                    generate_kwargs["model"] = self._get_gemini_model(session)
+                if target_model:
+                    generate_kwargs["model"] = target_model
 
                 res = provider.generate(**generate_kwargs)
                 circuit_breaker.record_success(p_name)
@@ -355,13 +382,16 @@ class LLMGateway:
                     err_msg,
                 )
 
-                # Audit failed attempt
+                # Audit failed attempt with actual attempted model
+                attempted_model = target_model or getattr(
+                    provider, "default_model", "unknown"
+                )
                 call_log = LLMCall(
                     id=f"call_{uuid.uuid4().hex[:12]}",
                     prompt_name=prompt_name,
                     prompt_version=prompt_version,
                     provider=p_name,
-                    model=provider.default_model,
+                    model=attempted_model,
                     prompt_hash=p_hash,
                     status="FAILED",
                     error_message=err_msg[:500],

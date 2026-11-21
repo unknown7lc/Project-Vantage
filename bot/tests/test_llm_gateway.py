@@ -450,3 +450,154 @@ def test_gateway_gemini_model_dynamic_resolution(session):
     gw.complete("Prompt 2", session=session, bypass_cache=True)
     assert captured_models[-1] == "gemini-2.5-flash"
 
+
+def test_gateway_gemini_model_sanitization_and_whitespace(session):
+    from app import config_service as cfg
+
+    settings = Settings(
+        database_url="sqlite://", llm_calls_limit=60, gemini_model="gemini-2.0-flash"
+    )
+
+    gw = LLMGateway(settings=settings)
+
+    # Corrupt or empty/whitespace values directly in entries dict fall back cleanly to default
+    assert gw._get_gemini_model(session, entries={"llm.gemini_model": "   "}) == "gemini-2.0-flash"
+    assert gw._get_gemini_model(session, entries={"llm.gemini_model": None}) == "gemini-2.0-flash"
+
+    # Config service strips and updates valid model string
+    cfg.request_update(
+        session, "llm.gemini_model", "  gemini-2.5-flash  ", 1, "padded model test"
+    )
+    assert gw._get_gemini_model(session) == "gemini-2.5-flash"
+
+
+def test_gateway_model_direct_override_param(session):
+    circuit_breaker.reset()
+    settings = Settings(database_url="sqlite://", llm_calls_limit=60)
+    captured_models = []
+
+    class MockGemini(BaseLLMProvider):
+        @property
+        def name(self) -> str:
+            return "gemini"
+
+        @property
+        def default_model(self) -> str:
+            return "gemini-2.0-flash"
+
+        def is_configured(self) -> bool:
+            return True
+
+        def generate(self, *args, **kwargs) -> ProviderResult:
+            captured_models.append(kwargs.get("model"))
+            return ProviderResult(
+                content='{"answer": "ok"}',
+                provider="gemini",
+                model=kwargs.get("model") or self.default_model,
+                input_tokens=10,
+                output_tokens=5,
+                latency_ms=100,
+                cost_usd=0.0,
+            )
+
+    gemini_spy = MockGemini()
+    gw = LLMGateway(settings=settings, custom_providers={"gemini": gemini_spy})
+
+    # Pass model parameter explicitly to complete()
+    resp = gw.complete(
+        "Prompt with direct model",
+        session=session,
+        bypass_cache=True,
+        model="custom-direct-model",
+    )
+    assert resp.model == "custom-direct-model"
+    assert captured_models[-1] == "custom-direct-model"
+
+
+def test_gateway_failed_call_audits_actual_attempted_model(session):
+    circuit_breaker.reset()
+    settings = Settings(
+        database_url="sqlite://", llm_calls_limit=60, gemini_model="gemini-2.0-flash"
+    )
+
+    class FailingGemini(BaseLLMProvider):
+        @property
+        def name(self) -> str:
+            return "gemini"
+
+        @property
+        def default_model(self) -> str:
+            return "gemini-2.0-flash"
+
+        def is_configured(self) -> bool:
+            return True
+
+        def generate(self, *args, **kwargs) -> ProviderResult:
+            raise LLMProviderError("Google 503 Backend Overloaded")
+
+    failing_gemini = FailingGemini()
+    fallback_mock = MockLLMProvider(canned_response={"status": "ok"})
+    gw = LLMGateway(
+        settings=settings,
+        custom_providers={"gemini": failing_gemini, "mock": fallback_mock},
+    )
+
+    from app import config_service as cfg
+
+    cfg.request_update(
+        session, "llm.gemini_model", "gemini-2.5-flash", 1, "upgrade to 2.5"
+    )
+
+    session.execute(LLMCall.__table__.delete())
+    session.commit()
+
+    resp = gw.complete("Test audit model logging", session=session, bypass_cache=True)
+    assert resp.provider == "mock"
+
+    calls = list(session.query(LLMCall).order_by(LLMCall.created_at).all())
+    assert len(calls) == 2
+    assert calls[0].provider == "gemini"
+    assert calls[0].status == "FAILED"
+    # Audited model must be the attempted model (gemini-2.5-flash)
+    assert calls[0].model == "gemini-2.5-flash"
+
+
+def test_gemini_provider_whitespace_sanitization_and_safety_finish_reason(monkeypatch):
+    provider = GeminiProvider(api_key="test-key", default_model="  gemini-2.0-flash  ")
+    assert provider.default_model == "gemini-2.0-flash"
+
+    # Test safety block finishReason without content raises LLMProviderError
+    class MockResp:
+        status_code = 200
+
+        def json(self):
+            return {
+                "candidates": [
+                    {
+                        "finishReason": "SAFETY",
+                        "content": {"parts": []},
+                    }
+                ]
+            }
+
+    class MockClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def post(self, url, *args, **kwargs):
+            assert "models/gemini-2.0-flash:generateContent" in url
+            return MockResp()
+
+    monkeypatch.setattr("httpx.Client", MockClient)
+
+    with pytest.raises(LLMProviderError) as exc:
+        provider.generate("Potentially unsafe prompt", model="  gemini-2.0-flash  ")
+    assert "finishReason: SAFETY" in str(exc.value)
+
+

@@ -22,7 +22,11 @@ class GeminiProvider(BaseLLMProvider):
         self, api_key: str | None = None, default_model: str = DEFAULT_GEMINI_MODEL
     ) -> None:
         self._api_key = api_key
-        self._default_model = default_model
+        self._default_model = (
+            default_model.strip()
+            if default_model and default_model.strip()
+            else DEFAULT_GEMINI_MODEL
+        )
 
     @property
     def name(self) -> str:
@@ -47,7 +51,8 @@ class GeminiProvider(BaseLLMProvider):
         if not self.is_configured():
             raise LLMProviderError("Gemini API key is not configured in settings")
 
-        target_model = model or self._default_model
+        clean_model = model.strip() if model and model.strip() else None
+        target_model = clean_model or self._default_model
         url = GEMINI_API_URL.format(model=target_model)
         headers = {"Content-Type": "application/json"}
         params = {"key": self._api_key}
@@ -85,8 +90,13 @@ class GeminiProvider(BaseLLMProvider):
         if not candidates:
             raise LLMProviderError(f"Gemini returned no candidates: {data}")
 
+        finish_reason = candidates[0].get("finishReason")
         parts = candidates[0].get("content", {}).get("parts", [])
         content = "".join(p.get("text", "") for p in parts)
+        if not content and finish_reason and finish_reason != "STOP":
+            raise LLMProviderError(
+                f"Gemini returned empty content with finishReason: {finish_reason}"
+            )
 
         usage = data.get("usageMetadata", {})
         input_tokens = usage.get("promptTokenCount", 0)
