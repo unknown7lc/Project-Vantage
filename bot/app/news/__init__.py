@@ -24,6 +24,9 @@ from app.news.eval_dataset import (
 from app.news.filter import (
     NewsRelevanceFilter,
 )
+from app.news.loader import (
+    load_recent_news_scores,
+)
 from app.news.models import (
     EntityLinkResult,
     NewsPipelineStats,
@@ -81,6 +84,7 @@ __all__ = [
     "derive_sentiment_label",
     "export_news_to_parquet",
     "load_news_parquet",
+    "load_recent_news_scores",
     "normalize_event_type",
     "normalize_horizon",
     "normalize_materiality",

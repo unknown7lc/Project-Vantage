@@ -36,6 +36,7 @@ from app.risk.models import (
     PortfolioRiskContext,
     RiskApproval,
     RiskRejection,
+    ScoredNewsItem,
 )
 from app.risk.sectors import (
     NIFTY50_SECTOR_MAP,
@@ -60,6 +61,7 @@ __all__ = [
     "RiskApprovalSignatureError",
     "RiskEngine",
     "RiskRejection",
+    "ScoredNewsItem",
     "calculate_sector_exposures",
     "canonical_approval_payload",
     "eval_cash_sufficiency",

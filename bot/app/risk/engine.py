@@ -152,7 +152,7 @@ class RiskEngine:
         evaluated_gates.append(g9)
 
         # 6. Gate RC-10: News-Shock Breaker
-        g10 = eval_rc10_news_shock(candidate, market_state, cfg)
+        g10 = eval_rc10_news_shock(candidate, market_state, cfg, portfolio=portfolio)
         if not g10.passed:
             return reject(g10)
         evaluated_gates.append(g10)

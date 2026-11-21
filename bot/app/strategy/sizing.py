@@ -14,6 +14,7 @@ from app.risk.models import (
     RiskRejection,
 )
 from app.strategy.base import SignalCandidate
+from app.strategy.fusion import apply_signal_fusion
 from app.strategy.journal import DecisionRecord, format_reasoning, generate_decision_id
 
 
@@ -27,16 +28,53 @@ def size_and_audit(
     risk_engine: RiskEngine | None = None,
     profile_id: str = "",
 ) -> tuple[EntryOrder | None, DecisionRecord]:
-    """Apply autonomous 11-gate risk assessment, size position, and produce decision audit."""
+    """Apply Signal Fusion v2 and autonomous 11-gate risk assessment, size position, and audit."""
     if market_state is None:
         market_state = MarketRiskState(
             now=now,
             quote_timestamps={candidate.symbol: now},
         )
 
+    # 1. Step 2: Signal Fusion v2 (M5/M6)
+    fusion_res = apply_signal_fusion(
+        candidate=candidate,
+        news_scores=market_state.news_scores,
+        config=config,
+        now=now,
+    )
+
+    if not fusion_res.passed:
+        rej_msg = fusion_res.rejection_reason or "Blocked by signal fusion rules"
+        verdict = f"Blocked entry on {candidate.symbol}: {rej_msg}."
+        risk_checks = [("FUSION Signal Fusion v2", rej_msg, False)]
+        decision = DecisionRecord(
+            id=generate_decision_id(now, candidate.symbol, profile_id, seq),
+            symbol=candidate.symbol,
+            strategy=candidate.strategy,
+            action="SKIP_ENTRY",
+            risk_gate_result="BLOCKED",
+            confidence_score=Decimal(str(fusion_res.composite_confidence)),
+            llm_reasoning=format_reasoning(
+                reasons=candidate.reasons,
+                confidence=fusion_res.composite_confidence,
+                raw_confidence=fusion_res.raw_confidence,
+                confirming_families=fusion_res.confirming_families,
+                confirming_news=fusion_res.confirming_news,
+                conflicting_news=fusion_res.conflicting_news,
+                fusion_reasons=fusion_res.fusion_reasons,
+                risk_checks=risk_checks,
+                verdict=verdict,
+            ),
+            ts=now,
+        )
+        return None, decision
+
+    effective_candidate = fusion_res.fused_candidate or candidate
+
+    # 2. Step 3: M8 Autonomous Risk Gates
     portfolio = PortfolioRiskContext.from_account(account)
     engine = risk_engine or RiskEngine(config=config, fee_schedule=account.fee_schedule)
-    assessment = engine.assess(candidate, portfolio, market_state, config=config, seq=seq)
+    assessment = engine.assess(effective_candidate, portfolio, market_state, config=config, seq=seq)
 
     if isinstance(assessment, RiskApproval):
         order = assessment.to_order()
@@ -57,10 +95,15 @@ def size_and_audit(
             strategy=candidate.strategy,
             action="ENTER_LONG",
             risk_gate_result="PASSED",
-            confidence_score=Decimal(str(candidate.confidence)),
+            confidence_score=Decimal(str(effective_candidate.confidence)),
             llm_reasoning=format_reasoning(
                 reasons=candidate.reasons,
-                confidence=candidate.confidence,
+                confidence=float(effective_candidate.confidence),
+                raw_confidence=fusion_res.raw_confidence,
+                confirming_families=fusion_res.confirming_families,
+                confirming_news=fusion_res.confirming_news,
+                conflicting_news=fusion_res.conflicting_news,
+                fusion_reasons=fusion_res.fusion_reasons,
                 risk_checks=risk_checks,
                 verdict=verdict,
             ),
@@ -80,10 +123,15 @@ def size_and_audit(
         strategy=candidate.strategy,
         action="SKIP_ENTRY",
         risk_gate_result="BLOCKED",
-        confidence_score=Decimal(str(candidate.confidence)),
+        confidence_score=Decimal(str(effective_candidate.confidence)),
         llm_reasoning=format_reasoning(
             reasons=candidate.reasons,
-            confidence=candidate.confidence,
+            confidence=float(effective_candidate.confidence),
+            raw_confidence=fusion_res.raw_confidence,
+            confirming_families=fusion_res.confirming_families,
+            confirming_news=fusion_res.confirming_news,
+            conflicting_news=fusion_res.conflicting_news,
+            fusion_reasons=fusion_res.fusion_reasons,
             risk_checks=risk_checks,
             verdict=verdict,
         ),

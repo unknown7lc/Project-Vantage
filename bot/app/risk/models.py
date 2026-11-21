@@ -37,7 +37,7 @@ class GateResult:
 
 @dataclass(frozen=True, slots=True)
 class NewsScoreItem:
-    """Scored financial news item for Gate RC-10 news-shock evaluation."""
+    """Scored financial news item for Gate RC-10 news-shock evaluation and Signal Fusion v2."""
 
     ticker: str
     timestamp: datetime
@@ -46,6 +46,14 @@ class NewsScoreItem:
     materiality: str  # LOW | MEDIUM | HIGH
     materiality_score: float = 0.8
     event_type: str = "MACRO"
+    headline: str = ""
+    rationale: str = ""
+    source_reliability: float = 0.80
+    news_id: str = ""
+
+
+# Alias for spec and caller parity (Master Plan Section 6 M5 / M8)
+ScoredNewsItem = NewsScoreItem
 
 
 @dataclass(frozen=True, slots=True)
