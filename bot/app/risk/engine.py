@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from app.market_clock import IST
 from app.paper.common import turnover_paise
 from app.paper.fees import FeeSchedule
 from app.risk.gates import (
@@ -399,6 +400,22 @@ class RiskEngine:
         rc11_status = "BREACHED" if loss_streak >= cooldown_losses else "PASS"
         rc11_current = f"{loss_streak} consecutive"
 
+        now_d = market_state.now.astimezone(IST).date()
+        bo_days = int(cfg.get("universe.earnings_blackout_days", 1))
+        bo_syms = sorted(
+            [
+                s
+                for s, d in market_state.earnings_calendar.items()
+                if 0 <= (d - now_d).days <= bo_days
+            ]
+        )
+        rc09_current = (
+            f"{len(bo_syms)} in Blackout ({', '.join(bo_syms[:3])})"
+            if bo_syms
+            else "Clean (No Blackouts)"
+        )
+        rc09_status = "WARNING" if bo_syms else "PASS"
+
         gates: list[RiskGateCheck] = [
             RiskGateCheck(
                 id="RC-01",
@@ -468,8 +485,8 @@ class RiskEngine:
                 id="RC-09",
                 name="Earnings Blackout Gate",
                 limit="T-1 before results",
-                current="Clean (No Blackouts)",
-                status="PASS",
+                current=rc09_current,
+                status=rc09_status,
                 description="Pre-announcement blackout: block new discretionary trade entries.",
             ),
             RiskGateCheck(

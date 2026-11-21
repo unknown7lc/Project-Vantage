@@ -6,7 +6,7 @@ Plugs into app.engine.ports.Strategy protocol.
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -46,6 +46,7 @@ class VantageStrategyV1:
         self._latest_indicators: dict[str, Indicators] = {}
         self._pending_decisions: list[DecisionRecord] = []
         self._news_scores: list[NewsScoreItem] = []
+        self._earnings_calendar: dict[str, date] = {}
 
         if warmup_bars:
             self.seed_warmup(warmup_bars)
@@ -53,6 +54,10 @@ class VantageStrategyV1:
     def update_news(self, news_scores: Sequence[NewsScoreItem]) -> None:
         """Update scored financial news feed for Gate RC-10 news shock and Signal Fusion v2."""
         self._news_scores = list(news_scores)
+
+    def update_earnings_calendar(self, earnings_calendar: Mapping[str, date]) -> None:
+        """Update corporate earnings calendar for Gate RC-09 pre-announcement blackout."""
+        self._earnings_calendar = dict(earnings_calendar)
 
     def seed_warmup(self, warmup_bars: Mapping[str, Sequence[Bar]]) -> None:
         """Seed indicator calculators and history with completed 5m bars from candles_store."""
@@ -144,6 +149,7 @@ class VantageStrategyV1:
             latest_prices=latest_prices,
             daily_volumes=daily_vols,
             news_scores=list(self._news_scores),
+            earnings_calendar=dict(self._earnings_calendar),
         )
 
         # Evaluate all universe symbols that have valid indicators

@@ -312,3 +312,29 @@ class ChartCandlesResponse(BaseModel):
     indicators: ChartIndicatorsResponse
 
 
+class EarningsEventResponse(BaseModel):
+    """Quarterly earnings announcement event conforming to OpenAPI schema (WP-50)."""
+
+    id: str
+    symbol: str
+    company_name: str
+    announcement_date: str
+    fiscal_quarter: str
+    status: str
+    blackout_active: bool
+    blackout_start: str | None = None
+    blackout_end: str | None = None
+    consensus_eps: float | None = None
+    actual_eps: float | None = None
+    surprise_pct: float | None = None
+    post_earnings_move_pct: float | None = None
+    llm_summary: str | None = None
+
+
+class EarningsDetectionResponse(BaseModel):
+    """Response returned when triggering announcement detection."""
+
+    detected_count: int
+    events: list[EarningsEventResponse]
+
+
