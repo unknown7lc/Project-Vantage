@@ -75,24 +75,30 @@ def _news_item(
     sentiment_score: float = 0.65,
     sentiment_label: str = "BULLISH",
     materiality: str = "HIGH",
-    materiality_score: float = 0.90,
+    materiality_score: float | None = None,
     event_type: str = "CONTRACT_WIN",
     headline: str = "Reliance bags mega green hydrogen export contract",
     age_mins: int = 15,
     now: datetime | None = None,
+    source_reliability: float = 0.85,
 ) -> NewsScoreItem:
     ref = now or _ts()
+    if materiality_score is None:
+        mat_u = materiality.upper()
+        mat_score = 0.90 if mat_u == "HIGH" else (0.60 if mat_u == "MEDIUM" else 0.30)
+    else:
+        mat_score = materiality_score
     return NewsScoreItem(
         ticker=ticker,
         timestamp=ref - timedelta(minutes=age_mins),
         sentiment_score=sentiment_score,
         sentiment_label=sentiment_label,
         materiality=materiality,
-        materiality_score=materiality_score,
+        materiality_score=mat_score,
         event_type=event_type,
         headline=headline,
         rationale="Strong positive earnings accretive expansion deal.",
-        source_reliability=0.85,
+        source_reliability=source_reliability,
         news_id="news_rel_01",
     )
 
@@ -610,3 +616,179 @@ def test_vantage_strategy_v1_decide_integrates_news_scores():
     assert rel_dec.risk_gate_result == "PASSED"
     assert "Reliance bags major strategic deal" in rel_dec.llm_reasoning
     assert "NEWS_SENTIMENT" in rel_dec.llm_reasoning
+
+
+def test_fusion_and_rc10_timezone_awareness_safety():
+    """Ensure naive vs aware datetimes never raise TypeError in fusion or Gate RC-10."""
+    now_naive = datetime(2026, 11, 21, 10, 30)
+    now_aware = datetime(2026, 11, 21, 10, 30, tzinfo=UTC)
+
+    item_aware = _news_item(ticker="INFY", sentiment_score=0.60, age_mins=10, now=now_aware)
+    item_naive = NewsScoreItem(
+        ticker="INFY",
+        timestamp=datetime(2026, 11, 21, 10, 20),  # naive
+        sentiment_score=0.60,
+        sentiment_label="BULLISH",
+        materiality="HIGH",
+    )
+
+    cand = _cand(symbol="INFY", side=Side.BUY)
+
+    # 1. apply_signal_fusion with naive now + aware item
+    res1 = apply_signal_fusion(cand, [item_aware], {}, now_naive)
+    assert res1.passed
+    assert SignalFamily.NEWS_SENTIMENT.value in res1.confirming_families
+
+    # 2. apply_signal_fusion with aware now + naive item
+    res2 = apply_signal_fusion(cand, [item_naive], {}, now_aware)
+    assert res2.passed
+    assert SignalFamily.NEWS_SENTIMENT.value in res2.confirming_families
+
+    # 3. eval_rc10_news_shock with naive now + aware item
+    item_shock_aware = _news_item(
+        ticker="INFY",
+        sentiment_score=-0.75,
+        materiality="HIGH",
+        age_mins=10,
+        now=now_aware,
+    )
+    m_state1 = MarketRiskState(now=now_naive, news_scores=[item_shock_aware])
+    res_rc1 = eval_rc10_news_shock(cand, m_state1, {})
+    assert not res_rc1.passed
+    assert res_rc1.gate_id == "RC-10"
+
+    # 4. eval_rc10_news_shock with aware now + naive item
+    item_shock_naive = NewsScoreItem(
+        ticker="INFY",
+        timestamp=datetime(2026, 11, 21, 10, 20),
+        sentiment_score=-0.75,
+        sentiment_label="BEARISH",
+        materiality="HIGH",
+    )
+    m_state2 = MarketRiskState(now=now_aware, news_scores=[item_shock_naive])
+    res_rc2 = eval_rc10_news_shock(cand, m_state2, {})
+    assert not res_rc2.passed
+
+
+def test_fusion_sell_candidate_with_confirming_bearish_news():
+    """SELL candidates must pick strongest bearish news and scale conviction boost."""
+    now = _ts()
+    item_weak = _news_item(
+        ticker="TCS",
+        sentiment_score=-0.25,
+        sentiment_label="BEARISH",
+        materiality="LOW",
+        headline="Mild margin pressure noted",
+        age_mins=15,
+        now=now,
+    )
+    item_strong = _news_item(
+        ticker="TCS",
+        sentiment_score=-0.90,
+        sentiment_label="BEARISH",
+        materiality="HIGH",
+        headline="Major contract cancelled and guidance cut",
+        source_reliability=0.95,
+        age_mins=10,
+        now=now,
+    )
+
+    cand = _cand(symbol="TCS", side=Side.SELL, confidence=0.70)
+    res = apply_signal_fusion(cand, [item_weak, item_strong], {}, now)
+
+    assert res.passed
+    assert SignalFamily.NEWS_SENTIMENT.value in res.confirming_families
+    # Strong news magnitude (-0.90) scales boost > +0.03
+    boost = round(res.composite_confidence - res.raw_confidence, 2)
+    assert boost >= 0.08, f"Expected scaled boost >= 0.08, got {boost}"
+    assert "Major contract cancelled" in res.fusion_reasons[0]
+
+
+def test_fusion_sell_candidate_vetoed_by_bullish_shock():
+    """SELL candidates must be vetoed when high-materiality bullish news conflicts."""
+    now = _ts()
+    item_bullish = _news_item(
+        ticker="TCS",
+        sentiment_score=0.85,
+        sentiment_label="BULLISH",
+        materiality="HIGH",
+        headline="Unexpected mega-acquisition announced at premium",
+        age_mins=5,
+        now=now,
+    )
+
+    cand = _cand(symbol="TCS", side=Side.SELL, confidence=0.75)
+    res = apply_signal_fusion(cand, [item_bullish], {}, now)
+
+    assert not res.passed
+    assert "vetoes entry" in res.rejection_reason
+    assert res.composite_confidence < res.raw_confidence
+
+
+def test_fusion_simultaneous_confirming_and_mild_conflicting_news():
+    """Simultaneous confirming + mild conflicting news nets sentiment and logs both."""
+    now = _ts()
+    pos_news = _news_item(
+        ticker="INFY",
+        sentiment_score=0.75,
+        sentiment_label="BULLISH",
+        materiality="HIGH",
+        headline="Record cloud deals win in Europe",
+        age_mins=10,
+        now=now,
+    )
+    neg_news = _news_item(
+        ticker="INFY",
+        sentiment_score=-0.15,
+        sentiment_label="BEARISH",
+        materiality="LOW",
+        headline="Minor currency headwind noted by analyst",
+        age_mins=12,
+        now=now,
+    )
+
+    cand = _cand(symbol="INFY", side=Side.BUY, confidence=0.70)
+    res = apply_signal_fusion(cand, [pos_news, neg_news], {}, now)
+
+    # Does not veto because neg_news is LOW materiality
+    assert res.passed
+    assert len(res.confirming_news) == 1
+    assert len(res.conflicting_news) == 1
+
+    # Verify decision journal renders both confirming and conflicting news
+    from app.strategy.journal import format_reasoning
+    journal_text = format_reasoning(
+        reasons=cand.reasons,
+        confidence=res.composite_confidence,
+        raw_confidence=res.raw_confidence,
+        confirming_families=res.confirming_families,
+        confirming_news=res.confirming_news,
+        conflicting_news=res.conflicting_news,
+        fusion_reasons=res.fusion_reasons,
+        risk_checks=[],
+        verdict="Approved",
+    )
+    assert "Record cloud deals win in Europe" in journal_text
+    assert "Minor currency headwind noted by analyst" in journal_text
+
+
+def test_rc10_news_shock_tolerates_minor_clock_skew():
+    """Gate RC-10 must handle breaking news stamped slightly ahead of local clock."""
+    now = _ts()
+    # News stamped 5 seconds ahead of now (slight clock skew)
+    shock_future = NewsScoreItem(
+        ticker="RELIANCE",
+        timestamp=now + timedelta(seconds=5),
+        sentiment_score=-0.80,
+        sentiment_label="BEARISH",
+        materiality="HIGH",
+        headline="Breaking: CBI probe initiated",
+    )
+
+    m_state = MarketRiskState(now=now, news_scores=[shock_future])
+    res = eval_rc10_news_shock(_cand(symbol="RELIANCE", side=Side.BUY), m_state, {})
+
+    assert not res.passed
+    assert res.gate_id == "RC-10"
+    assert "Adverse news on RELIANCE 0m ago" in res.message
+    assert "CBI probe initiated" in res.message

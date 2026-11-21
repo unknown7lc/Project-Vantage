@@ -9,13 +9,20 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
 from app.paper.common import Side
 from app.risk.models import NewsScoreItem
 from app.strategy.base import SignalCandidate
+
+
+def _normalize_dt(dt: datetime) -> datetime:
+    """Normalize datetime to UTC-aware datetime to prevent TypeError on subtraction."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
 
 
 class SignalFamily(StrEnum):
@@ -106,17 +113,20 @@ def apply_signal_fusion(
     veto_on_negative = bool(config.get("strategy.fusion.veto_on_negative_news", True))
     fusion_mode = str(config.get("strategy.fusion.mode", "hybrid")).lower()
 
-    # Find news items for this ticker within the recency lookback window
+    now_utc = _normalize_dt(now)
+
+    # Find news items for this ticker within the recency lookback window (with clock-skew tolerance)
     relevant_news: list[NewsScoreItem] = []
     sym_upper = candidate.symbol.upper()
     for item in news_scores:
         if item.ticker.upper() == sym_upper:
-            age_sec = (now - item.timestamp).total_seconds()
-            if 0.0 <= age_sec <= lookback_sec:
+            item_ts = _normalize_dt(item.timestamp)
+            age_sec = (now_utc - item_ts).total_seconds()
+            if -30.0 <= age_sec <= lookback_sec:
                 relevant_news.append(item)
 
     # Sort newest first
-    relevant_news.sort(key=lambda x: x.timestamp, reverse=True)
+    relevant_news.sort(key=lambda x: _normalize_dt(x.timestamp), reverse=True)
 
     confirming_news: list[NewsScoreItem] = []
     conflicting_news: list[NewsScoreItem] = []
@@ -136,16 +146,16 @@ def apply_signal_fusion(
             elif score > 0.0 or label == "BULLISH":
                 conflicting_news.append(item)
 
-    # 1. Adverse News Veto Check (for BUYs)
-    if candidate.side is Side.BUY and conflicting_news:
-        worst_conflict = min(conflicting_news, key=lambda x: float(x.sentiment_score))
+    # 1. Adverse News Veto Check (Direction-aware for both BUY and SELL)
+    if conflicting_news:
+        worst_conflict = max(conflicting_news, key=lambda x: abs(float(x.sentiment_score)))
         worst_score = float(worst_conflict.sentiment_score)
         worst_mat = worst_conflict.materiality.upper()
         worst_mat_score = float(worst_conflict.materiality_score)
         is_severe = (
             worst_mat == "HIGH"
             or worst_mat_score >= 0.70
-            or worst_score <= -0.50
+            or abs(worst_score) >= 0.50
         )
 
         if veto_on_negative and (is_severe or worst_mat in ("HIGH", "MEDIUM")):
@@ -174,22 +184,41 @@ def apply_signal_fusion(
 
     if confirming_news:
         confirming_families.append(SignalFamily.NEWS_SENTIMENT.value)
-        best_news = max(confirming_news, key=lambda x: float(x.sentiment_score))
+        best_news = max(confirming_news, key=lambda x: abs(float(x.sentiment_score)))
         best_score = float(best_news.sentiment_score)
+        best_magnitude = abs(best_score)
         mat_mult = _materiality_multiplier(best_news.materiality, best_news.materiality_score)
         rel_mult = float(best_news.source_reliability)
 
-        # Scale boost between +0.03 and +0.15
-        boost = round(min(0.15, max(0.03, best_score * 0.12 * mat_mult * rel_mult)), 2)
-        composite_conf = min(0.95, round(raw_conf + boost, 2))
+        # Scale boost between +0.03 and +0.15 based on sentiment magnitude
+        raw_boost = best_magnitude * 0.12 * mat_mult * rel_mult
 
-        head_txt = f" \"{best_news.headline[:65]}\"" if best_news.headline else ""
-        news_reason = (
-            f"News sentiment confirmation{head_txt} (score {best_score:+.2f}, "
-            f"{best_news.materiality} materiality, {best_news.event_type}). "
-            f"Boosted confidence: {raw_conf:.2f} → {composite_conf:.2f} (+{boost:.2f})."
-        )
-        fusion_reasons.append(news_reason)
+        if conflicting_news:
+            worst_conflict = max(conflicting_news, key=lambda x: abs(float(x.sentiment_score)))
+            conflict_penalty = min(0.10, abs(float(worst_conflict.sentiment_score)) * 0.08)
+            net_adjustment = round(max(-0.20, min(0.15, raw_boost - conflict_penalty)), 2)
+            if net_adjustment >= 0.03:
+                composite_conf = min(0.95, round(raw_conf + net_adjustment, 2))
+                fusion_reasons.append(
+                    f"News sentiment confirmation with mild conflict. Net confidence adjustment: "
+                    f"{raw_conf:.2f} → {composite_conf:.2f} (+{net_adjustment:.2f})."
+                )
+            else:
+                composite_conf = max(0.30, round(raw_conf + net_adjustment, 2))
+                fusion_reasons.append(
+                    f"Conflicting news offsets news confirmation. Net confidence adjustment: "
+                    f"{raw_conf:.2f} → {composite_conf:.2f} ({net_adjustment:+.2f})."
+                )
+        else:
+            boost = round(min(0.15, max(0.03, raw_boost)), 2)
+            composite_conf = min(0.95, round(raw_conf + boost, 2))
+            head_txt = f" \"{best_news.headline[:65]}\"" if best_news.headline else ""
+            news_reason = (
+                f"News sentiment confirmation{head_txt} (score {best_score:+.2f}, "
+                f"{best_news.materiality} materiality, {best_news.event_type}). "
+                f"Boosted confidence: {raw_conf:.2f} → {composite_conf:.2f} (+{boost:.2f})."
+            )
+            fusion_reasons.append(news_reason)
     else:
         # No confirming news found
         if conflicting_news and not veto_on_negative:

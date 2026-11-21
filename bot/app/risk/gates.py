@@ -6,7 +6,7 @@ Every gate is implemented as a pure function: zero SQLAlchemy, FastAPI, or wall-
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import time
+from datetime import UTC, datetime, time
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -624,6 +624,13 @@ def eval_rc09_earnings_blackout(
     )
 
 
+def _normalize_dt(dt: datetime) -> datetime:
+    """Normalize datetime to UTC-aware datetime to prevent TypeError on subtraction."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
+
+
 # ---------------------------------------------------------------------------
 # Gate RC-10: News-Shock Breaker
 # ---------------------------------------------------------------------------
@@ -650,12 +657,13 @@ def eval_rc10_news_shock(
             message="Shorts / Exits not blocked by news shock",
         )
 
-    now = market_state.now
+    now_utc = _normalize_dt(market_state.now)
 
     for item in market_state.news_scores:
         if item.ticker.upper() == candidate.symbol.upper():
-            age = (now - item.timestamp).total_seconds()
-            if 0 <= age <= shock_window_sec:
+            item_ts = _normalize_dt(item.timestamp)
+            age = (now_utc - item_ts).total_seconds()
+            if -30.0 <= age <= shock_window_sec:
                 is_high_mat = (
                     item.materiality.upper() == "HIGH"
                     or item.materiality_score >= min_materiality
@@ -667,8 +675,9 @@ def eval_rc10_news_shock(
                 if is_high_mat and is_negative:
                     hl = getattr(item, "headline", "")
                     head_info = f": \"{hl[:60]}\"" if hl else ""
+                    age_mins = max(0, int(age / 60))
                     msg = (
-                        f"Adverse news on {candidate.symbol} {int(age / 60)}m ago{head_info} "
+                        f"Adverse news on {candidate.symbol} {age_mins}m ago{head_info} "
                         f"(score {item.sentiment_score:+.2f}) freezes new longs"
                     )
                     return GateResult(

@@ -31,6 +31,8 @@ def load_recent_news_scores(
     Converts rows into pure Python NewsScoreItem instances with zero ORM/FastAPI dependencies.
     """
     ref_time = now or datetime.now(UTC)
+    if ref_time.tzinfo is None:
+        ref_time = ref_time.replace(tzinfo=UTC)
     cutoff = ref_time - timedelta(hours=lookback_hours)
 
     stmt = (
@@ -62,10 +64,13 @@ def load_recent_news_scores(
     for r in rows:
         mat_str = normalize_materiality(r.materiality)
         mat_score = 0.90 if mat_str == "HIGH" else (0.60 if mat_str == "MEDIUM" else 0.30)
+        ts = r.published_at
+        if ts is not None and ts.tzinfo is None:
+            ts = ts.replace(tzinfo=UTC)
         items.append(
             NewsScoreItem(
                 ticker=str(r.ticker).upper(),
-                timestamp=r.published_at,
+                timestamp=ts,
                 sentiment_score=float(r.sentiment_score),
                 sentiment_label=str(r.sentiment_label).upper(),
                 materiality=mat_str,

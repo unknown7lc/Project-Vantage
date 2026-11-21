@@ -68,7 +68,7 @@ def format_reasoning(
                 f"• News [{mat} materiality, {event_type}]: \"{headline}\" "
                 f"(sentiment score: {score:+.2f})."
             )
-    elif conflicting_news:
+    if conflicting_news:
         for item in conflicting_news:
             headline = getattr(item, "headline", "") or "Adverse market report"
             score = float(getattr(item, "sentiment_score", 0.0))
@@ -77,11 +77,12 @@ def format_reasoning(
                 f"• Conflicting news [{mat} materiality]: \"{headline}\" "
                 f"(sentiment score: {score:+.2f})."
             )
-    elif fusion_reasons:
-        for fr in fusion_reasons:
-            sections.append(f"• {fr}")
-    else:
-        sections.append("• Standalone technical trigger; no recent news in window.")
+    if not confirming_news and not conflicting_news:
+        if fusion_reasons:
+            for fr in fusion_reasons:
+                sections.append(f"• {fr}")
+        else:
+            sections.append("• Standalone technical trigger; no recent news in window.")
 
     raw_val = raw_confidence if raw_confidence is not None else confidence
     if abs(raw_val - confidence) > 0.001:
