@@ -43,3 +43,4 @@ known-third-party = ["alembic"]
 "tests/**" = ["S105", "S106"]
 "alembic/versions/**" = ["E501"]  # generated DDL
 "app/news/eval_dataset.py" = ["E501"]  # benchmark financial headlines and bodies
+"app/earnings/eval_dataset.py" = ["E501"]  # benchmark financial disclosures and reports

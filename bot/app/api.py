@@ -1,5 +1,6 @@
 """WP-11: control plane routes (health, system status, config registry, audit log)."""
 
+import base64
 import hmac
 from datetime import UTC, datetime, time
 from decimal import Decimal
@@ -15,8 +16,10 @@ from app import config_service as cfg
 from app.charts_service import get_chart_candles_data
 from app.db import get_session
 from app.earnings.detector import EarningsDetector
+from app.earnings.extractor import EarningsReportExtractor
 from app.earnings.store import (
     bulk_upsert_earnings_events,
+    get_earnings_reports,
     load_active_blackouts,
     load_earnings_calendar,
     load_risk_earnings_calendar,
@@ -62,6 +65,9 @@ from app.schemas import (
     DecisionJournalEntry,
     EarningsDetectionResponse,
     EarningsEventResponse,
+    EarningsExtractRequest,
+    EarningsExtractResponse,
+    EarningsReportResponse,
     ExitAlertRequest,
     FreeTierMeters,
     HealthResponse,
@@ -988,6 +994,107 @@ def detect_earnings_announcements(
         detected_count=len(detected_events),
         events=[EarningsEventResponse(**ev.to_dict()) for ev in detected_events],
     )
+
+
+@router.get(
+    "/earnings/reports",
+    response_model=list[EarningsReportResponse],
+    summary="Quarterly corporate earnings financial statements and extracted metrics",
+    operation_id="getEarningsReports",
+    tags=["earnings"],
+)
+def get_earnings_reports_endpoint(
+    symbol: str | None = None,
+    fiscal_quarter: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    session: Session = Depends(get_session),
+) -> list[EarningsReportResponse]:
+    """Retrieve extracted quarterly financial statements and metrics for NIFTY 50 equities."""
+    reports = get_earnings_reports(
+        session=session,
+        symbol=symbol,
+        fiscal_quarter=fiscal_quarter,
+        limit=limit,
+    )
+    return [EarningsReportResponse(**r.to_dict()) for r in reports]
+
+
+@router.get(
+    "/earnings/reports/{symbol}",
+    response_model=list[EarningsReportResponse],
+    summary="Historical quarterly corporate earnings financial statements for a symbol",
+    operation_id="getEarningsReportsBySymbol",
+    tags=["earnings"],
+)
+def get_earnings_reports_by_symbol(
+    symbol: str,
+    limit: int = Query(default=20, ge=1, le=100),
+    session: Session = Depends(get_session),
+) -> list[EarningsReportResponse]:
+    """Retrieve historical quarterly corporate financial statements for a specific ticker."""
+    reports = get_earnings_reports(
+        session=session,
+        symbol=symbol,
+        limit=limit,
+    )
+    return [EarningsReportResponse(**r.to_dict()) for r in reports]
+
+
+@router.post(
+    "/earnings/extract",
+    response_model=EarningsExtractResponse,
+    summary="Forensic extraction of quarterly financial reports from text, PDF, or XBRL",
+    operation_id="extractEarningsReport",
+    tags=["earnings"],
+)
+def extract_earnings_report_endpoint(
+    payload: EarningsExtractRequest,
+    session: Session = Depends(get_session),
+) -> EarningsExtractResponse:
+    """Extract structured financial results (revenue, EBITDA, PAT, margins, YoY/QoQ) from filing."""
+    content: str | bytes = ""
+    source_type = "TEXT"
+
+    if payload.pdf_base64:
+        try:
+            content = base64.b64decode(payload.pdf_base64)
+            source_type = "PDF"
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid base64 encoded PDF payload: {e}",
+            ) from e
+    elif payload.xbrl_xml:
+        content = payload.xbrl_xml
+        source_type = "XBRL"
+    elif payload.text:
+        content = payload.text
+        source_type = "TEXT"
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Must provide at least one of 'text', 'pdf_base64', or 'xbrl_xml'",
+        )
+
+    extractor = EarningsReportExtractor()
+    report, meta = extractor.extract(
+        content=content,
+        ticker=payload.ticker,
+        quarter=payload.quarter,
+        source_type=source_type,
+        session=session,
+        use_llm=payload.use_llm,
+        save=payload.save,
+    )
+
+    return EarningsExtractResponse(
+        report=EarningsReportResponse(**report.to_dict()),
+        extraction_model=str(meta.get("extraction_model", "heuristic")),
+        elapsed_ms=float(meta.get("elapsed_ms", 0.0)),
+        fallback_used=bool(meta.get("fallback_used", False)),
+        blackout_lifted=bool(meta.get("blackout_lifted", False)),
+    )
+
 
 
 

@@ -22,6 +22,103 @@ class EarningsStatus(StrEnum):
     ANNOUNCED = "ANNOUNCED"
 
 
+class HeadlineSurprise(StrEnum):
+    """Normalized headline surprise classification for quarterly earnings."""
+
+    POSITIVE = "POSITIVE"
+    NEUTRAL = "NEUTRAL"
+    NEGATIVE = "NEGATIVE"
+
+
+@dataclass
+class EarningsReport:
+    """Detailed quarterly corporate financial statements and extracted metrics (WP-51).
+
+    Attributes:
+        id: Unique identifier for the report (e.g. 'rep_tcs_q2fy27').
+        symbol: NSE equity symbol (e.g. 'TCS').
+        fiscal_quarter: Fiscal reporting period (e.g. 'Q2 FY27').
+        report_date: Date results were filed / declared in IST.
+        revenue_cr: Revenue from operations in INR Crores.
+        ebitda_cr: Operating profit / EBITDA in INR Crores.
+        pat_cr: Profit after tax in INR Crores.
+        ebitda_margin_pct: Operating margin percentage.
+        yoy_revenue_growth_pct: Year-over-year revenue growth percentage.
+        yoy_pat_growth_pct: Year-over-year PAT growth percentage.
+        qoq_revenue_growth_pct: Quarter-over-quarter revenue growth percentage.
+        qoq_pat_growth_pct: Quarter-over-quarter PAT growth percentage.
+        eps: Reported earnings per share in INR.
+        headline_surprise: POSITIVE | NEUTRAL | NEGATIVE.
+        guidance_summary: One-sentence management commentary / guidance.
+        one_offs: List of exceptional or one-off items.
+        raw_text_snippet: Snippet of raw announcement text / filing.
+        source_url: Source filing URL or attachment reference.
+        source_type: Information medium ('PDF', 'XBRL', 'EXCHANGE_FILING', 'NEWS_TEXT').
+        extraction_model: Model used for extraction ('gemini-2.0-flash', 'heuristic').
+        event_id: Optional ID of the associated EarningsEvent.
+        created_at: Creation timestamp in UTC.
+        updated_at: Last update timestamp in UTC.
+    """
+
+    id: str
+    symbol: str
+    fiscal_quarter: str
+    report_date: date
+    revenue_cr: Decimal | float
+    ebitda_cr: Decimal | float
+    pat_cr: Decimal | float
+    ebitda_margin_pct: Decimal | float
+    yoy_revenue_growth_pct: Decimal | float
+    yoy_pat_growth_pct: Decimal | float
+    qoq_revenue_growth_pct: Decimal | float | None = None
+    qoq_pat_growth_pct: Decimal | float | None = None
+    eps: Decimal | float | None = None
+    headline_surprise: str = HeadlineSurprise.NEUTRAL.value
+    guidance_summary: str | None = None
+    one_offs: list[str] = field(default_factory=list)
+    raw_text_snippet: str | None = None
+    source_url: str | None = None
+    source_type: str = "EXCHANGE_FILING"
+    extraction_model: str | None = None
+    event_id: str | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dictionary matching OpenAPI schema."""
+        return {
+            "id": self.id,
+            "event_id": self.event_id,
+            "symbol": self.symbol,
+            "fiscal_quarter": self.fiscal_quarter,
+            "report_date": self.report_date.isoformat(),
+            "revenue_cr": float(self.revenue_cr),
+            "ebitda_cr": float(self.ebitda_cr),
+            "pat_cr": float(self.pat_cr),
+            "ebitda_margin_pct": float(self.ebitda_margin_pct),
+            "yoy_revenue_growth_pct": float(self.yoy_revenue_growth_pct),
+            "yoy_pat_growth_pct": float(self.yoy_pat_growth_pct),
+            "qoq_revenue_growth_pct": (
+                float(self.qoq_revenue_growth_pct)
+                if self.qoq_revenue_growth_pct is not None
+                else None
+            ),
+            "qoq_pat_growth_pct": (
+                float(self.qoq_pat_growth_pct)
+                if self.qoq_pat_growth_pct is not None
+                else None
+            ),
+            "eps": float(self.eps) if self.eps is not None else None,
+            "headline_surprise": self.headline_surprise,
+            "guidance_summary": self.guidance_summary,
+            "one_offs": list(self.one_offs),
+            "raw_text_snippet": self.raw_text_snippet,
+            "source_url": self.source_url,
+            "source_type": self.source_type,
+            "extraction_model": self.extraction_model,
+        }
+
+
 @dataclass
 class EarningsEvent:
     """Quarterly earnings announcement event and blackout window tracking.

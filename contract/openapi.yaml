@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.10
+  version: 0.10.11
 servers:
   - url: /api/v1
     description: Base API path
@@ -595,6 +595,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EarningsDetectionResponse'
+
+  /earnings/reports:
+    get:
+      summary: NIFTY 50 corporate quarterly earnings reports and extracted financial statements
+      operationId: getEarningsReports
+      parameters:
+        - name: symbol
+          in: query
+          schema:
+            type: string
+          description: Filter by ticker symbol
+        - name: fiscal_quarter
+          in: query
+          schema:
+            type: string
+          description: Filter by fiscal quarter (e.g. Q2 FY27)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: List of extracted quarterly financial reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsReport'
+
+  /earnings/reports/{symbol}:
+    get:
+      summary: Historical quarterly corporate financial statements for a symbol
+      operationId: getEarningsReportsBySymbol
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+          description: NSE equity ticker symbol
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Historical reports for the requested symbol
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsReport'
+
+  /earnings/extract:
+    post:
+      summary: Forensic extraction of quarterly financial reports from text, PDF, or XBRL
+      operationId: extractEarningsReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EarningsExtractRequest'
+      responses:
+        '200':
+          description: Extracted financial report with forensic metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarningsExtractResponse'
 
   /stream:
     get:
@@ -1715,6 +1793,147 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EarningsEvent'
+
+    EarningsReport:
+      type: object
+      required:
+        - id
+        - symbol
+        - fiscal_quarter
+        - report_date
+        - revenue_cr
+        - ebitda_cr
+        - pat_cr
+        - ebitda_margin_pct
+        - yoy_revenue_growth_pct
+        - yoy_pat_growth_pct
+        - headline_surprise
+      properties:
+        id:
+          type: string
+          example: "rep_tcs_q2fy27"
+        event_id:
+          type: string
+          nullable: true
+          example: "earn_tcs_03"
+        symbol:
+          type: string
+          example: "TCS"
+        fiscal_quarter:
+          type: string
+          example: "Q2 FY27"
+        report_date:
+          type: string
+          format: date
+          example: "2026-10-10"
+        revenue_cr:
+          type: number
+          example: 64259.00
+        ebitda_cr:
+          type: number
+          example: 16707.00
+        pat_cr:
+          type: number
+          example: 11909.00
+        ebitda_margin_pct:
+          type: number
+          example: 26.00
+        yoy_revenue_growth_pct:
+          type: number
+          example: 7.60
+        yoy_pat_growth_pct:
+          type: number
+          example: 5.00
+        qoq_revenue_growth_pct:
+          type: number
+          nullable: true
+          example: 2.20
+        qoq_pat_growth_pct:
+          type: number
+          nullable: true
+          example: 3.10
+        eps:
+          type: number
+          nullable: true
+          example: 32.80
+        headline_surprise:
+          type: string
+          enum: [POSITIVE, NEUTRAL, NEGATIVE]
+          example: "POSITIVE"
+        guidance_summary:
+          type: string
+          nullable: true
+          example: "Management announced interim dividend of Rs 10 per share."
+        one_offs:
+          type: array
+          items:
+            type: string
+        raw_text_snippet:
+          type: string
+          nullable: true
+        source_url:
+          type: string
+          nullable: true
+        source_type:
+          type: string
+          example: "EXCHANGE_FILING"
+        extraction_model:
+          type: string
+          nullable: true
+          example: "gemini-2.0-flash"
+
+    EarningsExtractRequest:
+      type: object
+      required:
+        - ticker
+      properties:
+        ticker:
+          type: string
+          example: "TCS"
+        text:
+          type: string
+          nullable: true
+        pdf_base64:
+          type: string
+          nullable: true
+        xbrl_xml:
+          type: string
+          nullable: true
+        quarter:
+          type: string
+          nullable: true
+          example: "Q2 FY27"
+        save:
+          type: boolean
+          default: true
+        use_llm:
+          type: boolean
+          default: true
+
+    EarningsExtractResponse:
+      type: object
+      required:
+        - report
+        - extraction_model
+        - elapsed_ms
+        - fallback_used
+        - blackout_lifted
+      properties:
+        report:
+          $ref: '#/components/schemas/EarningsReport'
+        extraction_model:
+          type: string
+          example: "gemini-2.0-flash"
+        elapsed_ms:
+          type: number
+          example: 325.4
+        fallback_used:
+          type: boolean
+          example: false
+        blackout_lifted:
+          type: boolean
+          example: true
+
 
     StreamTickEvent:
       type: object
