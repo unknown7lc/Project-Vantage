@@ -745,6 +745,7 @@ def _sync_tatamotors_report_alias(session: Session, report: EarningsReport) -> N
     now_utc = datetime.now(UTC)
 
     if existing_alias:
+        existing_alias.event_id = report.event_id or existing_alias.event_id
         existing_alias.report_date = report.report_date
         existing_alias.revenue_cr = Decimal(str(report.revenue_cr))
         existing_alias.ebitda_cr = Decimal(str(report.ebitda_cr))

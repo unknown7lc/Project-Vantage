@@ -91,3 +91,23 @@ def test_extract_text_caps_characters_and_decompression():
 def test_extract_empty_or_corrupt_pdf():
     assert extract_text_from_pdf_bytes(b"") == ""
     assert extract_text_from_pdf_bytes(b"NOT_A_PDF_RANDOM_GARBAGE") == ""
+
+
+def test_extract_text_with_hex_and_escaped_parens():
+    content = (
+        "BT\n"
+        "/F1 12 Tf\n"
+        "<54617461204d6f746f7273> Tj\n"
+        "0 -15 Td\n"
+        "[(Quarterly Result \\(Consolidated\\) ) -10 <51322046593237>] TJ\n"
+        "0 -15 Td\n"
+        "(Revenue reached Rs 101,450 crore) '\n"
+        "ET\n"
+    )
+    pdf = _synthesize_minimal_pdf(content, compress=True)
+    extracted = extract_text_from_pdf_bytes(pdf)
+
+    assert "Tata Motors" in extracted
+    assert "Quarterly Result (Consolidated)" in extracted
+    assert "Q2 FY27" in extracted
+    assert "Revenue reached Rs 101,450 crore" in extracted

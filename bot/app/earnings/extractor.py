@@ -34,6 +34,7 @@ from app.llm.prompts.earnings_extraction import (
 )
 from app.market_clock import IST
 from app.models import EarningsEvent as EarningsEventModel
+from app.models import EarningsReport as EarningsReportModel
 from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,21 @@ def _unescape_pdf_string(s: str) -> str:
     return re.sub(r"\\([0-7]{1,3})", oct_repl, s)
 
 
+def _parse_pdf_hex_string(hex_str: str) -> str:
+    """Decode PDF hexadecimal string <...>."""
+    cleaned = re.sub(r"\s+", "", hex_str)
+    if len(cleaned) % 2 != 0:
+        cleaned += "0"  # PDF spec: trailing 0 is appended if odd
+    try:
+        raw_bytes = bytes.fromhex(cleaned)
+        # Check for UTF-16 BE BOM (\xfe\xff)
+        if raw_bytes.startswith(b"\xfe\xff"):
+            return raw_bytes[2:].decode("utf-16-be", errors="ignore")
+        return raw_bytes.decode("latin-1", errors="ignore")
+    except Exception:
+        return ""
+
+
 def extract_text_from_pdf_bytes(
     pdf_bytes: bytes,
     max_pages: int = 5,
@@ -80,8 +96,8 @@ def extract_text_from_pdf_bytes(
     """Extract plain text from PDF byte streams safely within Railway RSS budget.
 
     Extracts text operators (Tj, TJ, ', ") from /FlateDecode and uncompressed streams,
-    resolving octal escapes and character kerning. Caps stream processing to max_pages
-    and text length to max_chars to strictly prevent memory exhaustion.
+    resolving octal escapes, hex strings, and character kerning. Caps stream processing
+    to max_pages and text length to max_chars to strictly prevent memory exhaustion.
     """
     if not pdf_bytes:
         return ""
@@ -108,9 +124,13 @@ def extract_text_from_pdf_bytes(
         dict_bytes = match.group(1)
         raw_stream = match.group(2)
 
-        # Decompress stream if /FlateDecode
+        # Decompress stream if /FlateDecode or raw zlib deflate
         stream_data: bytes = b""
-        if b"/FlateDecode" in dict_bytes:
+        is_deflate = (
+            b"/FlateDecode" in dict_bytes
+            or raw_stream.startswith((b"\x78\x9c", b"\x78\x01", b"\x78\xda"))
+        )
+        if is_deflate:
             try:
                 # Use zlib decompressobj to cap decompression size safely
                 dobj = zlib.decompressobj()
@@ -140,12 +160,20 @@ def extract_text_from_pdf_bytes(
         for block_match in bt_et_pattern.finditer(stream_data):
             block = block_match.group(1)
 
-            # Find Tj operators: (string) Tj
-            for tj in re.finditer(rb"\((.*?)\)\s*Tj", block, re.DOTALL):
+            # Find Tj operators: (string) Tj or <hex> Tj
+            # Uses balanced/escaped parenthesis regex to avoid truncating at \( or \)
+            tj_pat = rb"(\((?:[^()\\]|\\.)*\)|<[0-9a-fA-F\s]+>)\s*Tj"
+            for tj in re.finditer(tj_pat, block, re.DOTALL):
                 try:
-                    text_str = _unescape_pdf_string(
-                        tj.group(1).decode("latin-1", errors="ignore")
-                    )
+                    tok = tj.group(1)
+                    if tok.startswith(b"(") and tok.endswith(b")"):
+                        raw_s = tok[1:-1].decode("latin-1", errors="ignore")
+                        text_str = _unescape_pdf_string(raw_s)
+                    elif tok.startswith(b"<") and tok.endswith(b">"):
+                        raw_s = tok[1:-1].decode("latin-1", errors="ignore")
+                        text_str = _parse_pdf_hex_string(raw_s)
+                    else:
+                        continue
                     clean = text_str.strip()
                     if clean:
                         extracted_chunks.append(clean)
@@ -153,15 +181,22 @@ def extract_text_from_pdf_bytes(
                 except Exception:  # noqa: S112
                     continue
 
-            # Find TJ operators: [(str1) kern (str2) ...] TJ
+            # Find TJ operators: [(str1) kern (str2) ...] TJ or [<hex> kern ...] TJ
             for tj_arr in re.finditer(rb"\[(.*?)\]\s*TJ", block, re.DOTALL):
                 arr_content = tj_arr.group(1)
                 inner_strings: list[str] = []
-                for s_match in re.finditer(rb"\((.*?)\)", arr_content, re.DOTALL):
+                str_tok_pat = rb"(\((?:[^()\\]|\\.)*\)|<[0-9a-fA-F\s]+>)"
+                for s_match in re.finditer(str_tok_pat, arr_content, re.DOTALL):
                     try:
-                        part = _unescape_pdf_string(
-                            s_match.group(1).decode("latin-1", errors="ignore")
-                        )
+                        tok = s_match.group(1)
+                        if tok.startswith(b"(") and tok.endswith(b")"):
+                            raw_s = tok[1:-1].decode("latin-1", errors="ignore")
+                            part = _unescape_pdf_string(raw_s)
+                        elif tok.startswith(b"<") and tok.endswith(b">"):
+                            raw_s = tok[1:-1].decode("latin-1", errors="ignore")
+                            part = _parse_pdf_hex_string(raw_s)
+                        else:
+                            part = ""
                         if part:
                             inner_strings.append(part)
                     except Exception:  # noqa: S112
@@ -172,12 +207,19 @@ def extract_text_from_pdf_bytes(
                         extracted_chunks.append(joined)
                         total_chars += len(joined) + 1
 
-            # Find ' operators: (string) '
-            for quote_match in re.finditer(rb"\((.*?)\)\s*\'", block, re.DOTALL):
+            # Find ' operators: (string) ' or <hex> '
+            quote_pat = rb"(\((?:[^()\\]|\\.)*\)|<[0-9a-fA-F\s]+>)\s*\'"
+            for quote_match in re.finditer(quote_pat, block, re.DOTALL):
                 try:
-                    text_str = _unescape_pdf_string(
-                        quote_match.group(1).decode("latin-1", errors="ignore")
-                    )
+                    tok = quote_match.group(1)
+                    if tok.startswith(b"(") and tok.endswith(b")"):
+                        raw_s = tok[1:-1].decode("latin-1", errors="ignore")
+                        text_str = _unescape_pdf_string(raw_s)
+                    elif tok.startswith(b"<") and tok.endswith(b">"):
+                        raw_s = tok[1:-1].decode("latin-1", errors="ignore")
+                        text_str = _parse_pdf_hex_string(raw_s)
+                    else:
+                        continue
                     clean = text_str.strip()
                     if clean:
                         extracted_chunks.append(clean)
@@ -270,17 +312,32 @@ def extract_financials_from_xbrl(
             except ValueError:
                 return None
 
-        # Unit scale: if Lakhs divide by 100; if INR divide by 10,000,000; default Crores
-        unit_scale = 1.0
-        unit_attr = (elem.attrib.get("unitRef") or elem.attrib.get("scale") or "").lower()
-        if "lakh" in unit_attr:
-            unit_scale = 0.01
-        elif "rupee" in unit_attr or "inr" in unit_attr:
-            unit_scale = 1e-7
+        # Unit scale determination:
+        # Check explicit scale attribute first (e.g. scale="Crores", "7", "Lakhs", "5")
+        scale_attr = (elem.attrib.get("scale") or "").lower().strip()
+        unit_ref = (elem.attrib.get("unitRef") or "").lower().strip()
 
         num = parse_num(text_val)
         if num is None:
             continue
+
+        unit_scale = 1.0
+        if scale_attr:
+            if "crore" in scale_attr or scale_attr == "7":
+                unit_scale = 1e-7 if abs(num) >= 1e8 else 1.0
+            elif "lakh" in scale_attr or scale_attr == "5":
+                unit_scale = 0.01
+            elif "rupee" in scale_attr or "inr" in scale_attr or scale_attr == "0":
+                unit_scale = 1e-7 if abs(num) >= 1e7 else 1.0
+        elif unit_ref:
+            if "crore" in unit_ref:
+                unit_scale = 1.0
+            elif "lakh" in unit_ref:
+                unit_scale = 0.01
+            elif "rupee" in unit_ref or "inr" in unit_ref:
+                # Standard XBRL has unitRef="INR". If raw rupees (>= 1e7), scale to Cr.
+                # If already in Crores/scaled (< 1e7), preserve as 1.0.
+                unit_scale = 1e-7 if abs(num) >= 1e7 else 1.0
 
         val_in_cr = num * unit_scale
 
@@ -374,26 +431,28 @@ def heuristic_extract_financials(
         except Exception:
             return 0.0
 
+    _NO_END = r"(?:\d\.\d|[^.!?;\n])"
+
     # 2. Extract Revenue / Net Sales
     revenue_cr = 0.0
     rev_patterns = [
         re.compile(
-            r"\b(?:revenue|net\s+sales|total\s+revenue|gross\s+revenue|turnover|"
-            r"income\s+from\s+operations|net\s+revenue).*?"
-            r"\b(?:to|at|stood at|was|of|reached)\s*(?:rs\.?|inr|₹)?\s*"
+            rf"\b(?:revenue|net\s+sales|total\s+revenue|gross\s+revenue|turnover|"
+            rf"income\s+from\s+operations|net\s+revenue){_NO_END}{{0,120}}?"
+            r"\b(?:to|at|stood\s+at|was|of|reached|totaled)\s*(?:rs\.?|inr|₹)?\s*"
             r"([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b",
             re.IGNORECASE,
         ),
         re.compile(
             r"\b(?:revenue|net\s+sales|total\s+revenue|gross\s+revenue|turnover|"
             r"income\s+from\s+operations|net\s+revenue)\s+"
-            r"(?:of|was|stood at|at)?\s*(?:rs\.?|inr|₹)?\s*"
+            r"(?:of|was|stood\s+at|at)?\s*(?:rs\.?|inr|₹)?\s*"
             r"([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b",
             re.IGNORECASE,
         ),
         re.compile(
-            r"\b(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b.*?"
-            r"\b(?:revenue|net\s+sales)\b",
+            rf"\b(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b{_NO_END}{{0,60}}?"
+            r"\b(?:in\s+revenue|of\s+revenue|revenue|net\s+sales)\b",
             re.IGNORECASE,
         ),
     ]
@@ -409,17 +468,22 @@ def heuristic_extract_financials(
     pat_cr = 0.0
     pat_patterns = [
         re.compile(
-            r"\b(?:net\s+profit|profit\s+after\s+tax|pat|consolidated\s+pat|"
-            r"standalone\s+pat|consolidated\s+net\s+profit).*?"
-            r"\b(?:to|at|stood at|was|of|reached)\s*(?:rs\.?|inr|₹)?\s*"
+            rf"\b(?:net\s+profit|profit\s+after\s+tax|pat|consolidated\s+pat|"
+            rf"standalone\s+pat|consolidated\s+net\s+profit)\b(?!\s+(?:margin|growth)){_NO_END}{{0,120}}?"
+            r"\b(?:to|at|stood\s+at|was|of|reached|totaled)\s*(?:rs\.?|inr|₹)?\s*"
             r"([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b",
             re.IGNORECASE,
         ),
         re.compile(
             r"\b(?:net\s+profit|profit\s+after\s+tax|pat|consolidated\s+pat|"
-            r"standalone\s+pat|consolidated\s+net\s+profit)\s+"
-            r"(?:of|was|stood at|at)?\s*(?:rs\.?|inr|₹)?\s*"
+            r"standalone\s+pat|consolidated\s+net\s+profit)\b(?!\s+(?:margin|growth))\s+"
+            r"(?:of|was|stood\s+at|at)?\s*(?:rs\.?|inr|₹)?\s*"
             r"([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            rf"\b(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b{_NO_END}{{0,60}}?"
+            r"\b(?:in\s+net\s+profit|of\s+net\s+profit|net\s+profit|pat)\b",
             re.IGNORECASE,
         ),
     ]
@@ -435,14 +499,14 @@ def heuristic_extract_financials(
     ebitda_cr = 0.0
     ebitda_patterns = [
         re.compile(
-            r"\b(?:operating\s+profit|operating\s+ebitda|ebitda|core\s+operating\s+profit).*?"
-            r"\b(?:to|at|stood at|was|of|reached)\s*(?:rs\.?|inr|₹)?\s*"
+            rf"\b(?:operating\s+profit|operating\s+ebitda|ebitda|core\s+operating\s+profit)\b(?!\s+(?:margin|growth)){_NO_END}{{0,120}}?"
+            r"\b(?:to|at|stood\s+at|was|of|reached|totaled)\s*(?:rs\.?|inr|₹)?\s*"
             r"([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b",
             re.IGNORECASE,
         ),
         re.compile(
-            r"\b(?:operating\s+profit|operating\s+ebitda|ebitda|core\s+operating\s+profit)\s+"
-            r"(?:of|was|stood at|at)?\s*(?:rs\.?|inr|₹)?\s*"
+            r"\b(?:operating\s+profit|operating\s+ebitda|ebitda|core\s+operating\s+profit)\b(?!\s+(?:margin|growth))\s+"
+            r"(?:of|was|stood\s+at|at)?\s*(?:rs\.?|inr|₹)?\s*"
             r"([\d,]+(?:\.\d+)?)\s*(?:cr(?:ore)?s?)\b",
             re.IGNORECASE,
         ),
@@ -458,7 +522,7 @@ def heuristic_extract_financials(
     # 5. Extract EBITDA Margin %
     margin_pct = 0.0
     margin_match = re.search(
-        r"\b(?:ebitda\s+margin|operating\s+margin|margin).*?([\d.]+)\s*%",
+        rf"\b(?:ebitda\s+margin|operating\s+margin|margin){_NO_END}{{0,60}}?([\d.]+)\s*%",
         clean_text,
         re.IGNORECASE,
     )
@@ -468,7 +532,7 @@ def heuristic_extract_financials(
     # 6. Extract YoY Revenue Growth %
     yoy_rev_pct = 0.0
     yoy_rev_match = re.search(
-        r"\b(?:revenue|topline|sales|net\s+revenue).*?"
+        rf"\b(?:revenue|topline|sales|net\s+revenue){_NO_END}{{0,120}}?"
         r"\b(?:up|rose|grew|surged|jumped|increased|expanded|climbing|advanced|growth\s+of)\s*"
         r"(?:by)?\s*([\d.]+)\s*%\s*(?:yoy|year-on-year|year\s+on\s+year)?\b",
         clean_text,
@@ -479,7 +543,7 @@ def heuristic_extract_financials(
 
     # Check for revenue decline
     yoy_rev_down = re.search(
-        r"\b(?:revenue|sales|topline).*?"
+        rf"\b(?:revenue|sales|topline){_NO_END}{{0,120}}?"
         r"\b(?:fell|dropped|declined|down|contracted|moderated)\s*(?:by)?\s*([\d.]+)\s*%",
         clean_text,
         re.IGNORECASE,
@@ -490,7 +554,7 @@ def heuristic_extract_financials(
     # 7. Extract YoY PAT Growth %
     yoy_pat_pct = 0.0
     yoy_pat_match = re.search(
-        r"\b(?:net\s+profit|pat|profit).*?"
+        rf"\b(?:net\s+profit|\bpat\b|profit){_NO_END}{{0,120}}?"
         r"\b(?:up|rose|grew|surged|jumped|increased|expanded|climbing|advanced)\s*"
         r"(?:by)?\s*([\d.]+)\s*%\s*(?:yoy|year-on-year|year\s+on\s+year)?\b",
         clean_text,
@@ -501,7 +565,7 @@ def heuristic_extract_financials(
 
     # Check for PAT decline
     yoy_pat_down = re.search(
-        r"\b(?:net\s+profit|pat|profit).*?"
+        rf"\b(?:net\s+profit|\bpat\b|profit){_NO_END}{{0,120}}?"
         r"\b(?:fell|dropped|declined|down|contracted|slumped)\s*(?:by)?\s*([\d.]+)\s*%",
         clean_text,
         re.IGNORECASE,
@@ -523,7 +587,7 @@ def heuristic_extract_financials(
     # 9. Extract EPS
     eps: float | None = None
     eps_match = re.search(
-        r"\b(?:eps|earning[s]?\s+per\s+share).*?(?:rs\.?|inr|₹)?\s*([\d.]+)\b",
+        rf"\b(?:eps|earning[s]?\s+per\s+share){_NO_END}{{0,60}}?(?:rs\.?|inr|₹)?\s*(-?[\d.]+)\b",
         clean_text,
         re.IGNORECASE,
     )
@@ -813,6 +877,24 @@ class EarningsReportExtractor:
 
         # Database persistence and Gate RC-09 blackout lifting
         if save and session is not None:
+            symbols_to_check = [report.symbol]
+            if report.symbol == "TMPV":
+                symbols_to_check.append("TATAMOTORS")
+            elif report.symbol == "TATAMOTORS":
+                symbols_to_check.append("TMPV")
+
+            if not report.event_id:
+                matching_event = (
+                    session.query(EarningsEventModel)
+                    .filter(
+                        EarningsEventModel.symbol.in_(symbols_to_check),
+                        EarningsEventModel.fiscal_quarter == report.fiscal_quarter,
+                    )
+                    .first()
+                )
+                if matching_event:
+                    report.event_id = matching_event.id
+
             db_report = upsert_earnings_report(session, report)
             meta["saved_id"] = db_report.id
 
@@ -853,10 +935,10 @@ class EarningsReportExtractor:
 
                 if report.eps is not None:
                     event.actual_eps = report.eps
-                    if event.consensus_eps is not None and float(event.consensus_eps) > 0:
+                    if event.consensus_eps is not None and float(event.consensus_eps) != 0.0:
                         c_eps = float(event.consensus_eps)
                         a_eps = float(report.eps)
-                        event.surprise_pct = to_decimal_2(((a_eps - c_eps) / c_eps) * 100.0)
+                        event.surprise_pct = to_decimal_2(((a_eps - c_eps) / abs(c_eps)) * 100.0)
 
                 # Synthesize evidence summary
                 summary_parts = [
@@ -869,6 +951,12 @@ class EarningsReportExtractor:
                 event.llm_summary = "; ".join(summary_parts)
                 event.updated_at = datetime.now(UTC)
                 report.event_id = event.id
+
+                # Ensure earnings_reports row in DB has event_id linked
+                session.query(EarningsReportModel).filter(
+                    EarningsReportModel.symbol.in_(symbols_to_check),
+                    EarningsReportModel.fiscal_quarter == report.fiscal_quarter,
+                ).update({"event_id": event.id}, synchronize_session="fetch")
 
                 if was_active:
                     lifted = True

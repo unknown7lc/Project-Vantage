@@ -82,6 +82,53 @@ def test_extractor_with_text_and_blackout_lift():
     assert float(ev_row.surprise_pct) == 9.33
     assert "Revenue: ₹64259.00 Cr" in ev_row.llm_summary
 
+    # 4. Verify report has event_id linked in Postgres store
+    saved_rep = get_latest_earnings_report(session, "TCS")
+    assert saved_rep is not None
+    assert saved_rep.event_id == "earn_tcs_test"
+
+
+def test_extractor_negative_consensus_eps_surprise():
+    session = _create_sqlite_session()
+
+    event = EarningsEvent(
+        id="earn_loss_test",
+        symbol="TATASTEEL",
+        company_name="Tata Steel Ltd",
+        announcement_date=date(2026, 11, 22),
+        fiscal_quarter="Q2 FY27",
+        status=EarningsStatus.BLACKOUT_ACTIVE.value,
+        blackout_active=True,
+        consensus_eps=-4.00,
+    )
+    upsert_earnings_event(session, event)
+    session.commit()
+
+    text = (
+        "Tata Steel reports Q2 FY27: Revenue from operations stood at Rs 53,905 crore. "
+        "PAT was Rs 759 crore. Basic EPS was Rs -1.00."
+    )
+    extractor = EarningsReportExtractor()
+    report, meta = extractor.extract(
+        content=text,
+        ticker="TATASTEEL",
+        quarter="Q2 FY27",
+        session=session,
+        use_llm=False,
+        save=True,
+    )
+
+    ev_row = session.query(EarningsEventModel).filter_by(id="earn_loss_test").one()
+    assert ev_row.status == EarningsStatus.ANNOUNCED.value
+    assert ev_row.blackout_active is False
+    assert float(ev_row.actual_eps) == -1.00
+    # Surprise: ((-1.00 - (-4.00)) / abs(-4.00)) * 100 = (3.00 / 4.00) * 100 = +75.00%
+    assert float(ev_row.surprise_pct) == 75.00
+
+    saved_rep = get_latest_earnings_report(session, "TATASTEEL")
+    assert saved_rep is not None
+    assert saved_rep.event_id == "earn_loss_test"
+
 
 def test_extractor_with_pdf_bytes():
     session = _create_sqlite_session()

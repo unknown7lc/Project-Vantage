@@ -52,3 +52,41 @@ def test_extract_xbrl_unit_scale_conversion():
 def test_extract_invalid_or_non_xbrl():
     assert extract_financials_from_xbrl("<root><empty>value</empty></root>") is None
     assert extract_financials_from_xbrl("NOT_XML") is None
+
+
+def test_extract_xbrl_unit_ref_inr_with_scale_crores():
+    # SEBI/BSE filings with unitRef="INR" and scale="Crores" or scale="7"
+    xbrl_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <xbrl>
+        <Symbol>RELIANCE</Symbol>
+        <FiscalQuarter>Q2 FY27</FiscalQuarter>
+        <RevenueFromOperations unitRef="INR" scale="Crores">235481.00</RevenueFromOperations>
+        <ProfitLossAfterTax unitRef="INR" scale="Crores">19850.00</ProfitLossAfterTax>
+        <BasicEarningsLossPerShare>29.36</BasicEarningsLossPerShare>
+    </xbrl>
+    """
+    res = extract_financials_from_xbrl(xbrl_xml)
+    assert res is not None
+    assert res.ticker == "RELIANCE"
+    assert res.revenue_cr == 235481.00
+    assert res.pat_cr == 19850.00
+    assert res.eps == 29.36
+
+
+def test_extract_xbrl_raw_rupees_scale():
+    # Raw rupee value in XBRL without scale attribute (>= 1e7)
+    xbrl_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <xbrl>
+        <Symbol>INFY</Symbol>
+        <FiscalQuarter>Q2 FY27</FiscalQuarter>
+        <RevenueFromOperations unitRef="INR">409860000000.00</RevenueFromOperations>
+        <ProfitLossAfterTax unitRef="INR">65060000000.00</ProfitLossAfterTax>
+        <BasicEarningsLossPerShare>15.70</BasicEarningsLossPerShare>
+    </xbrl>
+    """
+    res = extract_financials_from_xbrl(xbrl_xml)
+    assert res is not None
+    assert res.ticker == "INFY"
+    assert res.revenue_cr == 40986.00
+    assert res.pat_cr == 6506.00
+    assert res.eps == 15.70
