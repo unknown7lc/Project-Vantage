@@ -21,6 +21,8 @@ matching this schema:
   "yoy_revenue_growth_pct": float (YoY percentage change),
   "yoy_pat_growth_pct": float (YoY percentage change),
   "qoq_revenue_growth_pct": float or null,
+  "qoq_pat_growth_pct": float or null,
+  "eps": float (reported Basic EPS in INR) or null,
   "guidance_summary": "One sentence summary of management guidance" or null,
   "one_offs": ["List of exceptional items if any"],
   "headline_surprise": "positive" | "neutral" | "negative"
@@ -41,11 +43,15 @@ class EarningsExtractionResult(BaseModel):
     yoy_revenue_growth_pct: float = Field(description="YoY revenue growth %")
     yoy_pat_growth_pct: float = Field(description="YoY PAT growth %")
     qoq_revenue_growth_pct: float | None = None
+    qoq_pat_growth_pct: float | None = None
+    eps: float | None = None
     guidance_summary: str | None = None
     one_offs: list[str] = Field(default_factory=list)
     headline_surprise: Literal["positive", "neutral", "negative"] = "neutral"
 
 
-def format_earnings_prompt(ticker: str, text: str) -> str:
+def format_earnings_prompt(ticker: str, text: str, quarter: str | None = None) -> str:
     """Formats corporate announcement text into an earnings extraction prompt."""
-    return f"Company Ticker: {ticker}\n\nFiling Text:\n{text[:4000]}"
+    quarter_hint = f"Expected Period: {quarter}\n" if quarter else ""
+    return f"Company Ticker: {ticker}\n{quarter_hint}\nFiling Text:\n{text[:6000]}"
+

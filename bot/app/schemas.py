@@ -338,3 +338,59 @@ class EarningsDetectionResponse(BaseModel):
     events: list[EarningsEventResponse]
 
 
+class EarningsReportResponse(BaseModel):
+    """Detailed quarterly financial statements and extracted metrics (WP-51)."""
+
+    id: str
+    event_id: str | None = None
+    symbol: str
+    fiscal_quarter: str
+    report_date: str
+    revenue_cr: float
+    ebitda_cr: float
+    pat_cr: float
+    ebitda_margin_pct: float
+    yoy_revenue_growth_pct: float
+    yoy_pat_growth_pct: float
+    qoq_revenue_growth_pct: float | None = None
+    qoq_pat_growth_pct: float | None = None
+    eps: float | None = None
+    headline_surprise: str
+    guidance_summary: str | None = None
+    one_offs: list[str] = Field(default_factory=list)
+    raw_text_snippet: str | None = None
+    source_url: str | None = None
+    source_type: str = "EXCHANGE_FILING"
+    extraction_model: str | None = None
+
+
+class EarningsReportListResponse(BaseModel):
+    """Response returned when fetching earnings reports."""
+
+    count: int
+    reports: list[EarningsReportResponse]
+
+
+class EarningsExtractRequest(BaseModel):
+    """Request payload for extracting quarterly financials from filing/announcement."""
+
+    ticker: str
+    text: str | None = None
+    pdf_base64: str | None = None
+    xbrl_xml: str | None = None
+    quarter: str | None = None
+    save: bool = True
+    use_llm: bool = True
+
+
+class EarningsExtractResponse(BaseModel):
+    """Result of quarterly report forensic extraction."""
+
+    report: EarningsReportResponse
+    extraction_model: str
+    elapsed_ms: float
+    fallback_used: bool
+    blackout_lifted: bool
+
+
+

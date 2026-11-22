@@ -15,9 +15,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.earnings.calendar import build_risk_earnings_calendar
-from app.earnings.models import EarningsEvent, EarningsStatus
+from app.earnings.models import (
+    EarningsEvent,
+    EarningsReport,
+    EarningsStatus,
+)
 from app.market_clock import IST
 from app.models import EarningsEvent as EarningsEventModel
+from app.models import EarningsReport as EarningsReportModel
 
 DEFAULT_EARNINGS_SEED: list[dict[str, Any]] = [
     {
@@ -244,6 +249,157 @@ DEFAULT_EARNINGS_SEED: list[dict[str, Any]] = [
         ),
     },
 ]
+
+DEFAULT_REPORTS_SEED: list[dict[str, Any]] = [
+    {
+        "id": "rep_sbin_q2fy27",
+        "event_id": "earn_sbin_09",
+        "symbol": "SBIN",
+        "fiscal_quarter": "Q2 FY27",
+        "report_date": date(2026, 10, 28),
+        "revenue_cr": 112450.00,
+        "ebitda_cr": 28120.00,
+        "pat_cr": 18331.00,
+        "ebitda_margin_pct": 25.01,
+        "yoy_revenue_growth_pct": 14.20,
+        "yoy_pat_growth_pct": 12.80,
+        "qoq_revenue_growth_pct": 3.40,
+        "qoq_pat_growth_pct": 4.10,
+        "eps": 22.45,
+        "headline_surprise": "POSITIVE",
+        "guidance_summary": (
+            "Net interest margin sustained above 3.30%; loan slippages fell 18% YoY."
+        ),
+        "one_offs": [],
+        "source_type": "EXCHANGE_FILING",
+        "extraction_model": "gemini-2.0-flash",
+    },
+    {
+        "id": "rep_tatasteel_q2fy27",
+        "event_id": "earn_ts_10",
+        "symbol": "TATASTEEL",
+        "fiscal_quarter": "Q2 FY27",
+        "report_date": date(2026, 10, 24),
+        "revenue_cr": 53905.00,
+        "ebitda_cr": 6240.00,
+        "pat_cr": 759.00,
+        "ebitda_margin_pct": 11.58,
+        "yoy_revenue_growth_pct": -3.20,
+        "yoy_pat_growth_pct": -23.50,
+        "qoq_revenue_growth_pct": -1.80,
+        "qoq_pat_growth_pct": -15.40,
+        "eps": 1.42,
+        "headline_surprise": "NEGATIVE",
+        "guidance_summary": (
+            "European delivery realizations contracted 7% QoQ; Port Talbot overheads booked."
+        ),
+        "one_offs": ["Port Talbot restructuring charges: ₹340 Cr"],
+        "source_type": "EXCHANGE_FILING",
+        "extraction_model": "gemini-2.0-flash",
+    },
+    {
+        "id": "rep_bhartiartl_q2fy27",
+        "event_id": "earn_airtel_11",
+        "symbol": "BHARTIARTL",
+        "fiscal_quarter": "Q2 FY27",
+        "report_date": date(2026, 10, 20),
+        "revenue_cr": 41340.00,
+        "ebitda_cr": 21840.00,
+        "pat_cr": 3593.00,
+        "ebitda_margin_pct": 52.83,
+        "yoy_revenue_growth_pct": 11.90,
+        "yoy_pat_growth_pct": 168.00,
+        "qoq_revenue_growth_pct": 2.50,
+        "qoq_pat_growth_pct": 14.80,
+        "eps": 7.40,
+        "headline_surprise": "POSITIVE",
+        "guidance_summary": (
+            "India mobile ARPU climbed to ₹211/month; cloud connectivity grew 20%+ YoY."
+        ),
+        "one_offs": [],
+        "source_type": "EXCHANGE_FILING",
+        "extraction_model": "gemini-2.0-flash",
+    },
+    {
+        "id": "rep_maruti_q2fy27",
+        "event_id": "earn_ms_12",
+        "symbol": "MARUTI",
+        "fiscal_quarter": "Q2 FY27",
+        "report_date": date(2026, 10, 18),
+        "revenue_cr": 37202.00,
+        "ebitda_cr": 4417.00,
+        "pat_cr": 3069.00,
+        "ebitda_margin_pct": 11.87,
+        "yoy_revenue_growth_pct": 0.40,
+        "yoy_pat_growth_pct": -17.40,
+        "qoq_revenue_growth_pct": 1.20,
+        "qoq_pat_growth_pct": -5.20,
+        "eps": 118.20,
+        "headline_surprise": "NEUTRAL",
+        "guidance_summary": (
+            "SUV portfolio share cushioned small-car softness; gross margin expanded 95 bps."
+        ),
+        "one_offs": [],
+        "source_type": "EXCHANGE_FILING",
+        "extraction_model": "gemini-2.0-flash",
+    },
+    {
+        "id": "rep_itc_q2fy27",
+        "event_id": "earn_itc_13",
+        "symbol": "ITC",
+        "fiscal_quarter": "Q2 FY27",
+        "report_date": date(2026, 10, 15),
+        "revenue_cr": 19328.00,
+        "ebitda_cr": 6335.00,
+        "pat_cr": 5078.00,
+        "ebitda_margin_pct": 32.78,
+        "yoy_revenue_growth_pct": 8.50,
+        "yoy_pat_growth_pct": 3.10,
+        "qoq_revenue_growth_pct": 1.80,
+        "qoq_pat_growth_pct": 2.20,
+        "eps": 4.02,
+        "headline_surprise": "NEUTRAL",
+        "guidance_summary": (
+            "Cigarette volume grew 3%; hotels demerger cleared regulatory threshold."
+        ),
+        "one_offs": [],
+        "source_type": "EXCHANGE_FILING",
+        "extraction_model": "gemini-2.0-flash",
+    },
+]
+
+
+def _orm_to_domain_report(row: EarningsReportModel) -> EarningsReport:
+    """Map SQLAlchemy ORM row to pure Python EarningsReport domain dataclass."""
+    return EarningsReport(
+        id=row.id,
+        event_id=row.event_id,
+        symbol=row.symbol,
+        fiscal_quarter=row.fiscal_quarter,
+        report_date=row.report_date,
+        revenue_cr=float(row.revenue_cr),
+        ebitda_cr=float(row.ebitda_cr),
+        pat_cr=float(row.pat_cr),
+        ebitda_margin_pct=float(row.ebitda_margin_pct),
+        yoy_revenue_growth_pct=float(row.yoy_revenue_growth_pct),
+        yoy_pat_growth_pct=float(row.yoy_pat_growth_pct),
+        qoq_revenue_growth_pct=(
+            float(row.qoq_revenue_growth_pct) if row.qoq_revenue_growth_pct is not None else None
+        ),
+        qoq_pat_growth_pct=(
+            float(row.qoq_pat_growth_pct) if row.qoq_pat_growth_pct is not None else None
+        ),
+        eps=float(row.eps) if row.eps is not None else None,
+        headline_surprise=row.headline_surprise,
+        guidance_summary=row.guidance_summary,
+        one_offs=list(row.one_offs) if isinstance(row.one_offs, list) else [],
+        raw_text_snippet=row.raw_text_snippet,
+        source_url=row.source_url,
+        source_type=row.source_type,
+        extraction_model=row.extraction_model,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
 
 
 def _orm_to_domain(row: EarningsEventModel) -> EarningsEvent:
@@ -476,6 +632,240 @@ def seed_default_earnings(session: Session) -> int:
             llm_summary=data["llm_summary"],
         )
         upsert_earnings_event(session, ev)
+        count += 1
+    session.flush()
+    session.commit()
+    return count
+
+
+def upsert_earnings_report(session: Session, report: EarningsReport) -> EarningsReport:
+    """Insert or update a quarterly corporate report based on (symbol, fiscal_quarter) or id."""
+    sym = report.symbol.upper()
+    existing = session.execute(
+        select(EarningsReportModel).where(
+            (
+                (EarningsReportModel.symbol == sym)
+                & (EarningsReportModel.fiscal_quarter == report.fiscal_quarter)
+            )
+            | (EarningsReportModel.id == report.id)
+        )
+    ).scalar_one_or_none()
+
+    now_utc = datetime.now(UTC)
+
+    if existing:
+        existing.event_id = report.event_id or existing.event_id
+        existing.report_date = report.report_date
+        existing.revenue_cr = Decimal(str(report.revenue_cr))
+        existing.ebitda_cr = Decimal(str(report.ebitda_cr))
+        existing.pat_cr = Decimal(str(report.pat_cr))
+        existing.ebitda_margin_pct = Decimal(str(report.ebitda_margin_pct))
+        existing.yoy_revenue_growth_pct = Decimal(str(report.yoy_revenue_growth_pct))
+        existing.yoy_pat_growth_pct = Decimal(str(report.yoy_pat_growth_pct))
+        if report.qoq_revenue_growth_pct is not None:
+            existing.qoq_revenue_growth_pct = Decimal(str(report.qoq_revenue_growth_pct))
+        if report.qoq_pat_growth_pct is not None:
+            existing.qoq_pat_growth_pct = Decimal(str(report.qoq_pat_growth_pct))
+        if report.eps is not None:
+            existing.eps = Decimal(str(report.eps))
+        existing.headline_surprise = report.headline_surprise
+        if report.guidance_summary is not None:
+            existing.guidance_summary = report.guidance_summary
+        if report.one_offs:
+            existing.one_offs = list(report.one_offs)
+        if report.raw_text_snippet is not None:
+            existing.raw_text_snippet = report.raw_text_snippet
+        if report.source_url is not None:
+            existing.source_url = report.source_url
+        existing.source_type = report.source_type
+        if report.extraction_model is not None:
+            existing.extraction_model = report.extraction_model
+        existing.updated_at = now_utc
+        row = existing
+    else:
+        row = EarningsReportModel(
+            id=report.id,
+            event_id=report.event_id,
+            symbol=sym,
+            fiscal_quarter=report.fiscal_quarter,
+            report_date=report.report_date,
+            revenue_cr=Decimal(str(report.revenue_cr)),
+            ebitda_cr=Decimal(str(report.ebitda_cr)),
+            pat_cr=Decimal(str(report.pat_cr)),
+            ebitda_margin_pct=Decimal(str(report.ebitda_margin_pct)),
+            yoy_revenue_growth_pct=Decimal(str(report.yoy_revenue_growth_pct)),
+            yoy_pat_growth_pct=Decimal(str(report.yoy_pat_growth_pct)),
+            qoq_revenue_growth_pct=(
+                Decimal(str(report.qoq_revenue_growth_pct))
+                if report.qoq_revenue_growth_pct is not None
+                else None
+            ),
+            qoq_pat_growth_pct=(
+                Decimal(str(report.qoq_pat_growth_pct))
+                if report.qoq_pat_growth_pct is not None
+                else None
+            ),
+            eps=Decimal(str(report.eps)) if report.eps is not None else None,
+            headline_surprise=report.headline_surprise,
+            guidance_summary=report.guidance_summary,
+            one_offs=list(report.one_offs) if report.one_offs else [],
+            raw_text_snippet=report.raw_text_snippet,
+            source_url=report.source_url,
+            source_type=report.source_type,
+            extraction_model=report.extraction_model,
+            created_at=now_utc,
+            updated_at=now_utc,
+        )
+        session.add(row)
+
+    session.flush()
+
+    # Alias sync: TMPV <-> TATAMOTORS
+    _sync_tatamotors_report_alias(session, report)
+
+    return _orm_to_domain_report(row)
+
+
+def _sync_tatamotors_report_alias(session: Session, report: EarningsReport) -> None:
+    """Ensure TMPV and TATAMOTORS share synchronized earnings report state."""
+    sym = report.symbol.upper()
+    if sym not in ("TMPV", "TATAMOTORS"):
+        return
+
+    alias_sym = "TATAMOTORS" if sym == "TMPV" else "TMPV"
+    alias_id = f"rep_{alias_sym.lower()}_{report.fiscal_quarter.lower().replace(' ', '')}"
+
+    existing_alias = session.execute(
+        select(EarningsReportModel).where(
+            (EarningsReportModel.symbol == alias_sym)
+            & (EarningsReportModel.fiscal_quarter == report.fiscal_quarter)
+        )
+    ).scalar_one_or_none()
+
+    now_utc = datetime.now(UTC)
+
+    if existing_alias:
+        existing_alias.event_id = report.event_id or existing_alias.event_id
+        existing_alias.report_date = report.report_date
+        existing_alias.revenue_cr = Decimal(str(report.revenue_cr))
+        existing_alias.ebitda_cr = Decimal(str(report.ebitda_cr))
+        existing_alias.pat_cr = Decimal(str(report.pat_cr))
+        existing_alias.ebitda_margin_pct = Decimal(str(report.ebitda_margin_pct))
+        existing_alias.yoy_revenue_growth_pct = Decimal(str(report.yoy_revenue_growth_pct))
+        existing_alias.yoy_pat_growth_pct = Decimal(str(report.yoy_pat_growth_pct))
+        if report.qoq_revenue_growth_pct is not None:
+            existing_alias.qoq_revenue_growth_pct = Decimal(str(report.qoq_revenue_growth_pct))
+        if report.qoq_pat_growth_pct is not None:
+            existing_alias.qoq_pat_growth_pct = Decimal(str(report.qoq_pat_growth_pct))
+        if report.eps is not None:
+            existing_alias.eps = Decimal(str(report.eps))
+        existing_alias.headline_surprise = report.headline_surprise
+        existing_alias.guidance_summary = report.guidance_summary
+        existing_alias.one_offs = list(report.one_offs) if report.one_offs else []
+        existing_alias.updated_at = now_utc
+    else:
+        alias_row = EarningsReportModel(
+            id=alias_id,
+            event_id=report.event_id,
+            symbol=alias_sym,
+            fiscal_quarter=report.fiscal_quarter,
+            report_date=report.report_date,
+            revenue_cr=Decimal(str(report.revenue_cr)),
+            ebitda_cr=Decimal(str(report.ebitda_cr)),
+            pat_cr=Decimal(str(report.pat_cr)),
+            ebitda_margin_pct=Decimal(str(report.ebitda_margin_pct)),
+            yoy_revenue_growth_pct=Decimal(str(report.yoy_revenue_growth_pct)),
+            yoy_pat_growth_pct=Decimal(str(report.yoy_pat_growth_pct)),
+            qoq_revenue_growth_pct=(
+                Decimal(str(report.qoq_revenue_growth_pct))
+                if report.qoq_revenue_growth_pct is not None
+                else None
+            ),
+            qoq_pat_growth_pct=(
+                Decimal(str(report.qoq_pat_growth_pct))
+                if report.qoq_pat_growth_pct is not None
+                else None
+            ),
+            eps=Decimal(str(report.eps)) if report.eps is not None else None,
+            headline_surprise=report.headline_surprise,
+            guidance_summary=report.guidance_summary,
+            one_offs=list(report.one_offs) if report.one_offs else [],
+            raw_text_snippet=report.raw_text_snippet,
+            source_url=report.source_url,
+            source_type=report.source_type,
+            extraction_model=report.extraction_model,
+            created_at=now_utc,
+            updated_at=now_utc,
+        )
+        session.add(alias_row)
+
+    session.flush()
+
+
+def get_earnings_reports(
+    session: Session,
+    symbol: str | None = None,
+    fiscal_quarter: str | None = None,
+    limit: int = 50,
+) -> list[EarningsReport]:
+    """Retrieve quarterly earnings reports filtered by symbol and/or quarter."""
+    # Auto-seed if empty
+    has_rows = session.execute(select(EarningsReportModel.id).limit(1)).scalar_one_or_none()
+    if has_rows is None:
+        seed_default_reports(session)
+
+    stmt = select(EarningsReportModel).order_by(EarningsReportModel.report_date.desc())
+
+    if symbol:
+        sym = symbol.strip().upper()
+        if sym in ("TMPV", "TATAMOTORS"):
+            stmt = stmt.where(EarningsReportModel.symbol.in_(["TMPV", "TATAMOTORS"]))
+        else:
+            stmt = stmt.where(EarningsReportModel.symbol == sym)
+
+    if fiscal_quarter:
+        stmt = stmt.where(EarningsReportModel.fiscal_quarter == fiscal_quarter.strip().upper())
+
+    stmt = stmt.limit(limit)
+    rows = session.execute(stmt).scalars().all()
+    return [_orm_to_domain_report(r) for r in rows]
+
+
+def get_latest_earnings_report(
+    session: Session,
+    symbol: str,
+) -> EarningsReport | None:
+    """Retrieve the most recent earnings report for a given stock symbol."""
+    reports = get_earnings_reports(session, symbol=symbol, limit=1)
+    return reports[0] if reports else None
+
+
+def seed_default_reports(session: Session) -> int:
+    """Seed initial corporate earnings reports for NIFTY 50 if table is empty."""
+    count = 0
+    for data in DEFAULT_REPORTS_SEED:
+        rep = EarningsReport(
+            id=data["id"],
+            event_id=data["event_id"],
+            symbol=data["symbol"],
+            fiscal_quarter=data["fiscal_quarter"],
+            report_date=data["report_date"],
+            revenue_cr=data["revenue_cr"],
+            ebitda_cr=data["ebitda_cr"],
+            pat_cr=data["pat_cr"],
+            ebitda_margin_pct=data["ebitda_margin_pct"],
+            yoy_revenue_growth_pct=data["yoy_revenue_growth_pct"],
+            yoy_pat_growth_pct=data["yoy_pat_growth_pct"],
+            qoq_revenue_growth_pct=data.get("qoq_revenue_growth_pct"),
+            qoq_pat_growth_pct=data.get("qoq_pat_growth_pct"),
+            eps=data.get("eps"),
+            headline_surprise=data["headline_surprise"],
+            guidance_summary=data["guidance_summary"],
+            one_offs=data.get("one_offs", []),
+            source_type=data["source_type"],
+            extraction_model=data["extraction_model"],
+        )
+        upsert_earnings_report(session, rep)
         count += 1
     session.flush()
     session.commit()

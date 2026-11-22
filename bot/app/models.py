@@ -489,4 +489,46 @@ class EarningsEvent(Base):
     updated_at: Mapped[datetime] = TsCol(default=utcnow)
 
 
+# ---------------------------------------------------------------------- earnings reports (WP-51)
+
+
+class EarningsReport(Base):
+    """Detailed quarterly corporate financial statements and extracted metrics (WP-51)."""
+
+    __tablename__ = "earnings_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "headline_surprise IN ('POSITIVE', 'NEUTRAL', 'NEGATIVE')",
+            name="ck_earnings_reports_headline_surprise",
+        ),
+        UniqueConstraint(
+            "symbol", "fiscal_quarter", name="uq_earnings_reports_symbol_fiscal_quarter"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    event_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    fiscal_quarter: Mapped[str] = mapped_column(String(32))
+    report_date: Mapped[date] = mapped_column(Date, index=True)
+    revenue_cr: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    ebitda_cr: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    pat_cr: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    ebitda_margin_pct: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    yoy_revenue_growth_pct: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    yoy_pat_growth_pct: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    qoq_revenue_growth_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    qoq_pat_growth_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    eps: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    headline_surprise: Mapped[str] = mapped_column(String(16), default="NEUTRAL")
+    guidance_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    one_offs: Mapped[Any | None] = mapped_column(JSON, nullable=True)
+    raw_text_snippet: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(32), default="EXCHANGE_FILING")
+    extraction_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = TsCol(default=utcnow)
+    updated_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
 

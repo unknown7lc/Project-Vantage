@@ -3,6 +3,15 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.11] - 2026-11-22
+### Added
+- `GET /api/v1/earnings/reports` - list quarterly corporate financial reports and extracted fundamentals (revenue, EBITDA, PAT, margins, YoY/QoQ).
+- `GET /api/v1/earnings/reports/{symbol}` - historical quarterly financial statement records for a specific NIFTY 50 ticker.
+- `POST /api/v1/earnings/extract` - forensic financial statement extraction from text disclosures, stream-capped PDF bytes, or MCA/SEBI Ind-AS XBRL/XML filings.
+- Schemas `EarningsReport`, `EarningsExtractRequest`, and `EarningsExtractResponse`.
+- Pure-Python streaming PDF text extractor with 2 MB memory cap complying with Railway Serverless <= 250 MB RSS budget.
+- Automatic Gate RC-09 blackout lifting and EPS surprise calculation when quarterly financial statements are extracted and saved.
+
 ## [v0.10.10] - 2026-11-21
 ### Added
 - `POST /api/v1/earnings/detect` - automated/manual scanning of corporate news and exchange filings to detect scheduled board meetings and declared quarterly results.
