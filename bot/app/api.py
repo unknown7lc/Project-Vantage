@@ -765,10 +765,25 @@ def get_risk_metrics(
     if sod_equity <= 0:
         sod_equity = acct.starting_capital_paise
 
+    recent_trades = list(acct.closed_trades)
+    if not recent_trades:
+        db_trades = list(
+            session.scalars(
+                select(Trade)
+                .where(Trade.profile_id == profile_id)
+                .order_by(Trade.closed_at.desc())
+                .limit(50)
+            ).all()
+        )
+        db_trades.reverse()
+        recent_trades = db_trades
+
     portfolio = PortfolioRiskContext.from_account(
         acct,
         daily_realized_pnl_paise=today_realized_paise,
         start_of_day_equity_paise=sod_equity,
+        closed_trades=recent_trades,
+        as_of=now,
     )
     blackout_days = int(entries.get("universe.earnings_blackout_days", 1))
     as_of_date = now.astimezone(IST).date()

@@ -12,7 +12,7 @@ keeps the next-bar rule of D-023. Not built yet: TIME_STOP and MAX_HOLD (swing i
 import logging
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Self
 
@@ -32,6 +32,7 @@ from app.paper.broker import PaperBroker
 from app.paper.common import ExitReason, Horizon, Side
 from app.paper.fills import Bar, FillModel
 from app.paper.slippage import SlippageModel
+from app.risk.models import extract_trade_closed_at, extract_trade_pnl
 
 log = logging.getLogger(__name__)
 
@@ -179,11 +180,15 @@ def _is_decision_time(local: datetime, timeframe: str) -> bool:
 
 def compute_session_pnl(account: PaperAccount, now: datetime) -> tuple[int, int]:
     """Compute (daily_realized_pnl_paise, start_of_day_equity_paise) for the session."""
-    today_date = now.astimezone(IST).date()
+    now_aware = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+    today_date = now_aware.astimezone(IST).date()
     daily_realized = sum(
-        getattr(t, "net_pnl_paise", getattr(t, "realized_pnl_paise", 0))
+        extract_trade_pnl(t)
         for t in getattr(account, "closed_trades", ())
-        if hasattr(t, "closed_at") and t.closed_at.astimezone(IST).date() == today_date
+        if (
+            extract_trade_closed_at(t) is not None
+            and extract_trade_closed_at(t).astimezone(IST).date() == today_date
+        )
     )
     total_equity = account.equity_paise()
     day_pnl = daily_realized + account.unrealized_paise()
@@ -199,11 +204,17 @@ def _clean_stale_intraday_positions(
 
     Cleans up overnight or weekend carryovers before regular trading resumes.
     """
-    today_ist = now.astimezone(IST).date()
+    now_aware = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+    today_ist = now_aware.astimezone(IST).date()
     for position in list(account.positions.values()):
         if position.horizon is not Horizon.INTRADAY or account.has_pending_exit(position.id):
             continue
-        if position.opened_at.astimezone(IST).date() < today_ist:
+        opened_at = (
+            position.opened_at
+            if position.opened_at.tzinfo is not None
+            else position.opened_at.replace(tzinfo=UTC)
+        )
+        if opened_at.astimezone(IST).date() < today_ist:
             try:
                 order_id = account.request_exit(position.id, ExitReason.EOD_SQUAREOFF)
                 out.exit_requests.append(
@@ -211,7 +222,7 @@ def _clean_stale_intraday_positions(
                         order_id,
                         position.id,
                         ExitReason.EOD_SQUAREOFF,
-                        now,
+                        now_aware,
                         symbol=position.symbol,
                         quantity=position.quantity,
                     )
@@ -220,7 +231,7 @@ def _clean_stale_intraday_positions(
                     "tick: stale intraday position %s (%s, opened %s) queued for EOD_SQUAREOFF",
                     position.id,
                     position.symbol,
-                    position.opened_at.astimezone(IST).date(),
+                    opened_at.astimezone(IST).date(),
                 )
             except Exception as exc:
                 log.exception(

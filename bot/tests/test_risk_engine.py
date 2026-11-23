@@ -377,6 +377,73 @@ def test_rc05_session_pnl_vs_lifetime_cumulative_pnl():
     assert "2.63%" in res_breach.message
 
 
+def test_portfolio_risk_context_robustness_dict_trades_and_sod_calc():
+    """PortfolioRiskContext.from_account handles dict trades, naive timestamps, and auto-sod."""
+    now = _ts(hour=10, minute=0, day=23)  # Monday morning
+    acct = PaperAccount("default", 100_000_00)
+    acct.cash_paise = 96_000_00
+
+    # 1. Dict-based trade representation (from JSON snapshot)
+    dict_trade_today = {
+        "symbol": "INFY",
+        "closed_at": now.isoformat(),
+        "net_pnl_paise": -2000_00,
+    }
+    dict_trade_past = {
+        "symbol": "TCS",
+        "closed_at": (now - timedelta(days=2)).isoformat(),
+        "net_pnl_paise": 5000_00,
+    }
+
+    port = PortfolioRiskContext.from_account(
+        acct,
+        as_of=now,
+        closed_trades=[dict_trade_today, dict_trade_past],
+    )
+    assert port.daily_realized_pnl_paise == -2000_00
+    # SOD equity = current equity (96k) - day pnl (-2k) = 98k
+    assert port.start_of_day_equity_paise == 98_000_00
+
+    # 2. When daily_realized_pnl_paise is explicitly passed without start_of_day_equity_paise
+    port_explicit = PortfolioRiskContext.from_account(
+        acct,
+        daily_realized_pnl_paise=-1000_00,
+    )
+    # SOD equity auto-computes: 96k - (-1k) = 97k (not starting_capital_paise fallback)
+    assert port_explicit.start_of_day_equity_paise == 97_000_00
+
+    # 3. Explicit empty list closed_trades=[] does not fall back to account.closed_trades
+    from app.paper.accounting import ClosedTrade
+    from app.paper.common import ExitReason
+
+    acct.closed_trades = [
+        ClosedTrade(
+            position_id=1,
+            symbol="INFY",
+            side=Side.BUY,
+            quantity=10,
+            entry_price=Decimal("1500.00"),
+            exit_price=Decimal("1250.00"),
+            opened_at=now - timedelta(minutes=30),
+            closed_at=now,
+            strategy="trend_breakout",
+            horizon=Horizon.INTRADAY,
+            exit_reason=ExitReason.STOP_LOSS,
+            gross_pnl_paise=-2500_00,
+            fees_paise=0,
+            net_pnl_paise=-2500_00,
+            r_multiple=Decimal("-1.0"),
+        )
+    ]
+    port_empty = PortfolioRiskContext.from_account(
+        acct,
+        as_of=now,
+        closed_trades=[],  # Explicit empty sequence
+    )
+    assert port_empty.daily_realized_pnl_paise == 0
+    assert len(port_empty.closed_trades) == 0
+
+
 def test_rc06_max_peak_drawdown_breaker_triggers():
     # Peak equity ₹1,00,000, current equity ₹91,000 (drawdown ₹9,000 = 9.0% > 8.0% breaker)
     port_dd = _portfolio(equity=91_000_00, peak_equity=100_000_00)

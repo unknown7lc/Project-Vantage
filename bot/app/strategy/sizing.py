@@ -1,11 +1,11 @@
 """Pre-trade risk checks, position sizing, and decision record generation via RiskEngine (M8)."""
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from app.market_clock import IST
+from app.engine.tick import compute_session_pnl
 from app.paper.account import EntryOrder, PaperAccount
 from app.risk.engine import RiskEngine
 from app.risk.models import (
@@ -76,30 +76,30 @@ def size_and_audit(
     effective_candidate = fusion_res.fused_candidate or candidate
 
     # 2. Step 3: M8 Autonomous Risk Gates
-    today_date = now.astimezone(IST).date()
-    if daily_realized_pnl_paise is not None:
-        daily_realized = daily_realized_pnl_paise
-    else:
-        daily_realized = sum(
-            getattr(t, "net_pnl_paise", getattr(t, "realized_pnl_paise", 0))
-            for t in getattr(account, "closed_trades", ())
-            if hasattr(t, "closed_at") and t.closed_at.astimezone(IST).date() == today_date
+    now_aware = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+    if daily_realized_pnl_paise is not None and start_of_day_equity_paise is not None:
+        portfolio = PortfolioRiskContext.from_account(
+            account,
+            daily_realized_pnl_paise=daily_realized_pnl_paise,
+            start_of_day_equity_paise=start_of_day_equity_paise,
+            as_of=now_aware,
         )
-
-    total_equity = account.equity_paise()
-    if start_of_day_equity_paise is not None:
-        sod_equity = start_of_day_equity_paise
     else:
-        day_pnl = daily_realized + account.unrealized_paise()
-        sod = total_equity - day_pnl
-        sod_equity = sod if sod > 0 else account.starting_capital_paise
-
-    portfolio = PortfolioRiskContext.from_account(
-        account,
-        daily_realized_pnl_paise=daily_realized,
-        start_of_day_equity_paise=sod_equity,
-        as_of=now,
-    )
+        daily_realized, sod_equity = compute_session_pnl(account, now_aware)
+        portfolio = PortfolioRiskContext.from_account(
+            account,
+            daily_realized_pnl_paise=(
+                daily_realized_pnl_paise
+                if daily_realized_pnl_paise is not None
+                else daily_realized
+            ),
+            start_of_day_equity_paise=(
+                start_of_day_equity_paise
+                if start_of_day_equity_paise is not None
+                else sod_equity
+            ),
+            as_of=now_aware,
+        )
     engine = risk_engine or RiskEngine(config=config, fee_schedule=account.fee_schedule)
     assessment = engine.assess(effective_candidate, portfolio, market_state, config=config, seq=seq)
 

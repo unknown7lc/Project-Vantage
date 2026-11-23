@@ -5,14 +5,47 @@ Pure Python dataclasses: zero SQLAlchemy or FastAPI imports.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Self
 
+from app.market_clock import IST
 from app.paper.account import EntryOrder, PaperAccount
 from app.paper.accounting import Position
 from app.paper.common import Horizon, Side
+
+
+def extract_trade_closed_at(trade: Any) -> datetime | None:
+    """Extract normalized timezone-aware datetime from a trade object or mapping."""
+    if isinstance(trade, Mapping):
+        ca = trade.get("closed_at")
+    else:
+        ca = getattr(trade, "closed_at", None)
+    if ca is None:
+        return None
+    if isinstance(ca, str):
+        try:
+            ca = datetime.fromisoformat(ca)
+        except Exception:
+            return None
+    if not isinstance(ca, datetime):
+        return None
+    if ca.tzinfo is None:
+        ca = ca.replace(tzinfo=UTC)
+    return ca
+
+
+def extract_trade_pnl(trade: Any) -> int:
+    """Extract net/realized PnL in paise from a trade object or mapping."""
+    if isinstance(trade, Mapping):
+        val = trade.get("net_pnl_paise", trade.get("realized_pnl_paise", 0))
+    else:
+        val = getattr(trade, "net_pnl_paise", getattr(trade, "realized_pnl_paise", 0))
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return 0
 
 
 class GateStatus(StrEnum):
@@ -87,32 +120,39 @@ class PortfolioRiskContext:
         start_of_day_equity_paise: int | None = None,
         peak_equity_paise: int | None = None,
         daily_realized_pnl_paise: int | None = None,
-        closed_trades: Sequence[Any] = (),
+        closed_trades: Sequence[Any] | None = None,
     ) -> Self:
         current_equity = account.equity_paise()
+        as_of_aware = (
+            (as_of if as_of.tzinfo is not None else as_of.replace(tzinfo=UTC))
+            if as_of is not None
+            else None
+        )
+
+        trades_source = (
+            closed_trades
+            if closed_trades is not None
+            else getattr(account, "closed_trades", ())
+        )
 
         if daily_realized_pnl_paise is not None:
             daily_realized = daily_realized_pnl_paise
-        elif as_of is not None:
-            from app.market_clock import IST
-
-            today_date = as_of.astimezone(IST).date()
-            trades_source = (
-                closed_trades
-                if closed_trades
-                else getattr(account, "closed_trades", ())
-            )
+        elif as_of_aware is not None:
+            today_date = as_of_aware.astimezone(IST).date()
             daily_realized = sum(
-                getattr(t, "net_pnl_paise", getattr(t, "realized_pnl_paise", 0))
+                extract_trade_pnl(t)
                 for t in trades_source
-                if hasattr(t, "closed_at") and t.closed_at.astimezone(IST).date() == today_date
+                if (
+                    extract_trade_closed_at(t) is not None
+                    and extract_trade_closed_at(t).astimezone(IST).date() == today_date
+                )
             )
         else:
             daily_realized = account.realized_net_pnl_paise
 
         if start_of_day_equity_paise is not None:
             sod = start_of_day_equity_paise
-        elif as_of is not None:
+        elif daily_realized_pnl_paise is not None or as_of_aware is not None:
             day_pnl = daily_realized + account.unrealized_paise()
             calculated_sod = current_equity - day_pnl
             sod = calculated_sod if calculated_sod > 0 else account.starting_capital_paise
@@ -125,11 +165,6 @@ class PortfolioRiskContext:
             if peak_equity_paise is not None
             else max(peak_recorded, current_equity)
         )
-        trades = (
-            closed_trades
-            if closed_trades
-            else getattr(account, "closed_trades", ())
-        )
         return cls(
             equity_paise=current_equity,
             cash_paise=account.cash_paise,
@@ -138,7 +173,7 @@ class PortfolioRiskContext:
             peak_equity_paise=peak,
             daily_realized_pnl_paise=daily_realized,
             unrealized_pnl_paise=account.unrealized_paise(),
-            closed_trades=list(trades),
+            closed_trades=list(trades_source),
             pending_entries=list(getattr(account, "_pending_entries", ())),
         )
 

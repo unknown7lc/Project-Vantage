@@ -170,7 +170,11 @@ class PostgresAccountStore:
             or (pos_row.horizon if pos_row is not None else None)
             or pos_dict.get("horizon", "INTRADAY")
         )
-        placed_at: datetime = getattr(req, "placed_at", None) or utcnow()
+        placed_at: datetime = (
+            getattr(req, "placed_at", None)
+            or getattr(req, "ts", None)
+            or utcnow()
+        )
         price = getattr(req, "price", None) or Decimal("0.00")
 
         session.add(

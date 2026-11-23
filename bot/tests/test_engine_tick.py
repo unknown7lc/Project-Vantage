@@ -560,3 +560,50 @@ def test_stale_intraday_carryover_positions_force_squared_off_on_morning_wakeup(
     assert out_resilient.exit_requests[0].position_id == good_id
 
 
+def test_compute_session_pnl_and_stale_position_naive_timestamp_resilience():
+    """compute_session_pnl and _clean_stale_intraday_positions handle naive timestamps safely."""
+    from app.engine.ports import ProfileTickResult
+    from app.engine.tick import _clean_stale_intraday_positions, compute_session_pnl
+    from app.paper.account import EntryOrder, PaperAccount
+    from app.paper.common import ExitReason, Horizon, Side
+    from app.paper.fills import Bar
+
+    mon_morning = at(9, 15, day=23)
+
+    acct = PaperAccount("default", CAPITAL)
+    # Synthetic trade with naive closed_at
+    dict_trade_today = {
+        "symbol": "INFY",
+        "closed_at": datetime(2026, 11, 23, 4, 0),  # naive UTC 04:00 (09:30 IST)
+        "net_pnl_paise": 1500_00,
+    }
+    acct.closed_trades = [dict_trade_today]
+
+    realized, sod = compute_session_pnl(acct, mon_morning)
+    assert realized == 1500_00
+    assert sod == CAPITAL - 1500_00
+
+    # Position opened with naive opened_at on prior day
+    naive_fri = datetime(2026, 11, 20, 9, 30)  # naive Friday
+    acct.submit_entry(
+        EntryOrder(
+            "STALE_NAIVE", Side.BUY, 10, Decimal("80"), Decimal("150"), "test", Horizon.INTRADAY
+        ),
+        now=at(14, 0, day=20),
+    )
+    acct.on_bar(
+        "STALE_NAIVE",
+        Bar(at(14, 0, day=20), Decimal("100"), Decimal("105"), Decimal("95"), Decimal("100"), 100),
+    )
+    # Manually replace opened_at with naive datetime to test fallback robustness
+    pos = acct.positions[list(acct.positions.keys())[0]]
+    from dataclasses import replace
+    acct.positions[pos.id] = replace(pos, opened_at=naive_fri)
+
+    out = ProfileTickResult("default")
+    _clean_stale_intraday_positions(acct, mon_morning, out)
+    assert len(out.exit_requests) == 1
+    assert out.exit_requests[0].symbol == "STALE_NAIVE"
+    assert out.exit_requests[0].reason is ExitReason.EOD_SQUAREOFF
+
+
