@@ -432,3 +432,131 @@ def test_manage_open_positions_resilience_one_failing_position_does_not_abort_ot
     expected_be = acct.positions[good_id].entry_price + Decimal("0.05")
     assert acct.positions[good_id].stop_loss == expected_be
 
+
+def test_stale_intraday_carryover_positions_force_squared_off_on_morning_wakeup():
+    """Stale INTRADAY positions from prior days are queued for EOD_SQUAREOFF on morning ticks."""
+    from unittest.mock import patch
+
+    from app.engine.ports import ProfileTickResult
+    from app.engine.tick import _clean_stale_intraday_positions
+    from app.paper.account import EntryOrder, PaperAccount
+    from app.paper.common import ExitReason, Horizon, Side
+    from app.paper.fills import Bar
+
+    store = InMemoryAccountStore()
+    source = InMemoryBarSource()
+
+    # Friday Nov 20 timestamps
+    fri_open = at(14, 0, day=20)
+    fri_bar = Bar(fri_open, Decimal("100"), Decimal("105"), Decimal("95"), Decimal("100"), 100)
+
+    # 1. Create account with one stale INTRADAY position and one SWING position from Friday
+    acct = PaperAccount("default", CAPITAL)
+
+    # Stale INTRADAY position
+    acct.submit_entry(
+        EntryOrder(
+            "STALE_INTRA", Side.BUY, 10, Decimal("80"), Decimal("150"), "test", Horizon.INTRADAY
+        ),
+        now=fri_open,
+    )
+    acct.on_bar("STALE_INTRA", fri_bar)
+
+    # SWING position
+    acct.submit_entry(
+        EntryOrder(
+            "HOLD_SWING", Side.BUY, 10, Decimal("80"), Decimal("150"), "test", Horizon.SWING
+        ),
+        now=fri_open,
+    )
+    acct.on_bar("HOLD_SWING", fri_bar)
+
+    assert len(acct.positions) == 2
+    pos_map = {p.symbol: p for p in acct.positions.values()}
+    stale_intra_id = pos_map["STALE_INTRA"].id
+    hold_swing_id = pos_map["HOLD_SWING"].id
+
+    # Save state to store
+    store.states["default"] = {
+        "version": 1,
+        "last_bar_ts": fri_open.isoformat(),
+        "account": acct.snapshot(),
+    }
+
+    # Monday morning tick at 09:15:30 (before regular market bars settle)
+    mon_morning = at(9, 15, 30, day=23)
+    res = tick(mon_morning, store, source)
+    assert res.status == "OK"
+
+    prof_res = res.profiles[0]
+    # Stale INTRADAY position must be queued for EOD_SQUAREOFF
+    assert len(prof_res.exit_requests) == 1
+    assert prof_res.exit_requests[0].position_id == stale_intra_id
+    assert prof_res.exit_requests[0].reason is ExitReason.EOD_SQUAREOFF
+    assert prof_res.exit_requests[0].symbol == "STALE_INTRA"
+
+    # SWING position was untouched
+    saved_acct = PaperAccount.from_snapshot(store.states["default"]["account"])
+    assert hold_swing_id in saved_acct.positions
+    assert not saved_acct.has_pending_exit(hold_swing_id)
+
+    # Now Monday 09:16 bar arrives for STALE_INTRA: it must fill and close the stale position!
+    mon_bar = Bar(
+        at(9, 15, day=23), Decimal("102"), Decimal("103"), Decimal("101"), Decimal("102"), 500
+    )
+    source.add([("STALE_INTRA", mon_bar)])
+    res2 = tick(at(9, 16, 5, day=23), store, source)
+    assert res2.status == "OK"
+
+    saved_acct2 = PaperAccount.from_snapshot(store.states["default"]["account"])
+    assert stale_intra_id not in saved_acct2.positions
+    assert len(saved_acct2.closed_trades) == 1
+    closed = saved_acct2.closed_trades[0]
+    assert closed.symbol == "STALE_INTRA"
+    assert closed.exit_reason is ExitReason.EOD_SQUAREOFF
+
+    # SWING position still remains open
+    assert hold_swing_id in saved_acct2.positions
+
+    # Same-day intraday position opened Monday 09:20 is NOT touched
+    mon_intra = at(9, 20, day=23)
+    saved_acct2.submit_entry(
+        EntryOrder(
+            "TODAY_INTRA", Side.BUY, 5, Decimal("90"), Decimal("120"), "test", Horizon.INTRADAY
+        ),
+        now=mon_intra,
+    )
+    bar_20 = Bar(mon_intra, Decimal("100"), Decimal("105"), Decimal("95"), Decimal("100"), 100)
+    saved_acct2.on_bar("TODAY_INTRA", bar_20)
+
+    out_today = ProfileTickResult("default")
+    _clean_stale_intraday_positions(saved_acct2, at(9, 25, day=23), out_today)
+    assert len(out_today.exit_requests) == 0
+
+    # Test error resilience: one failing exit request does not abort other stale positions
+    acct_multi = PaperAccount("default", CAPITAL)
+    for sym in ("STALE_1", "STALE_2"):
+        acct_multi.submit_entry(
+            EntryOrder(sym, Side.BUY, 10, Decimal("80"), Decimal("150"), "test", Horizon.INTRADAY),
+            now=fri_open,
+        )
+        acct_multi.on_bar(sym, fri_bar)
+
+    multi_ids = list(acct_multi.positions.keys())
+    bad_id, good_id = multi_ids[0], multi_ids[1]
+
+    original_req = acct_multi.request_exit
+
+    def flaky_req(pos_id, reason):
+        if pos_id == bad_id:
+            raise RuntimeError(f"error on {pos_id}")
+        return original_req(pos_id, reason)
+
+    out_resilient = ProfileTickResult("default")
+    with patch.object(acct_multi, "request_exit", side_effect=flaky_req):
+        _clean_stale_intraday_positions(acct_multi, mon_morning, out_resilient)
+
+    assert len(out_resilient.exit_requests) == 1
+    assert out_resilient.exit_requests[0].position_id == good_id
+
+

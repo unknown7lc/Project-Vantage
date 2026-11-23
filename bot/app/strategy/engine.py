@@ -121,6 +121,9 @@ class VantageStrategyV1:
         profile: ProfileSpec,
         account: PaperAccount,
         bars: Sequence[tuple[str, Bar]],
+        *,
+        daily_realized_pnl_paise: int | None = None,
+        start_of_day_equity_paise: int | None = None,
     ) -> list[EntryOrder]:
         """Evaluate strategies on decision marks and return approved entry orders."""
         self.update_bars(bars)
@@ -168,6 +171,8 @@ class VantageStrategyV1:
                         seq=seq,
                         market_state=market_state,
                         profile_id=profile.id,
+                        daily_realized_pnl_paise=daily_realized_pnl_paise,
+                        start_of_day_equity_paise=start_of_day_equity_paise,
                     )
                     seq += 1
                     self._pending_decisions.append(decision)

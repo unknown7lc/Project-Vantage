@@ -77,6 +77,7 @@ class Strategy(Protocol):
         profile: ProfileSpec,
         account: PaperAccount,
         bars: Sequence[tuple[str, Bar]],
+        **kwargs: Any,
     ) -> list[EntryOrder]:
         """Entries to queue now (called on decision marks, while entries are allowed)."""
         ...

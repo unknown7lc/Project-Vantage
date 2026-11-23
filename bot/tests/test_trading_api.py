@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 from app.market_clock import IST
@@ -260,3 +260,141 @@ def test_universe_endpoint_with_snapshot_and_prev_close(client, session):
 
     assert by_sym["TCS"]["ltp"] == "4100.00"
     assert by_sym["TCS"]["change_pct"] is None
+
+
+def test_portfolio_summary_day_pnl_vs_lifetime_pnl(client, session):
+    """Ensure day_pnl_paise and day_pnl_pct evaluate only today's closed trades, not lifetime."""
+    now_utc = datetime.now(UTC)
+    yesterday_utc = now_utc - timedelta(days=2)
+
+    # 1. Past trade from 2 days ago (loss of ₹15,000)
+    session.add(
+        Trade(
+            id="tr_past_01",
+            profile_id="default",
+            position_id="pos_past_01",
+            symbol="INFY",
+            side="BUY",
+            quantity=10,
+            entry_price=Decimal("1500.00"),
+            exit_price=Decimal("0.00"),
+            realized_pnl_paise=-1500000,
+            fees_paise=1000,
+            r_multiple=Decimal("-1.0"),
+            strategy="trend_breakout",
+            horizon="INTRADAY",
+            exit_reason="STOP_LOSS",
+            opened_at=yesterday_utc - timedelta(hours=1),
+            closed_at=yesterday_utc,
+        )
+    )
+
+    # 2. Today's closed trade (profit of ₹2,500)
+    session.add(
+        Trade(
+            id="tr_today_01",
+            profile_id="default",
+            position_id="pos_today_01",
+            symbol="RELIANCE",
+            side="BUY",
+            quantity=10,
+            entry_price=Decimal("2500.00"),
+            exit_price=Decimal("2750.00"),
+            realized_pnl_paise=250000,
+            fees_paise=2000,
+            r_multiple=Decimal("2.5"),
+            strategy="trend_breakout",
+            horizon="INTRADAY",
+            exit_reason="TARGET_HIT",
+            opened_at=now_utc - timedelta(minutes=30),
+            closed_at=now_utc,
+        )
+    )
+
+    # 3. Paper account state reflecting starting capital 1,00,000, cash 87,500
+    # Net realized pnl across lifetime is -12,500 (-15,000 + 2,500)
+    acct = PaperAccount(profile_id="default", starting_capital_paise=10000000)
+    acct.cash_paise = 8750000
+    acct.realized_net_pnl_paise = -1250000
+    snap = acct.snapshot()
+    session.add(PaperAccountState(profile_id="default", snapshot={"account": snap}))
+    session.commit()
+
+    res = client.get("/api/v1/portfolio/summary?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+
+    # Total equity is 87,500 (8750000 paise)
+    assert data["total_equity_paise"] == 8750000
+    # Day PnL is strictly today's trade (+₹2,500 = 250000 paise), NOT lifetime -12,500
+    assert data["day_pnl_paise"] == 250000
+    # SOD equity = total_equity - day_pnl = 87,500 - 2,500 = 85,000 (8500000 paise)
+    # day_pct = (250,000 / 8,500,000) * 100 = 2.94%
+    assert data["day_pnl_pct"] == 2.94
+
+
+def test_risk_metrics_daily_realized_pnl_isolation(client, session):
+    """Gate RC-05 must evaluate session PnL and pass despite lifetime drawdown."""
+    now_utc = datetime.now(UTC)
+    past_utc = now_utc - timedelta(days=3)
+
+    # Past loss of ₹5,000 (5% drawdown on 1L account)
+    session.add(
+        Trade(
+            id="tr_past_dd",
+            profile_id="default",
+            position_id="pos_past_dd",
+            symbol="HDFCBANK",
+            side="BUY",
+            quantity=10,
+            entry_price=Decimal("1500.00"),
+            exit_price=Decimal("1000.00"),
+            realized_pnl_paise=-500000,
+            fees_paise=1000,
+            r_multiple=Decimal("-1.0"),
+            strategy="trend_breakout",
+            horizon="INTRADAY",
+            exit_reason="STOP_LOSS",
+            opened_at=past_utc - timedelta(hours=1),
+            closed_at=past_utc,
+        )
+    )
+
+    # Today's profit of ₹1,000 (+1.0%)
+    session.add(
+        Trade(
+            id="tr_today_gain",
+            profile_id="default",
+            position_id="pos_today_gain",
+            symbol="SBIN",
+            side="BUY",
+            quantity=20,
+            entry_price=Decimal("800.00"),
+            exit_price=Decimal("850.00"),
+            realized_pnl_paise=100000,
+            fees_paise=1000,
+            r_multiple=Decimal("1.0"),
+            strategy="trend_breakout",
+            horizon="INTRADAY",
+            exit_reason="TARGET_HIT",
+            opened_at=now_utc - timedelta(minutes=20),
+            closed_at=now_utc,
+        )
+    )
+
+    acct = PaperAccount(profile_id="default", starting_capital_paise=10000000)
+    acct.cash_paise = 9600000  # 100k - 5k + 1k
+    acct.realized_net_pnl_paise = -400000  # lifetime cumulative loss
+    session.add(PaperAccountState(profile_id="default", snapshot={"account": acct.snapshot()}))
+    session.commit()
+
+    res = client.get("/api/v1/risk/metrics?profile_id=default")
+    assert res.status_code == 200
+    data = res.json()
+
+    # RC-05 gate must PASS because today's PnL is +1,000
+    gate_checks = {g["id"]: g for g in data["gates"]}
+    rc05 = gate_checks["RC-05"]
+    assert rc05["status"] == "PASS"
+    assert "+" in rc05["current"]
+

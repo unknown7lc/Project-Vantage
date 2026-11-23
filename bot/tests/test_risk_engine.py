@@ -302,6 +302,81 @@ def test_rc05_daily_loss_circuit_breaker_triggers():
     assert res_ok.passed
 
 
+def test_rc05_session_pnl_vs_lifetime_cumulative_pnl():
+    """Gate RC-05 evaluates session-scoped daily PnL and does not trip on historical drawdowns."""
+    from app.paper.accounting import ClosedTrade
+    from app.paper.common import ExitReason
+
+    now = _ts(hour=10, minute=0, day=23)  # Monday morning
+    past_ts = _ts(hour=14, minute=0, day=20)  # Friday afternoon
+
+    # 1. Account with -₹5,000 historical drawdown from Friday (5% loss on ₹1,00,000 starting cap)
+    acct = PaperAccount("default", 100_000_00)
+    acct.cash_paise = 95_000_00
+    acct.realized_net_pnl_paise = -5000_00
+
+    past_trade = ClosedTrade(
+        position_id=1,
+        symbol="TCS",
+        side=Side.BUY,
+        quantity=10,
+        entry_price=Decimal("3500.00"),
+        exit_price=Decimal("3000.00"),
+        opened_at=past_ts - timedelta(hours=1),
+        closed_at=past_ts,
+        strategy="trend_breakout",
+        horizon=Horizon.INTRADAY,
+        exit_reason=ExitReason.STOP_LOSS,
+        gross_pnl_paise=-5000_00,
+        fees_paise=0,
+        net_pnl_paise=-5000_00,
+        r_multiple=Decimal("-1.0"),
+    )
+    acct.closed_trades = [past_trade]
+
+    # Context constructed as_of Monday morning:
+    # daily_realized_pnl_paise must be 0, start_of_day_equity_paise must be 95,000
+    port = PortfolioRiskContext.from_account(acct, as_of=now)
+    assert port.daily_realized_pnl_paise == 0
+    assert port.start_of_day_equity_paise == 95_000_00
+    assert port.equity_paise == 95_000_00
+
+    # RC-05 daily circuit breaker (2.0%) MUST PASS because Monday has 0 loss
+    res = eval_rc05_daily_loss(port, {"risk.daily_loss_limit_pct": 2.0})
+    assert res.passed
+    assert res.status == GateStatus.PASS
+
+    # 2. Now simulate a new loss occurring TODAY on Monday of ₹2,500 (> 2% of ₹95,000 = ₹1,900)
+    today_trade = ClosedTrade(
+        position_id=2,
+        symbol="INFY",
+        side=Side.BUY,
+        quantity=10,
+        entry_price=Decimal("1500.00"),
+        exit_price=Decimal("1250.00"),
+        opened_at=now - timedelta(minutes=30),
+        closed_at=now - timedelta(minutes=5),
+        strategy="trend_breakout",
+        horizon=Horizon.INTRADAY,
+        exit_reason=ExitReason.STOP_LOSS,
+        gross_pnl_paise=-2500_00,
+        fees_paise=0,
+        net_pnl_paise=-2500_00,
+        r_multiple=Decimal("-1.0"),
+    )
+    acct.closed_trades.append(today_trade)
+    acct.cash_paise = 92_500_00
+    acct.realized_net_pnl_paise = -7500_00
+
+    port_breached = PortfolioRiskContext.from_account(acct, as_of=now)
+    assert port_breached.daily_realized_pnl_paise == -2500_00
+    assert port_breached.start_of_day_equity_paise == 95_000_00
+    res_breach = eval_rc05_daily_loss(port_breached, {"risk.daily_loss_limit_pct": 2.0})
+    assert not res_breach.passed
+    assert res_breach.status == GateStatus.BREACHED
+    assert "2.63%" in res_breach.message
+
+
 def test_rc06_max_peak_drawdown_breaker_triggers():
     # Peak equity ₹1,00,000, current equity ₹91,000 (drawdown ₹9,000 = 9.0% > 8.0% breaker)
     port_dd = _portfolio(equity=91_000_00, peak_equity=100_000_00)

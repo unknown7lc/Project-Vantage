@@ -300,17 +300,27 @@ def get_portfolio_summary(
         acct = PaperAccount.from_snapshot(snap)
         total_equity = acct.equity_paise()
         available_margin = acct.cash_paise
-        day_pnl = acct.realized_net_pnl_paise + acct.unrealized_paise()
-        init_cap = acct.starting_capital_paise
-        day_pct = round((day_pnl / init_cap) * 100, 2) if init_cap > 0 else 0.0
+        today_since = ist_midnight(now_ist()).astimezone(UTC)
+        today_realized_paise = int(
+            session.scalar(
+                select(func.coalesce(func.sum(Trade.realized_pnl_paise), 0)).where(
+                    Trade.profile_id == profile_id,
+                    Trade.closed_at >= today_since,
+                )
+            )
+            or 0
+        )
+        day_pnl = today_realized_paise + acct.unrealized_paise()
+        sod_equity = total_equity - day_pnl
+        day_pct = round((day_pnl / sod_equity) * 100, 2) if sod_equity > 0 else 0.0
         open_count = len(acct.positions)
         peak_equity = (
             acct.peak_equity_paise
             if acct.peak_equity_paise > 0
-            else max(total_equity, init_cap)
+            else max(total_equity, acct.starting_capital_paise)
         )
         return PortfolioSummaryResponse(
-            initial_capital_paise=init_cap,
+            initial_capital_paise=acct.starting_capital_paise,
             total_equity_paise=total_equity,
             available_margin_paise=available_margin,
             day_pnl_paise=day_pnl,
@@ -730,15 +740,36 @@ def get_risk_metrics(
 
     # 3. Account state
     row = session.get(PaperAccountState, profile_id)
-    if row is not None and "account" in row.snapshot:
-        acct = PaperAccount.from_snapshot(row.snapshot["account"])
+    if row is not None and isinstance(row.snapshot, dict):
+        snap = row.snapshot.get("account", row.snapshot)
+        acct = PaperAccount.from_snapshot(snap)
     else:
         profile_row = session.get(Profile, profile_id)
         capital = profile_row.starting_capital_paise if profile_row else 100_000_00
         acct = PaperAccount(profile_id, capital)
 
     now = utcnow()
-    portfolio = PortfolioRiskContext.from_account(acct)
+    today_since = ist_midnight(now_ist()).astimezone(UTC)
+    today_realized_paise = int(
+        session.scalar(
+            select(func.coalesce(func.sum(Trade.realized_pnl_paise), 0)).where(
+                Trade.profile_id == profile_id,
+                Trade.closed_at >= today_since,
+            )
+        )
+        or 0
+    )
+    total_equity = acct.equity_paise()
+    day_pnl = today_realized_paise + acct.unrealized_paise()
+    sod_equity = total_equity - day_pnl
+    if sod_equity <= 0:
+        sod_equity = acct.starting_capital_paise
+
+    portfolio = PortfolioRiskContext.from_account(
+        acct,
+        daily_realized_pnl_paise=today_realized_paise,
+        start_of_day_equity_paise=sod_equity,
+    )
     blackout_days = int(entries.get("universe.earnings_blackout_days", 1))
     as_of_date = now.astimezone(IST).date()
     earnings_cal = load_risk_earnings_calendar(

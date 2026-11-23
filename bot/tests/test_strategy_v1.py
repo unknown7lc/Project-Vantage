@@ -399,6 +399,92 @@ def test_size_and_audit_blocks_duplicate_or_max_positions():
     assert "RC-03 Max Open Positions" in decision.llm_reasoning
 
 
+def test_size_and_audit_uses_session_pnl_not_lifetime_pnl():
+    """size_and_audit must evaluate Gate RC-05 on session daily PnL, not lifetime loss."""
+    from app.paper.accounting import ClosedTrade
+    from app.paper.common import ExitReason
+
+    now = _ts(minute=30, hour=10, day=23)  # Monday morning
+    past_ts = _ts(minute=30, hour=14, day=20)  # Friday afternoon
+
+    # Account with -₹5,000 historical loss from Friday (5% of 100k starting capital)
+    account = PaperAccount("default", 100_000_00)
+    account.cash_paise = 95_000_00
+    account.realized_net_pnl_paise = -5000_00
+
+    past_trade = ClosedTrade(
+        position_id=1,
+        symbol="INFY",
+        side=Side.BUY,
+        quantity=10,
+        entry_price=Decimal("1500.00"),
+        exit_price=Decimal("1000.00"),
+        opened_at=past_ts - timedelta(hours=1),
+        closed_at=past_ts,
+        strategy="trend_breakout",
+        horizon=Horizon.INTRADAY,
+        exit_reason=ExitReason.STOP_LOSS,
+        gross_pnl_paise=-5000_00,
+        fees_paise=0,
+        net_pnl_paise=-5000_00,
+        r_multiple=Decimal("-1.0"),
+    )
+    account.closed_trades = [past_trade]
+
+    cand = SignalCandidate(
+        symbol="TCS",
+        side=Side.BUY,
+        strategy="trend_breakout",
+        stop_loss=Decimal("3400.00"),
+        target=Decimal("3600.00"),
+        confidence=0.85,
+        horizon=Horizon.INTRADAY,
+        limit_price=Decimal("3450.00"),
+        reasons=["Breakout 20-bar high"],
+    )
+    config = {
+        "risk.per_trade_risk_pct": 0.5,
+        "risk.daily_loss_limit_pct": 2.0,
+        "risk.max_position_size_pct": 20.0,
+        "risk.max_open_positions": 8,
+    }
+
+    # 1. On Monday morning before any trades today, RC-05 passes and trade is approved
+    order, decision = size_and_audit(cand, account, now, config)
+    assert order is not None
+    assert decision.action == "ENTER_LONG"
+    assert decision.risk_gate_result == "PASSED"
+    assert "RC-05 Daily Loss Circuit Breaker" in decision.llm_reasoning
+
+    # 2. Now simulate a loss occurring TODAY on Monday of ₹2,500 (> 2% circuit breaker)
+    today_trade = ClosedTrade(
+        position_id=2,
+        symbol="RELIANCE",
+        side=Side.BUY,
+        quantity=10,
+        entry_price=Decimal("2500.00"),
+        exit_price=Decimal("2250.00"),
+        opened_at=now - timedelta(minutes=20),
+        closed_at=now - timedelta(minutes=5),
+        strategy="trend_breakout",
+        horizon=Horizon.INTRADAY,
+        exit_reason=ExitReason.STOP_LOSS,
+        gross_pnl_paise=-2500_00,
+        fees_paise=0,
+        net_pnl_paise=-2500_00,
+        r_multiple=Decimal("-1.0"),
+    )
+    account.closed_trades.append(today_trade)
+    account.cash_paise = 92_500_00
+    account.realized_net_pnl_paise = -7500_00
+
+    order_today, decision_today = size_and_audit(cand, account, now, config)
+    assert order_today is None
+    assert decision_today.action == "SKIP_ENTRY"
+    assert decision_today.risk_gate_result == "BLOCKED"
+    assert "RC-05 Daily Loss Circuit Breaker" in decision_today.llm_reasoning
+
+
 # ---------------------------------------------------------------------------
 # 4. VantageStrategyV1 Integration
 # ---------------------------------------------------------------------------

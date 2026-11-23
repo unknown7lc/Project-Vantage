@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from app.market_clock import IST
 from app.paper.account import EntryOrder, PaperAccount
 from app.risk.engine import RiskEngine
 from app.risk.models import (
@@ -27,6 +28,9 @@ def size_and_audit(
     market_state: MarketRiskState | None = None,
     risk_engine: RiskEngine | None = None,
     profile_id: str = "",
+    *,
+    daily_realized_pnl_paise: int | None = None,
+    start_of_day_equity_paise: int | None = None,
 ) -> tuple[EntryOrder | None, DecisionRecord]:
     """Apply Signal Fusion v2 and autonomous 11-gate risk assessment, size position, and audit."""
     if market_state is None:
@@ -72,7 +76,30 @@ def size_and_audit(
     effective_candidate = fusion_res.fused_candidate or candidate
 
     # 2. Step 3: M8 Autonomous Risk Gates
-    portfolio = PortfolioRiskContext.from_account(account)
+    today_date = now.astimezone(IST).date()
+    if daily_realized_pnl_paise is not None:
+        daily_realized = daily_realized_pnl_paise
+    else:
+        daily_realized = sum(
+            getattr(t, "net_pnl_paise", getattr(t, "realized_pnl_paise", 0))
+            for t in getattr(account, "closed_trades", ())
+            if hasattr(t, "closed_at") and t.closed_at.astimezone(IST).date() == today_date
+        )
+
+    total_equity = account.equity_paise()
+    if start_of_day_equity_paise is not None:
+        sod_equity = start_of_day_equity_paise
+    else:
+        day_pnl = daily_realized + account.unrealized_paise()
+        sod = total_equity - day_pnl
+        sod_equity = sod if sod > 0 else account.starting_capital_paise
+
+    portfolio = PortfolioRiskContext.from_account(
+        account,
+        daily_realized_pnl_paise=daily_realized,
+        start_of_day_equity_paise=sod_equity,
+        as_of=now,
+    )
     engine = risk_engine or RiskEngine(config=config, fee_schedule=account.fee_schedule)
     assessment = engine.assess(effective_candidate, portfolio, market_state, config=config, seq=seq)
 

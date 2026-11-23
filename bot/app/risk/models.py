@@ -83,27 +83,47 @@ class PortfolioRiskContext:
         cls,
         account: PaperAccount,
         *,
+        as_of: datetime | None = None,
         start_of_day_equity_paise: int | None = None,
         peak_equity_paise: int | None = None,
         daily_realized_pnl_paise: int | None = None,
         closed_trades: Sequence[Any] = (),
     ) -> Self:
         current_equity = account.equity_paise()
-        sod = (
-            start_of_day_equity_paise
-            if start_of_day_equity_paise is not None
-            else account.starting_capital_paise
-        )
+
+        if daily_realized_pnl_paise is not None:
+            daily_realized = daily_realized_pnl_paise
+        elif as_of is not None:
+            from app.market_clock import IST
+
+            today_date = as_of.astimezone(IST).date()
+            trades_source = (
+                closed_trades
+                if closed_trades
+                else getattr(account, "closed_trades", ())
+            )
+            daily_realized = sum(
+                getattr(t, "net_pnl_paise", getattr(t, "realized_pnl_paise", 0))
+                for t in trades_source
+                if hasattr(t, "closed_at") and t.closed_at.astimezone(IST).date() == today_date
+            )
+        else:
+            daily_realized = account.realized_net_pnl_paise
+
+        if start_of_day_equity_paise is not None:
+            sod = start_of_day_equity_paise
+        elif as_of is not None:
+            day_pnl = daily_realized + account.unrealized_paise()
+            calculated_sod = current_equity - day_pnl
+            sod = calculated_sod if calculated_sod > 0 else account.starting_capital_paise
+        else:
+            sod = account.starting_capital_paise
+
         peak_recorded = getattr(account, "peak_equity_paise", sod)
         peak = (
             peak_equity_paise
             if peak_equity_paise is not None
             else max(peak_recorded, current_equity)
-        )
-        daily_realized = (
-            daily_realized_pnl_paise
-            if daily_realized_pnl_paise is not None
-            else account.realized_net_pnl_paise
         )
         trades = (
             closed_trades

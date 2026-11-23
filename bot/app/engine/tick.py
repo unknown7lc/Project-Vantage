@@ -177,6 +177,60 @@ def _is_decision_time(local: datetime, timeframe: str) -> bool:
     return timeframe == "1m" or local.minute % 5 == 0
 
 
+def compute_session_pnl(account: PaperAccount, now: datetime) -> tuple[int, int]:
+    """Compute (daily_realized_pnl_paise, start_of_day_equity_paise) for the session."""
+    today_date = now.astimezone(IST).date()
+    daily_realized = sum(
+        getattr(t, "net_pnl_paise", getattr(t, "realized_pnl_paise", 0))
+        for t in getattr(account, "closed_trades", ())
+        if hasattr(t, "closed_at") and t.closed_at.astimezone(IST).date() == today_date
+    )
+    total_equity = account.equity_paise()
+    day_pnl = daily_realized + account.unrealized_paise()
+    sod = total_equity - day_pnl
+    sod_equity = sod if sod > 0 else account.starting_capital_paise
+    return daily_realized, sod_equity
+
+
+def _clean_stale_intraday_positions(
+    account: PaperAccount, now: datetime, out: ProfileTickResult
+) -> None:
+    """Queue immediate EOD_SQUAREOFF for open INTRADAY positions opened before today (IST).
+
+    Cleans up overnight or weekend carryovers before regular trading resumes.
+    """
+    today_ist = now.astimezone(IST).date()
+    for position in list(account.positions.values()):
+        if position.horizon is not Horizon.INTRADAY or account.has_pending_exit(position.id):
+            continue
+        if position.opened_at.astimezone(IST).date() < today_ist:
+            try:
+                order_id = account.request_exit(position.id, ExitReason.EOD_SQUAREOFF)
+                out.exit_requests.append(
+                    RequestedExit(
+                        order_id,
+                        position.id,
+                        ExitReason.EOD_SQUAREOFF,
+                        now,
+                        symbol=position.symbol,
+                        quantity=position.quantity,
+                    )
+                )
+                log.warning(
+                    "tick: stale intraday position %s (%s, opened %s) queued for EOD_SQUAREOFF",
+                    position.id,
+                    position.symbol,
+                    position.opened_at.astimezone(IST).date(),
+                )
+            except Exception as exc:
+                log.exception(
+                    "tick: stale intraday square-off failed for position %s (%s): %s",
+                    position.id,
+                    position.symbol,
+                    exc,
+                )
+
+
 def _manage_open_positions(account: PaperAccount, now: datetime, out: ProfileTickResult) -> None:
     """Manage open intraday positions:
     1. Break-even stop: When gain >= +1.0R, tighten stop loss to entry price + TICK_SIZE.
@@ -273,6 +327,7 @@ def _run_profile(
         log.warning("tick: profile %s accepts a bar gap at %s, missing %s",
                     spec.id, gap.ts.astimezone(IST).strftime("%H:%M"), ", ".join(gap.missing))
     last_bar_ts = cursor
+    _clean_stale_intraday_positions(account, now, out)
     for symbol, bar in due:
         out.events.extend(account.on_bar(symbol, bar))
         last_bar_ts = bar.ts
@@ -288,7 +343,20 @@ def _run_profile(
         _cancel_pending_entries(account, out)  # halted, or square-off time reached
     elif strategy is not None and _is_decision_time(local, settings.decision_timeframe):
         broker = PaperBroker(account)
-        for order in strategy.decide(now, spec, account, due):
+        daily_realized, sod_equity = compute_session_pnl(account, now)
+        try:
+            strategy_orders = strategy.decide(
+                now,
+                spec,
+                account,
+                due,
+                daily_realized_pnl_paise=daily_realized,
+                start_of_day_equity_paise=sod_equity,
+            )
+        except TypeError:
+            strategy_orders = strategy.decide(now, spec, account, due)
+
+        for order in strategy_orders:
             if order.approval is not None or settings.enforce_approval:
                 order_id = broker.submit(order, now=now)
             else:
