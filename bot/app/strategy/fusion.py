@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
+from app.earnings.signal import EarningsSignalSnapshot
 from app.paper.common import Side
 from app.risk.models import NewsScoreItem
 from app.strategy.base import SignalCandidate
@@ -32,6 +33,7 @@ class SignalFamily(StrEnum):
     VOLUME_FLOW = "VOLUME_FLOW"
     MEAN_REVERSION = "MEAN_REVERSION"
     NEWS_SENTIMENT = "NEWS_SENTIMENT"
+    EARNINGS_SURPRISE = "EARNINGS_SURPRISE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,13 +50,19 @@ class FusionResult:
     fusion_reasons: tuple[str, ...]
     rejection_reason: str | None = None
     fused_candidate: SignalCandidate | None = None
+    earnings_signal: EarningsSignalSnapshot | None = None
 
 
 def _get_technical_families(candidate: SignalCandidate) -> list[str]:
     """Derive underlying technical confirmation families from strategy candidate."""
     strat = candidate.strategy.lower()
     families: list[str] = []
-    if "breakout" in strat or "trend" in strat:
+    if "earnings_drift" in strat:
+        families.append(SignalFamily.EARNINGS_SURPRISE.value)
+        families.append(SignalFamily.PRICE_MOMENTUM.value)
+        if any("volume" in r.lower() for r in candidate.reasons):
+            families.append(SignalFamily.VOLUME_FLOW.value)
+    elif "breakout" in strat or "trend" in strat:
         # Trend breakout fuses Price Action Momentum with Volume Surge confirmation
         families.append(SignalFamily.PRICE_MOMENTUM.value)
         families.append(SignalFamily.VOLUME_FLOW.value)
@@ -78,11 +86,28 @@ def _materiality_multiplier(materiality: str, score: float) -> float:
     return 0.40
 
 
+def _lookup_earnings_signal(
+    symbol: str,
+    earnings_signals: Mapping[str, EarningsSignalSnapshot] | None,
+) -> EarningsSignalSnapshot | None:
+    if not earnings_signals:
+        return None
+    sym = symbol.upper()
+    sig = earnings_signals.get(sym)
+    if sig is None and sym == "TMPV":
+        sig = earnings_signals.get("TATAMOTORS")
+    elif sig is None and sym == "TATAMOTORS":
+        sig = earnings_signals.get("TMPV")
+    return sig
+
+
 def apply_signal_fusion(
     candidate: SignalCandidate,
     news_scores: Sequence[NewsScoreItem],
     config: Mapping[str, Any],
     now: datetime,
+    *,
+    earnings_signals: Mapping[str, EarningsSignalSnapshot] | None = None,
 ) -> FusionResult:
     """Evaluate candidate signal against multi-family fusion rules and recent news sentiment.
 
@@ -234,6 +259,47 @@ def apply_signal_fusion(
                 f"No recent news in {int(lookback_hours)}h window; standalone technical signal."
             )
 
+    # 2b. Post-Announcement Earnings Surprise Integration (WP-52)
+    esig = _lookup_earnings_signal(candidate.symbol, earnings_signals)
+    veto_on_neg_earnings = bool(config.get("strategy.fusion.veto_on_negative_earnings", True))
+    if esig is not None and candidate.side is Side.BUY:
+        if esig.direction == "BEARISH" and veto_on_neg_earnings:
+            rej_msg = (
+                f"Negative earnings surprise on {candidate.symbol} "
+                f"({esig.fiscal_quarter}, T+{esig.age_days}d, score {esig.surprise_score:+.2f}) "
+                f"vetoes long entry"
+            )
+            return FusionResult(
+                candidate=candidate,
+                passed=False,
+                raw_confidence=raw_conf,
+                composite_confidence=max(0.10, round(raw_conf - 0.30, 2)),
+                confirming_families=tuple(sorted(set(confirming_families))),
+                confirming_news=tuple(confirming_news),
+                conflicting_news=tuple(conflicting_news),
+                fusion_reasons=(rej_msg,),
+                rejection_reason=rej_msg,
+                fused_candidate=None,
+                earnings_signal=esig,
+            )
+        if esig.direction == "BULLISH" and esig.drift_eligible:
+            confirming_families.append(SignalFamily.EARNINGS_SURPRISE.value)
+            if candidate.strategy != "earnings_drift":
+                e_boost = round(min(0.10, max(0.03, esig.surprise_score * 0.12)), 2)
+                prev_conf = composite_conf
+                composite_conf = min(0.95, round(composite_conf + e_boost, 2))
+                fusion_reasons.append(
+                    f"Post-earnings surprise confirmation ({esig.fiscal_quarter}, "
+                    f"T+{esig.age_days}d, score {esig.surprise_score:+.2f}, "
+                    f"PAT YoY {esig.yoy_pat_growth_pct:+.1f}%). "
+                    f"Confidence: {prev_conf:.2f} → {composite_conf:.2f} (+{e_boost:.2f})."
+                )
+            else:
+                fusion_reasons.append(
+                    f"Earnings surprise family confirmed ({esig.fiscal_quarter}, "
+                    f"T+{esig.age_days}d, score {esig.surprise_score:+.2f})."
+                )
+
     # 3. Minimum Families Check
     unique_families = sorted(set(confirming_families))
     if fusion_mode == "strict" and SignalFamily.NEWS_SENTIMENT.value not in unique_families:
@@ -252,6 +318,7 @@ def apply_signal_fusion(
             fusion_reasons=tuple(fusion_reasons),
             rejection_reason=rej,
             fused_candidate=None,
+            earnings_signal=esig,
         )
 
     if len(unique_families) < min_families:
@@ -270,6 +337,7 @@ def apply_signal_fusion(
             fusion_reasons=tuple(fusion_reasons),
             rejection_reason=rej,
             fused_candidate=None,
+            earnings_signal=esig,
         )
 
     # 4. Construct Fused Candidate
@@ -293,4 +361,5 @@ def apply_signal_fusion(
         fusion_reasons=tuple(fusion_reasons),
         rejection_reason=None,
         fused_candidate=fused_cand,
+        earnings_signal=esig,
     )

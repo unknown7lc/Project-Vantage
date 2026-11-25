@@ -22,6 +22,7 @@ from app.earnings.store import (
     get_earnings_reports,
     load_active_blackouts,
     load_earnings_calendar,
+    load_recent_earnings_signals,
     load_risk_earnings_calendar,
 )
 from app.llm import get_calls_today
@@ -64,6 +65,7 @@ from app.schemas import (
     DailyDigestRequest,
     DecisionJournalEntry,
     EarningsDetectionResponse,
+    EarningsDriftSignalResponse,
     EarningsEventResponse,
     EarningsExtractRequest,
     EarningsExtractResponse,
@@ -1140,6 +1142,59 @@ def extract_earnings_report_endpoint(
         fallback_used=bool(meta.get("fallback_used", False)),
         blackout_lifted=bool(meta.get("blackout_lifted", False)),
     )
+
+
+@router.get(
+    "/earnings/signals",
+    response_model=list[EarningsDriftSignalResponse],
+    summary="Post-announcement earnings surprise and drift signals (WP-52)",
+    operation_id="getEarningsSignals",
+    tags=["earnings"],
+)
+def get_earnings_signals(
+    symbol: str | None = None,
+    eligible_only: bool = False,
+    window_days: int | None = Query(default=None, ge=0, le=30),
+    session: Session = Depends(get_session),
+) -> list[EarningsDriftSignalResponse]:
+    """Retrieve active post-announcement earnings surprise and PEAD drift signals."""
+    if window_days is not None:
+        drift_window = window_days
+    else:
+        w_row = session.get(ConfigRegistry, "strategy.earnings_drift.window_days")
+        drift_window = int(w_row.value) if w_row and w_row.value is not None else 5
+
+    p_row = session.get(ConfigRegistry, "strategy.earnings_drift.min_pat_growth_pct")
+    min_pat = float(p_row.value) if p_row and p_row.value is not None else 10.0
+
+    s_row = session.get(ConfigRegistry, "strategy.earnings_drift.min_surprise_score")
+    min_score = float(s_row.value) if s_row and s_row.value is not None else 0.25
+
+    now_ist = utcnow().astimezone(IST)
+    symbols = [symbol.upper()] if symbol else None
+    signals_map = load_recent_earnings_signals(
+        session,
+        symbols=symbols,
+        as_of=now_ist.date(),
+        drift_window_days=drift_window,
+        min_pat_growth_pct=min_pat,
+        min_surprise_score=min_score,
+    )
+
+    # Deduplicate alias mirror unless symbol was explicitly requested
+    seen_ids: set[tuple[str, str]] = set()
+    results: list[EarningsDriftSignalResponse] = []
+    for sym, snap in sorted(signals_map.items()):
+        if symbol is None and sym == "TATAMOTORS" and "TMPV" in signals_map:
+            continue
+        key = (snap.symbol, snap.fiscal_quarter)
+        if key in seen_ids and symbol is None:
+            continue
+        seen_ids.add(key)
+        if eligible_only and not snap.drift_eligible:
+            continue
+        results.append(EarningsDriftSignalResponse(**snap.to_dict()))
+    return results
 
 
 

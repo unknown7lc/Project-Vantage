@@ -7,7 +7,7 @@ domain models (EarningsEvent) consumed by RiskEngine, Gate RC-09, and the web da
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -20,6 +20,7 @@ from app.earnings.models import (
     EarningsReport,
     EarningsStatus,
 )
+from app.earnings.signal import EarningsSignalSnapshot, evaluate_earnings_surprise
 from app.market_clock import IST
 from app.models import EarningsEvent as EarningsEventModel
 from app.models import EarningsReport as EarningsReportModel
@@ -870,3 +871,95 @@ def seed_default_reports(session: Session) -> int:
     session.flush()
     session.commit()
     return count
+
+
+def load_recent_earnings_signals(
+    session: Session,
+    *,
+    symbols: Collection[str] | None = None,
+    as_of: date | None = None,
+    drift_window_days: int = 5,
+    lookback_days: int | None = None,
+    min_pat_growth_pct: float = 10.0,
+    min_surprise_score: float = 0.25,
+) -> dict[str, EarningsSignalSnapshot]:
+    """Load recent post-announcement earnings surprise signals for strategy/fusion."""
+    ref_date = as_of or datetime.now(IST).date()
+    effective_lookback = max(
+        0,
+        drift_window_days if lookback_days is None else max(drift_window_days, lookback_days),
+    )
+    cutoff_date = ref_date - timedelta(days=effective_lookback)
+
+    stmt = (
+        select(EarningsReportModel)
+        .where(
+            EarningsReportModel.report_date >= cutoff_date,
+            EarningsReportModel.report_date <= ref_date,
+        )
+        .order_by(EarningsReportModel.report_date.desc())
+    )
+    if symbols:
+        sym_set = {s.upper() for s in symbols}
+        if "TMPV" in sym_set:
+            sym_set.add("TATAMOTORS")
+        if "TATAMOTORS" in sym_set:
+            sym_set.add("TMPV")
+        stmt = stmt.where(EarningsReportModel.symbol.in_(sym_set))
+
+    report_rows = session.execute(stmt).scalars().all()
+    latest_reports: dict[str, EarningsReport] = {}
+    for row in report_rows:
+        sym = row.symbol.upper()
+        if sym not in latest_reports:
+            latest_reports[sym] = _orm_to_domain_report(row)
+
+    # Also load matching announced events for consensus EPS surprise_pct if available
+    ev_stmt = (
+        select(EarningsEventModel)
+        .where(
+            EarningsEventModel.announcement_date >= cutoff_date,
+            EarningsEventModel.announcement_date <= ref_date,
+            (
+                (EarningsEventModel.status == EarningsStatus.ANNOUNCED.value)
+                | (EarningsEventModel.surprise_pct.is_not(None))
+            ),
+        )
+        .order_by(EarningsEventModel.announcement_date.desc())
+    )
+    if symbols:
+        ev_stmt = ev_stmt.where(EarningsEventModel.symbol.in_(sym_set))
+    ev_rows = session.execute(ev_stmt).scalars().all()
+    latest_events: dict[str, EarningsEvent] = {}
+    for erow in ev_rows:
+        sym = erow.symbol.upper()
+        if sym not in latest_events:
+            latest_events[sym] = _orm_to_domain(erow)
+
+    all_syms = set(latest_reports.keys()) | set(latest_events.keys())
+    signals: dict[str, EarningsSignalSnapshot] = {}
+    for sym in sorted(all_syms):
+        rep = latest_reports.get(sym)
+        ev = latest_events.get(sym)
+        if rep is None and ev is not None and (
+            ev.status != EarningsStatus.ANNOUNCED.value and ev.surprise_pct is None
+        ):
+            continue
+        snap = evaluate_earnings_surprise(
+            rep,
+            ev,
+            ref_date,
+            drift_window_days=drift_window_days,
+            min_pat_growth_pct=min_pat_growth_pct,
+            min_surprise_score=min_surprise_score,
+        )
+        if snap is not None:
+            signals[sym] = snap
+
+    # Alias parity for TMPV <-> TATAMOTORS
+    if "TATAMOTORS" in signals and "TMPV" not in signals:
+        signals["TMPV"] = signals["TATAMOTORS"]
+    elif "TMPV" in signals and "TATAMOTORS" not in signals:
+        signals["TATAMOTORS"] = signals["TMPV"]
+
+    return signals

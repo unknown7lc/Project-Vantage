@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.bars import aggregate_5m, aggregate_5m_by_symbol
+from app.earnings.signal import EarningsSignalSnapshot
 from app.engine.ports import ProfileSpec
 from app.indicators import IndicatorCalculator, Indicators
 from app.paper.account import EntryOrder, PaperAccount
@@ -18,6 +19,7 @@ from app.paper.fills import Bar
 from app.risk.models import MarketRiskState, NewsScoreItem
 from app.strategy.base import BaseStrategy, SignalCandidate
 from app.strategy.breakout import TrendBreakoutStrategy
+from app.strategy.earnings_drift import EarningsDriftStrategy
 from app.strategy.journal import DecisionRecord
 from app.strategy.mean_reversion import MeanReversionStrategy
 from app.strategy.sizing import size_and_audit
@@ -35,6 +37,7 @@ class VantageStrategyV1:
         default_strats: list[BaseStrategy] = [
             TrendBreakoutStrategy(),
             MeanReversionStrategy(),
+            EarningsDriftStrategy(),
         ]
         self.strategies: list[BaseStrategy] = list(
             strategies if strategies is not None else default_strats
@@ -47,6 +50,7 @@ class VantageStrategyV1:
         self._pending_decisions: list[DecisionRecord] = []
         self._news_scores: list[NewsScoreItem] = []
         self._earnings_calendar: dict[str, date] = {}
+        self._earnings_signals: dict[str, EarningsSignalSnapshot] = {}
 
         if warmup_bars:
             self.seed_warmup(warmup_bars)
@@ -58,6 +62,15 @@ class VantageStrategyV1:
     def update_earnings_calendar(self, earnings_calendar: Mapping[str, date]) -> None:
         """Update corporate earnings calendar for Gate RC-09 pre-announcement blackout."""
         self._earnings_calendar = dict(earnings_calendar)
+
+    def update_earnings_signals(
+        self, earnings_signals: Mapping[str, EarningsSignalSnapshot]
+    ) -> None:
+        """Update post-announcement earnings drift signals for WP-52."""
+        self._earnings_signals = {k.upper(): v for k, v in earnings_signals.items()}
+        for strat in self.strategies:
+            if isinstance(strat, EarningsDriftStrategy):
+                strat.update_signals(self._earnings_signals)
 
     def seed_warmup(self, warmup_bars: Mapping[str, Sequence[Bar]]) -> None:
         """Seed indicator calculators and history with completed 5m bars from candles_store."""
@@ -153,6 +166,7 @@ class VantageStrategyV1:
             daily_volumes=daily_vols,
             news_scores=list(self._news_scores),
             earnings_calendar=dict(self._earnings_calendar),
+            earnings_signals=dict(self._earnings_signals),
         )
 
         # Evaluate all universe symbols that have valid indicators

@@ -3,6 +3,20 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.12] - 2026-11-25
+### Added
+- `GET /api/v1/earnings/signals` - retrieve active post-announcement earnings surprise and Post-Announcement Earnings Drift (PEAD) signals (`symbol`, `eligible_only`, `window_days` filters).
+- Schema `EarningsDriftSignalResponse`.
+- Configuration keys for WP-52 Post-Earnings Drift (PEAD) & Negative Surprise Blackout:
+  - `strategy.fusion.veto_on_negative_earnings` (boolean, default true)
+  - `strategy.earnings_drift.enabled` (boolean, default true)
+  - `strategy.earnings_drift.window_days` (number, default 5)
+  - `strategy.earnings_drift.min_pat_growth_pct` (number, default 10.0)
+  - `strategy.earnings_drift.min_surprise_score` (number, default 0.25)
+  - `strategy.earnings_drift.volume_multiplier` (number, default 1.3)
+  - `universe.post_earnings_negative_blackout_days` (number, default 1)
+- Synchronized `web/src/mocks/fixtures.ts` with all 7 new config keys.
+
 ## [v0.10.11] - 2026-11-22
 ### Added
 - `GET /api/v1/earnings/reports` - list quarterly corporate financial reports and extracted fundamentals (revenue, EBITDA, PAT, margins, YoY/QoQ).

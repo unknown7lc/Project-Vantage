@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.11
+  version: 0.10.12
 servers:
   - url: /api/v1
     description: Base API path
@@ -673,6 +673,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EarningsExtractResponse'
+
+  /earnings/signals:
+    get:
+      summary: Post-announcement earnings surprise and drift signals (WP-52)
+      operationId: getEarningsSignals
+      parameters:
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: eligible_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: window_days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 30
+      responses:
+        '200':
+          description: Active post-announcement earnings surprise and PEAD drift signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarningsDriftSignalResponse'
 
   /stream:
     get:
@@ -1933,6 +1966,75 @@ components:
         blackout_lifted:
           type: boolean
           example: true
+
+    EarningsDriftSignalResponse:
+      type: object
+      required:
+        - symbol
+        - fiscal_quarter
+        - report_date
+        - headline_surprise
+        - surprise_score
+        - yoy_revenue_growth_pct
+        - yoy_pat_growth_pct
+        - ebitda_margin_pct
+        - direction
+        - drift_eligible
+        - age_days
+        - rationale
+      properties:
+        symbol:
+          type: string
+          example: "INFY"
+        fiscal_quarter:
+          type: string
+          example: "Q2 FY27"
+        report_date:
+          type: string
+          format: date
+          example: "2026-11-23"
+        headline_surprise:
+          type: string
+          enum: [POSITIVE, NEUTRAL, NEGATIVE]
+          example: "POSITIVE"
+        surprise_score:
+          type: number
+          example: 0.725
+        yoy_revenue_growth_pct:
+          type: number
+          example: 14.5
+        yoy_pat_growth_pct:
+          type: number
+          example: 22.0
+        ebitda_margin_pct:
+          type: number
+          example: 24.1
+        eps_surprise_pct:
+          type: number
+          nullable: true
+          example: 8.5
+        direction:
+          type: string
+          enum: [BULLISH, BEARISH, NEUTRAL]
+          example: "BULLISH"
+        drift_eligible:
+          type: boolean
+          example: true
+        age_days:
+          type: integer
+          example: 2
+        guidance_summary:
+          type: string
+          nullable: true
+          example: "Raised FY27 constant-currency revenue guidance to 6-7%."
+        one_offs:
+          type: array
+          items:
+            type: string
+          default: []
+        rationale:
+          type: string
+          example: "Q2 FY27 (2026-11-23, T+2d); headline=POSITIVE; PAT YoY=+22.0%; Rev YoY=+14.5%; score=+0.72"
 
 
     StreamTickEvent:
