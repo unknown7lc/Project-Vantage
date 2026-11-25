@@ -591,15 +591,16 @@ def test_rc11_strategy_cooldown_triggers_after_3_consecutive_losses():
     now = _ts()
 
     class _MockTrade:
-        def __init__(self, strategy: str, net_pnl: int):
+        def __init__(self, strategy: str, net_pnl: int, closed_at: datetime | None = None):
             self.strategy = strategy
             self.realized_pnl_paise = net_pnl
+            self.closed_at = closed_at or now
 
-    # 3 consecutive losses for trend_breakout
+    # 3 consecutive losses for trend_breakout today
     trades_losses = [
-        _MockTrade("trend_breakout", -500_00),
-        _MockTrade("trend_breakout", -700_00),
-        _MockTrade("trend_breakout", -350_00),
+        _MockTrade("trend_breakout", -500_00, now - timedelta(minutes=30)),
+        _MockTrade("trend_breakout", -700_00, now - timedelta(minutes=20)),
+        _MockTrade("trend_breakout", -350_00, now - timedelta(minutes=10)),
     ]
     port_cool = _portfolio(closed_trades=trades_losses)
     res_cool = eval_rc11_strategy_cooldown(
@@ -613,9 +614,9 @@ def test_rc11_strategy_cooldown_triggers_after_3_consecutive_losses():
 
     # Win breaks streak
     trades_mixed = [
-        _MockTrade("trend_breakout", -500_00),
-        _MockTrade("trend_breakout", 1200_00),
-        _MockTrade("trend_breakout", -350_00),
+        _MockTrade("trend_breakout", -500_00, now - timedelta(minutes=30)),
+        _MockTrade("trend_breakout", 1200_00, now - timedelta(minutes=20)),
+        _MockTrade("trend_breakout", -350_00, now - timedelta(minutes=10)),
     ]
     port_ok = _portfolio(closed_trades=trades_mixed)
     res_ok = eval_rc11_strategy_cooldown(
@@ -625,6 +626,56 @@ def test_rc11_strategy_cooldown_triggers_after_3_consecutive_losses():
         {"risk.strategy_cooldown_losses": 3},
     )
     assert res_ok.passed
+
+    # Cross-day expiry: 3 consecutive losses from yesterday do NOT block today
+    yesterday = now - timedelta(days=1)
+    trades_yesterday = [
+        _MockTrade("trend_breakout", -500_00, yesterday - timedelta(minutes=30)),
+        _MockTrade("trend_breakout", -700_00, yesterday - timedelta(minutes=20)),
+        _MockTrade("trend_breakout", -350_00, yesterday - timedelta(minutes=10)),
+    ]
+    port_yest = _portfolio(closed_trades=trades_yesterday)
+    res_yest = eval_rc11_strategy_cooldown(
+        _cand(strategy="trend_breakout"),
+        port_yest,
+        MarketRiskState(now=now),
+        {"risk.strategy_cooldown_losses": 3},
+    )
+    assert res_yest.passed
+    assert "0 consecutive losses" in res_yest.current
+
+    # Cross-strategy isolation in compute_risk_metrics + cross-day expiry
+    engine = RiskEngine()
+    mixed_strats_today = [
+        _MockTrade("trend_breakout", -500_00, yesterday),
+        _MockTrade("trend_breakout", -700_00, yesterday),
+        _MockTrade("trend_breakout", -350_00, yesterday),
+        _MockTrade("trend_breakout", -100_00, now - timedelta(minutes=40)),
+        _MockTrade("mean_reversion", -200_00, now - timedelta(minutes=30)),
+        _MockTrade("trend_breakout", -150_00, now - timedelta(minutes=20)),
+        _MockTrade("mean_reversion", -250_00, now - timedelta(minutes=10)),
+    ]
+    metrics_ok = engine.compute_risk_metrics(
+        _portfolio(closed_trades=mixed_strats_today),
+        MarketRiskState(now=now),
+        {"risk.strategy_cooldown_losses": 3},
+    )
+    rc11_gate = next(g for g in metrics_ok.gates if g.id == "RC-11")
+    assert rc11_gate.status == "PASS"
+    assert rc11_gate.current == "2 consecutive"
+
+    # 3 consecutive losses in one strategy today trips RC-11 in compute_risk_metrics
+    breached_today = mixed_strats_today + [
+        _MockTrade("trend_breakout", -120_00, now - timedelta(minutes=5)),
+    ]
+    metrics_breached = engine.compute_risk_metrics(
+        _portfolio(closed_trades=breached_today),
+        MarketRiskState(now=now),
+        {"risk.strategy_cooldown_losses": 3},
+    )
+    rc11_breached = next(g for g in metrics_breached.gates if g.id == "RC-11")
+    assert rc11_breached.status == "BREACHED"
+    assert rc11_breached.current == "3 consecutive"
 
 
 def test_swing_eligibility_triggers_when_swing_disabled():

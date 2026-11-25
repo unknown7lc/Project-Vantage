@@ -18,6 +18,8 @@ from app.risk.models import (
     GateStatus,
     MarketRiskState,
     PortfolioRiskContext,
+    extract_trade_closed_at,
+    extract_trade_pnl,
 )
 from app.risk.sectors import get_symbol_sector
 
@@ -717,17 +719,26 @@ def eval_rc11_strategy_cooldown(
     market_state: MarketRiskState,
     config: Mapping[str, Any],
 ) -> GateResult:
-    """Evaluate consecutive losses cooldown (default 3 losses pauses strategy for 1 day)."""
+    """Evaluate consecutive losses cooldown (default 3 losses pauses strategy for 1 session)."""
     cooldown_losses = int(config.get("risk.strategy_cooldown_losses", 3))
-    trades = [
-        t for t in portfolio.closed_trades
-        if getattr(t, "strategy", None) == candidate.strategy
-    ]
+    today_date = market_state.now.astimezone(IST).date()
 
-    # Count consecutive losses from most recent closed trade backwards
+    trades: list[Any] = []
+    for t in portfolio.closed_trades:
+        strat = t.get("strategy") if isinstance(t, Mapping) else getattr(t, "strategy", None)
+        if strat != candidate.strategy:
+            continue
+        closed_at = extract_trade_closed_at(t)
+        if closed_at is None or closed_at.astimezone(IST).date() != today_date:
+            continue
+        trades.append(t)
+
+    trades.sort(key=lambda t: extract_trade_closed_at(t) or market_state.now)
+
+    # Count consecutive losses from most recent closed trade backwards within today's session
     loss_streak = 0
     for trade in reversed(trades):
-        pnl = getattr(trade, "realized_pnl_paise", getattr(trade, "net_pnl_paise", 0))
+        pnl = extract_trade_pnl(trade)
         if pnl < 0:
             loss_streak += 1
         else:

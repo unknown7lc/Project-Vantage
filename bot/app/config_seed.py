@@ -42,6 +42,11 @@ CONFIG_SEED: list[dict[str, Any]] = [
          step=0.05, level="normal",
          description="Minimum materiality score required to trigger Gate RC-10 News-Shock "
                      "Breaker."),
+    dict(key="risk.strategy_cooldown_losses", label="Strategy Cooldown Loss Streak",
+         group="risk", type="number", unit="consecutive losses", default=3, min=2, max=10,
+         step=1, level="normal",
+         description="Consecutive losses within the current trading session that pause a strategy "
+                     "for the remainder of the day."),
     # 2. strategy
     dict(key="strategy.trend_breakout.enabled", label="Trend / Breakout Momentum Engine",
          group="strategy", type="boolean", unit=None, default=True, level="sensitive",

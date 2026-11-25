@@ -411,6 +411,21 @@ export const mockConfig: ConfigEntry[] = [
     value: 0.70,
     version: 1,
   },
+  {
+    key: 'risk.strategy_cooldown_losses',
+    label: 'Strategy Cooldown Loss Streak',
+    group: 'risk',
+    type: 'number',
+    unit: 'consecutive losses',
+    default: 3,
+    min: 2,
+    max: 10,
+    step: 1,
+    level: 'normal',
+    description: 'Consecutive losses within the current trading session that pause a strategy for the remainder of the day.',
+    value: 3,
+    version: 1,
+  },
 
   // 2. STRATEGY KNOBS
   {

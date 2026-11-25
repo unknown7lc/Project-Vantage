@@ -40,6 +40,8 @@ from app.risk.models import (
     PortfolioRiskContext,
     RiskApproval,
     RiskRejection,
+    extract_trade_closed_at,
+    extract_trade_pnl,
 )
 from app.risk.sectors import NIFTY50_SECTOR_MAP, calculate_sector_exposures
 from app.schemas import RiskGateCheck, RiskMetricsResponse
@@ -393,17 +395,33 @@ class RiskEngine:
             rc07_current = "0s latency"
 
         cooldown_losses = int(cfg.get("risk.strategy_cooldown_losses", 3))
+        now_d = market_state.now.astimezone(IST).date()
+        trades_by_strategy: dict[str, list[Any]] = {}
+        for trade in portfolio.closed_trades:
+            closed_at = extract_trade_closed_at(trade)
+            if closed_at is None or closed_at.astimezone(IST).date() != now_d:
+                continue
+            strat = (
+                trade.get("strategy")
+                if isinstance(trade, Mapping)
+                else getattr(trade, "strategy", None)
+            ) or "unknown"
+            trades_by_strategy.setdefault(str(strat), []).append(trade)
+
         loss_streak = 0
-        for trade in reversed(list(portfolio.closed_trades)):
-            pnl = getattr(trade, "realized_pnl_paise", getattr(trade, "net_pnl_paise", 0))
-            if pnl < 0:
-                loss_streak += 1
-            else:
-                break
+        for strat_trades in trades_by_strategy.values():
+            strat_trades.sort(key=lambda t: extract_trade_closed_at(t) or market_state.now)
+            streak = 0
+            for trade in reversed(strat_trades):
+                if extract_trade_pnl(trade) < 0:
+                    streak += 1
+                else:
+                    break
+            if streak > loss_streak:
+                loss_streak = streak
+
         rc11_status = "BREACHED" if loss_streak >= cooldown_losses else "PASS"
         rc11_current = f"{loss_streak} consecutive"
-
-        now_d = market_state.now.astimezone(IST).date()
         bo_days = int(cfg.get("universe.earnings_blackout_days", 1))
         cal = market_state.earnings_calendar or {}
         bo_syms = sorted(
