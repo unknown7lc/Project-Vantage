@@ -393,4 +393,24 @@ class EarningsExtractResponse(BaseModel):
     blackout_lifted: bool
 
 
+class EarningsDriftSignalResponse(BaseModel):
+    """Post-announcement earnings surprise & drift signal (WP-52)."""
+
+    symbol: str
+    fiscal_quarter: str
+    report_date: str
+    headline_surprise: str
+    surprise_score: float
+    yoy_revenue_growth_pct: float
+    yoy_pat_growth_pct: float
+    ebitda_margin_pct: float
+    eps_surprise_pct: float | None = None
+    direction: str
+    drift_eligible: bool
+    age_days: int
+    guidance_summary: str | None = None
+    one_offs: list[str] = Field(default_factory=list)
+    rationale: str
+
+
 

@@ -39,12 +39,13 @@ def size_and_audit(
             quote_timestamps={candidate.symbol: now},
         )
 
-    # 1. Step 2: Signal Fusion v2 (M5/M6)
+    # 1. Step 2: Signal Fusion v2 (M5/M6 + WP-52 Earnings)
     fusion_res = apply_signal_fusion(
         candidate=candidate,
         news_scores=market_state.news_scores,
         config=config,
         now=now,
+        earnings_signals=market_state.earnings_signals or None,
     )
 
     if not fusion_res.passed:

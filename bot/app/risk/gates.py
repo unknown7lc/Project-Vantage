@@ -619,6 +619,37 @@ def eval_rc09_earnings_blackout(
                     message=msg,
                 )
 
+    # Post-announcement negative earnings surprise blackout (WP-52)
+    if candidate.side is Side.BUY:
+        post_bo_days = int(config.get("universe.post_earnings_negative_blackout_days", 1))
+        esigs = market_state.earnings_signals or {}
+        esig = esigs.get(candidate.symbol)
+        if esig is None and candidate.symbol == "TMPV":
+            esig = esigs.get("TATAMOTORS")
+        elif esig is None and candidate.symbol == "TATAMOTORS":
+            esig = esigs.get("TMPV")
+        if esig is not None and post_bo_days >= 0:
+            esig_dir = getattr(esig, "direction", "")
+            esig_age = getattr(esig, "age_days", 999)
+            esig_score = float(getattr(esig, "surprise_score", 0.0))
+            if esig_dir == "BEARISH" and 0 <= esig_age <= post_bo_days:
+                return GateResult(
+                    gate_id="RC-09",
+                    name="Earnings Blackout Gate",
+                    limit="T-1 before results / post-earnings negative cool-off",
+                    current=f"Negative Earnings Cool-off (T+{esig_age}d, score {esig_score:+.2f})",
+                    status=GateStatus.BREACHED,
+                    description=(
+                        "Pre-announcement and post-earnings negative surprise blackout: "
+                        "block new discretionary long entries."
+                    ),
+                    passed=False,
+                    message=(
+                        f"{candidate.symbol} in post-earnings negative surprise blackout "
+                        f"(T+{esig_age}d, score {esig_score:+.2f})"
+                    ),
+                )
+
     return GateResult(
         gate_id="RC-09",
         name="Earnings Blackout Gate",

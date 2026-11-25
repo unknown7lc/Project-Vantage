@@ -186,6 +186,7 @@ class MarketRiskState:
     quote_timestamps: dict[str, datetime] = field(default_factory=dict)
     latest_prices: dict[str, Decimal] = field(default_factory=dict)
     earnings_calendar: dict[str, date] = field(default_factory=dict)
+    earnings_signals: dict[str, Any] = field(default_factory=dict)
     news_scores: list[NewsScoreItem] = field(default_factory=list)
     sector_map: dict[str, str] = field(default_factory=dict)
     daily_volumes: dict[str, int] = field(default_factory=dict)

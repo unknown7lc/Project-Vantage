@@ -15,7 +15,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.candles_store import load_warmup_bars
 from app.db import get_session, get_sessionmaker
-from app.earnings.store import load_risk_earnings_calendar
+from app.earnings.store import (
+    load_recent_earnings_signals,
+    load_risk_earnings_calendar,
+)
 from app.engine.ports import AccountStore, BarSource, Strategy
 from app.engine.service import handle_tick
 from app.market_clock import IST
@@ -85,6 +88,18 @@ def get_strategy(
         session, symbols=NIFTY50, as_of=as_of_date, blackout_days=blackout_days
     )
 
+    drift_window = int(config_map.get("strategy.earnings_drift.window_days", 5))
+    min_pat_growth = float(config_map.get("strategy.earnings_drift.min_pat_growth_pct", 10.0))
+    min_surprise = float(config_map.get("strategy.earnings_drift.min_surprise_score", 0.25))
+    earnings_signals = load_recent_earnings_signals(
+        session,
+        symbols=NIFTY50,
+        as_of=as_of_date,
+        drift_window_days=drift_window,
+        min_pat_growth_pct=min_pat_growth,
+        min_surprise_score=min_surprise,
+    )
+
     if _strategy_instance is None:
         warmup = load_warmup_bars(session, NIFTY50, ref_now.astimezone(UTC).date(), n_sessions=3)
         _strategy_instance = VantageStrategyV1(config=config_map, warmup_bars=warmup)
@@ -92,6 +107,7 @@ def get_strategy(
         _strategy_instance.config = config_map
     _strategy_instance.update_news(recent_news)
     _strategy_instance.update_earnings_calendar(earnings_cal)
+    _strategy_instance.update_earnings_signals(earnings_signals)
     return _strategy_instance
 
 
