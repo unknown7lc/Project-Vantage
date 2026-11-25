@@ -388,6 +388,30 @@ def test_rc09_post_earnings_negative_blackout():
     )
     assert gate_passed.passed is True
 
+    # Lowercase candidate symbol + lowercase signal map key still triggers RC-09 blackout
+    cand_lower = SignalCandidate(
+        symbol="tmpv",
+        side=Side.BUY,
+        strategy="trend_breakout",
+        stop_loss=Decimal("900.00"),
+        target=Decimal("960.00"),
+        confidence=0.75,
+        horizon=Horizon.INTRADAY,
+        reasons=["Breakout"],
+        limit_price=Decimal("920.00"),
+    )
+    state_lower = MarketRiskState(
+        now=_ist_dt(25, 10, 0),
+        earnings_signals={"tatamotors": neg_snap},
+    )
+    gate_lower = eval_rc09_earnings_blackout(
+        cand_lower,
+        state_lower,
+        {"universe.post_earnings_negative_blackout_days": 1},
+    )
+    assert gate_lower.passed is False
+    assert gate_lower.status is GateStatus.BREACHED
+
 
 # ---------------------------------------------------------------------------
 # 4. Store, API, and End-to-End Strategy Engine integration tests
@@ -501,3 +525,110 @@ def test_strategy_v1_end_to_end_earnings_drift_order():
     assert orders[0].symbol == "INFY"
     assert orders[0].strategy == "earnings_drift"
     assert orders[0].side is Side.BUY
+
+
+def test_store_lookback_and_upcoming_event_isolation(session):
+    ref_day = date(2026, 11, 25)
+    # T-3 negative report: outside drift_window_days=1, inside lookback_days=3
+    upsert_earnings_report(
+        session,
+        _sample_report(
+            symbol="TCS",
+            report_date=date(2026, 11, 22),
+            headline=HeadlineSurprise.NEGATIVE.value,
+            yoy_rev=-2.0,
+            yoy_pat=-15.0,
+        ),
+    )
+    # T-2 announced event with surprise_pct=8.5, plus a newer T-0 UPCOMING event with None
+    upsert_earnings_report(
+        session,
+        _sample_report(symbol="INFY", report_date=date(2026, 11, 23)),
+    )
+    upsert_earnings_event(
+        session,
+        _sample_event(
+            symbol="INFY",
+            announcement_date=date(2026, 11, 23),
+            status=EarningsStatus.ANNOUNCED.value,
+            surprise_pct=8.5,
+        ),
+    )
+    upsert_earnings_event(
+        session,
+        EarningsEvent(
+            id="ev_infy_q3fy27_upcoming",
+            symbol="INFY",
+            company_name="INFY Limited",
+            announcement_date=ref_day,
+            fiscal_quarter="Q3 FY27",
+            status=EarningsStatus.UPCOMING.value,
+            surprise_pct=None,
+        ),
+    )
+    session.commit()
+
+    sigs = load_recent_earnings_signals(
+        session,
+        symbols=["TCS", "INFY"],
+        as_of=ref_day,
+        drift_window_days=1,
+        lookback_days=3,
+    )
+    assert "TCS" in sigs
+    assert sigs["TCS"].direction == "BEARISH"
+    assert sigs["TCS"].drift_eligible is False
+
+    # INFY should still retain the T-2 ANNOUNCED surprise_pct=8.5 despite T-0 UPCOMING row
+    assert "INFY" in sigs
+    assert sigs["INFY"].eps_surprise_pct == 8.5
+    assert sigs["INFY"].drift_eligible is False  # T+2 > drift_window_days=1
+
+
+def test_tick_endpoint_wires_earnings_signals_into_strategy(client, session):
+    import time
+
+    from app import tick_api
+    from app.engine.memory import InMemoryAccountStore, InMemoryBarSource
+    from app.settings import Settings, get_settings
+    from app.tick_auth import sign
+
+    tick_now = _ist_dt(25, 10, 0)
+    upsert_earnings_report(
+        session,
+        _sample_report(symbol="INFY", report_date=tick_now.date() - timedelta(days=1)),
+    )
+    upsert_earnings_event(
+        session,
+        _sample_event(
+            symbol="INFY",
+            announcement_date=tick_now.date() - timedelta(days=1),
+            surprise_pct=9.0,
+        ),
+    )
+    session.commit()
+
+    secret = "wp52-tick-secret"
+    store = InMemoryAccountStore()
+    overrides = client.app.dependency_overrides
+    prev_strat = tick_api._strategy_instance
+    tick_api._strategy_instance = None
+    overrides[get_settings] = lambda: Settings(database_url="sqlite://", tick_hmac_secret=secret)
+    overrides[tick_api.get_bar_source] = lambda: InMemoryBarSource()
+    overrides[tick_api.get_account_store] = lambda: store
+    overrides[tick_api.get_now] = lambda: tick_now
+    try:
+        ts = int(time.time())
+        body = b"{}"
+        headers = {"X-Tick-Timestamp": str(ts), "X-Tick-Signature": sign(secret, ts, body)}
+        res = client.post("/api/v1/tick", content=body, headers=headers)
+        assert res.status_code == 200
+        assert res.json()["status"] == "OK"
+        assert tick_api._strategy_instance is not None
+        assert "INFY" in tick_api._strategy_instance._earnings_signals
+        sig = tick_api._strategy_instance._earnings_signals["INFY"]
+        assert sig.drift_eligible is True
+        assert sig.eps_surprise_pct == 9.0
+    finally:
+        tick_api._strategy_instance = prev_strat
+        overrides.clear()

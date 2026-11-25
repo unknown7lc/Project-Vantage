@@ -89,6 +89,7 @@ def get_strategy(
     )
 
     drift_window = int(config_map.get("strategy.earnings_drift.window_days", 5))
+    post_blackout_days = int(config_map.get("universe.post_earnings_negative_blackout_days", 1))
     min_pat_growth = float(config_map.get("strategy.earnings_drift.min_pat_growth_pct", 10.0))
     min_surprise = float(config_map.get("strategy.earnings_drift.min_surprise_score", 0.25))
     earnings_signals = load_recent_earnings_signals(
@@ -96,6 +97,7 @@ def get_strategy(
         symbols=NIFTY50,
         as_of=as_of_date,
         drift_window_days=drift_window,
+        lookback_days=max(drift_window, post_blackout_days),
         min_pat_growth_pct=min_pat_growth,
         min_surprise_score=min_surprise,
     )

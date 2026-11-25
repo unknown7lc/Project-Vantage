@@ -879,12 +879,17 @@ def load_recent_earnings_signals(
     symbols: Collection[str] | None = None,
     as_of: date | None = None,
     drift_window_days: int = 5,
+    lookback_days: int | None = None,
     min_pat_growth_pct: float = 10.0,
     min_surprise_score: float = 0.25,
 ) -> dict[str, EarningsSignalSnapshot]:
     """Load recent post-announcement earnings surprise signals for strategy/fusion."""
     ref_date = as_of or datetime.now(IST).date()
-    cutoff_date = ref_date - timedelta(days=max(0, drift_window_days))
+    effective_lookback = max(
+        0,
+        drift_window_days if lookback_days is None else max(drift_window_days, lookback_days),
+    )
+    cutoff_date = ref_date - timedelta(days=effective_lookback)
 
     stmt = (
         select(EarningsReportModel)
@@ -909,12 +914,16 @@ def load_recent_earnings_signals(
         if sym not in latest_reports:
             latest_reports[sym] = _orm_to_domain_report(row)
 
-    # Also load matching events for consensus EPS surprise_pct if available
+    # Also load matching announced events for consensus EPS surprise_pct if available
     ev_stmt = (
         select(EarningsEventModel)
         .where(
             EarningsEventModel.announcement_date >= cutoff_date,
             EarningsEventModel.announcement_date <= ref_date,
+            (
+                (EarningsEventModel.status == EarningsStatus.ANNOUNCED.value)
+                | (EarningsEventModel.surprise_pct.is_not(None))
+            ),
         )
         .order_by(EarningsEventModel.announcement_date.desc())
     )

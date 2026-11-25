@@ -622,11 +622,13 @@ def eval_rc09_earnings_blackout(
     # Post-announcement negative earnings surprise blackout (WP-52)
     if candidate.side is Side.BUY:
         post_bo_days = int(config.get("universe.post_earnings_negative_blackout_days", 1))
-        esigs = market_state.earnings_signals or {}
-        esig = esigs.get(candidate.symbol)
-        if esig is None and candidate.symbol == "TMPV":
+        raw_esigs = market_state.earnings_signals or {}
+        esigs = {k.upper(): v for k, v in raw_esigs.items()}
+        sym = candidate.symbol.upper()
+        esig = esigs.get(sym)
+        if esig is None and sym == "TMPV":
             esig = esigs.get("TATAMOTORS")
-        elif esig is None and candidate.symbol == "TATAMOTORS":
+        elif esig is None and sym == "TATAMOTORS":
             esig = esigs.get("TMPV")
         if esig is not None and post_bo_days >= 0:
             esig_dir = getattr(esig, "direction", "")
