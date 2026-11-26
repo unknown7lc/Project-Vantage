@@ -232,7 +232,7 @@ def test_trend_breakout_stop_loss_buffer_handles_sleepy_atr_and_wide_bars():
 
     curr_t = _ts(minute=45, hour=10)
     # Sleepy ATR scenario: ATR is only 1.0 on a 1000 stock (0.1%), 2x ATR = 2.0
-    # min_stop_pct = 0.010 (1.0% = 10.0 pts)
+    # min_stop_pct = 1.0 (1.0% = 10.0 pts)
     bar1 = _bar(curr_t, "995", "1002", "994", "1000", 2000)
     ind_sleepy = Indicators(
         ts=curr_t,
@@ -265,6 +265,43 @@ def test_trend_breakout_stop_loss_buffer_handles_sleepy_atr_and_wide_bars():
     assert len(sigs2) == 1
     # stop covers candle low: 1000 - 25 = 975.00
     assert sigs2[0].stop_loss == Decimal("975.00")
+
+
+def test_trend_breakout_min_stop_pct_uses_percent_unit():
+    strat = TrendBreakoutStrategy()
+    bars: list[Bar] = []
+    for i in range(20):
+        t = _ts(minute=i * 5 % 60, hour=9 + (i * 5 // 60))
+        bars.append(_bar(t, "950", "990", "940", "980", 1000))
+
+    curr_t = _ts(minute=45, hour=10)
+    bar = _bar(curr_t, "995", "1002", "994", "1000", 2000)
+    ind = Indicators(
+        ts=curr_t,
+        close=Decimal("1000"),
+        ema_fast=Decimal("980"),
+        ema_slow=Decimal("970"),
+        rsi=Decimal("65"),
+        atr=Decimal("1.0"),
+        vwap=Decimal("985"),
+        volume_avg=Decimal("1000"),
+    )
+
+    # Seeded default is 1.0 (1.0% -> 10.00 pts on a 1000 stock, NOT 100%)
+    sigs_1pct = strat.evaluate(
+        "TCS", ind, bars + [bar], {"strategy.trend_breakout.min_stop_pct": 1.0}
+    )
+    assert len(sigs_1pct) == 1
+    assert sigs_1pct[0].stop_loss == Decimal("990.00")
+    assert sigs_1pct[0].target == Decimal("1020.00")
+
+    # Explicit 2.0 (2.0% -> 20.00 pts on a 1000 stock)
+    sigs_2pct = strat.evaluate(
+        "TCS", ind, bars + [bar], {"strategy.trend_breakout.min_stop_pct": 2.0}
+    )
+    assert len(sigs_2pct) == 1
+    assert sigs_2pct[0].stop_loss == Decimal("980.00")
+    assert sigs_2pct[0].target == Decimal("1040.00")
 
 
 # ---------------------------------------------------------------------------

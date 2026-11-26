@@ -12,7 +12,8 @@ Rules:
 - Trend filter: EMA(9) > EMA(21) and close > VWAP.
 - Brackets:
   - Stop loss buffer: stop_dist = max(TWO * ATR, candle_risk, min_stop_distance)
-    where candle_risk = close - low, and min_stop_distance = min_stop_pct * close (default 1.0%).
+    where candle_risk = close - low, and
+    min_stop_distance = min_stop_pct * close / 100 (default 1.0%).
   - Stop loss = floor_to_tick(close - stop_dist).
   - Target = close + 2.0 * (close - stop_loss), ceil-aligned to TICK_SIZE (2.0R).
 - Confidence: 0.70 base, scaled up by volume surge and EMA separation (capped at 0.95).
@@ -99,8 +100,8 @@ class TrendBreakoutStrategy:
         # 4. Bracket Stops & Targets
         candle_risk = current_bar.close - current_bar.low
         atr_stop = TWO * ind.atr
-        min_stop_pct = Decimal(str(config.get("strategy.trend_breakout.min_stop_pct", "0.010")))
-        min_stop_dist = min_stop_pct * current_bar.close
+        min_stop_pct = Decimal(str(config.get("strategy.trend_breakout.min_stop_pct", "1.0")))
+        min_stop_dist = min_stop_pct * current_bar.close / Decimal("100")
 
         stop_dist = max(atr_stop, candle_risk, min_stop_dist)
         stop_loss = floor_to_tick(current_bar.close - stop_dist)
