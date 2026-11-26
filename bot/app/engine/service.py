@@ -18,6 +18,7 @@ from app.engine.rss import FIRST_TICK, format_tick_log, over_budget, read_rss_mb
 from app.engine.tick import EngineSettings, TickResult, run_tick
 from app.market_clock import CLOSE, IST, in_tick_window, ist_midnight
 from app.models import ConfigRegistry, Position, Profile, SystemState, TickRun
+from app.quota_meters import check_and_alert_quotas
 from app.telegram_service import send_exit_alert, send_trade_alert
 from app.token_expiry import check_token_expiry
 
@@ -109,6 +110,15 @@ def _warn_token_expiry(session: Session, now: datetime) -> None:
         check_token_expiry(session, now)
     except Exception:
         log.exception("token expiry check failed")
+        session.rollback()
+
+
+def _check_quota_alerts(session: Session, now: datetime) -> None:
+    """WP-61: Telegram warning at 70% / 90% free-tier quota; never allowed to fail a tick."""
+    try:
+        check_and_alert_quotas(session, now)
+    except Exception:
+        log.exception("quota alert check failed")
         session.rollback()
 
 
@@ -306,6 +316,7 @@ def handle_tick(
         log.warning("RSS %s MB is over the 250 MB budget (D-019)", rss_mb)
     _persist_after_close(session, now, bars)
     _warn_token_expiry(session, now)
+    _check_quota_alerts(session, now)
     try:
         _dispatch_trade_alerts(session, result)
     except Exception:
