@@ -12,12 +12,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.llm import get_calls_today
-from app.market_clock import IST
-from app.models import AuditLog, ConfigRegistry, TickRun
+from app.market_clock import IST, ist_midnight
+from app.models import AuditLog, ConfigRegistry, LLMCall, TickRun
 from app.settings import Settings, get_settings
 from app.telegram_client import send_telegram_message
 
@@ -87,7 +87,7 @@ def estimate_monthly_compute_meters(
 
     rows = session.execute(
         select(TickRun.started_at, TickRun.latency_ms)
-        .where(TickRun.started_at >= month_start)
+        .where(TickRun.started_at >= month_start, TickRun.started_at <= ref)
         .order_by(TickRun.started_at.asc())
     ).all()
 
@@ -167,7 +167,20 @@ def check_and_alert_quotas(
     ref_ist = ref_utc.astimezone(IST)
 
     render_used, neon_used = estimate_monthly_compute_meters(session, ref_utc)
-    llm_used = get_calls_today(session)
+    if now is None:
+        llm_used = get_calls_today(session)
+    else:
+        since_utc = ist_midnight(ref_ist).astimezone(UTC)
+        llm_used = (
+            session.scalar(
+                select(func.count(LLMCall.id)).where(
+                    LLMCall.created_at >= since_utc,
+                    LLMCall.created_at <= ref_utc,
+                    LLMCall.status.in_(["SUCCESS", "FAILED"]),
+                )
+            )
+            or 0
+        )
     llm_limit = get_effective_llm_limit(session, cfg)
 
     statuses = evaluate_quota_statuses(

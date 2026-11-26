@@ -12,13 +12,14 @@ from app.engine.memory import InMemoryAccountStore
 from app.engine.ports import BarSource
 from app.engine.service import handle_tick, is_halted
 from app.market_clock import IST
-from app.models import AuditLog, LLMCall, SystemState, TickRun
+from app.models import AuditLog, LLMCall, TickRun
 from app.paper.account import PaperAccount
 from app.paper.common import Horizon, Side
 from app.quota_meters import check_and_alert_quotas
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine, RiskRejection
 from app.settings import Settings
 from app.strategy.base import SignalCandidate
+from app.telegram_service import handle_kill, handle_resume
 
 
 class _FailingBarSource(BarSource):
@@ -135,10 +136,8 @@ def test_drill_3_db_disconnect_degrades_health_gracefully(client):
 
 def test_drill_4_kill_switch_halts_system_and_resume_restores(client, session):
     """Drill 4: Telegram /kill sets halted=True, blocks ticks & health; /resume restores."""
-    state = session.get(SystemState, 1)
-    state.halted = True
-    session.commit()
-
+    kill_msg = handle_kill(session, "telegram:operator", "drill-halt")
+    assert "KILL SWITCH ACTIVATED" in kill_msg
     assert is_halted(session) is True
     assert client.get("/api/v1/health").json()["status"] == "halted"
 
@@ -154,12 +153,15 @@ def test_drill_4_kill_switch_halts_system_and_resume_restores(client, session):
     )
     assert outcome.status == "OK"
 
-    # Align TickRun.finished_at with simulated now_ist and resume
+    # Align TickRun.finished_at with simulated now_ist and resume via /resume handler
     last_run = session.query(TickRun).order_by(TickRun.id.desc()).first()
     last_run.finished_at = now_ist.astimezone(UTC)
-    state.halted = False
     session.commit()
+
+    resume_msg = handle_resume(session, "telegram:operator")
+    assert "RESUMED" in resume_msg or "active" in resume_msg.lower()
     assert is_halted(session) is False
+    assert session.query(AuditLog).filter_by(actor="telegram:operator").count() == 2
     with patch("app.api.now_ist", return_value=now_ist):
         assert client.get("/api/v1/health").json()["status"] == "ok"
 
@@ -169,7 +171,7 @@ def test_drill_5_risk_circuit_breakers_block_entries():
     now_ist = datetime(2026, 11, 26, 11, 0, tzinfo=IST)
     acc = PaperAccount(profile_id="default", starting_capital_paise=10_000_000)
     engine = RiskEngine(
-        config={"risk.daily_loss_limit_pct": 2.0},
+        config={"risk.daily_loss_limit_pct": 2.0, "risk.max_drawdown_limit_pct": 8.0},
         approval_secret="test-drill-secret",
     )
 
@@ -186,6 +188,22 @@ def test_drill_5_risk_circuit_breakers_block_entries():
     )
     assert isinstance(dec_daily, RiskRejection)
     assert dec_daily.failed_gate == "RC-05"
+
+    # RC-06 peak drawdown >= 8% (10,000,000 equity vs 12,000,000 peak = 16.67% drawdown)
+    acc_dd = PaperAccount(profile_id="default", starting_capital_paise=10_000_000)
+    acc_dd.peak_equity_paise = 12_000_000
+    ctx_dd = PortfolioRiskContext.from_account(
+        acc_dd,
+        daily_realized_pnl_paise=0,
+        start_of_day_equity_paise=10_000_000,
+    )
+    dec_dd = engine.assess(
+        candidate=_sample_candidate(),
+        portfolio=ctx_dd,
+        market_state=MarketRiskState(now=now_ist, quote_timestamps={"RELIANCE": now_ist}),
+    )
+    assert isinstance(dec_dd, RiskRejection)
+    assert dec_dd.failed_gate == "RC-06"
 
 
 def test_drill_6_quota_breach_alarm_fires_and_deduplicates(session):

@@ -157,3 +157,48 @@ def test_system_status_endpoint_reports_real_compute_meters(client, session):
     assert meters["neon_cu_hours_used"] > 0
     assert meters["render_hours_limit"] == 750
     assert meters["neon_cu_hours_limit"] == 100
+
+
+def test_estimate_monthly_compute_meters_respects_upper_bound(session):
+    ref = datetime(2026, 11, 10, 8, 0, tzinfo=UTC)
+    session.add(TickRun(started_at=ref - timedelta(minutes=1), finished_at=ref, status="OK",
+                        latency_ms=1000))
+    # Future tick in same month after ref must be excluded
+    future = ref + timedelta(days=5)
+    session.add(TickRun(started_at=future, finished_at=future, status="OK", latency_ms=1000))
+    session.commit()
+
+    render_h, neon_h = estimate_monthly_compute_meters(session, ref)
+    assert render_h == round(1.0 / 3600.0, 4)
+    assert neon_h == round(0.25 / 3600.0, 4)
+
+
+def test_check_and_alert_quotas_respects_explicit_now_for_llm_calls(session):
+    past = datetime(2026, 11, 5, 6, 0, tzinfo=UTC)
+    for idx in range(42):
+        session.add(
+            LLMCall(
+                id=f"llm_past_{idx}",
+                prompt_name="news_scoring",
+                provider="gemini",
+                model="gemini-2.0-flash",
+                prompt_hash=f"hp_{idx}",
+                status="SUCCESS",
+                created_at=past,
+            )
+        )
+    session.commit()
+
+    settings = Settings(database_url="sqlite://", llm_calls_limit=60)
+    sent: list[str] = []
+    alerts = check_and_alert_quotas(
+        session,
+        past + timedelta(minutes=5),
+        settings=settings,
+        send=lambda m: (sent.append(m) or True),
+    )
+    assert len(alerts) == 1
+    assert alerts[0].meter == "llm_calls"
+    assert alerts[0].level == "WARNING_70"
+    row = session.query(AuditLog).filter_by(action=QUOTA_ALERT_ACTION).one()
+    assert row.target == "llm_calls:WARNING_70:2026-11-05"
