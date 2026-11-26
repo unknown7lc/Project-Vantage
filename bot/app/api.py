@@ -53,6 +53,7 @@ from app.news.entity_linker import NIFTY50_ALIASES
 from app.news.pipeline import NewsIngestionPipeline
 from app.news.scorer import NewsScorer
 from app.paper.account import PaperAccount
+from app.quota_meters import estimate_monthly_compute_meters, get_effective_llm_limit
 from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.risk.sectors import get_symbol_sector
 from app.schemas import (
@@ -159,15 +160,16 @@ def get_system_status(
         select(TickRun.latency_ms).where(TickRun.status == "OK")
         .order_by(TickRun.started_at.desc()).limit(1)
     )
+    render_used, neon_used = estimate_monthly_compute_meters(session, now.astimezone(UTC))
+    llm_limit = get_effective_llm_limit(session, settings)
     return SystemStatusResponse(
         tick_count_today=ok_today,
         missed_ticks_today=max(0, expected_ticks_so_far(now) - ok_today),
         last_tick_latency_ms=last_latency or 0,
-        # Usage metering lands with WP-61; limits are already configurable.
         free_tier_meters=FreeTierMeters(
-            render_hours_used=0, render_hours_limit=settings.render_hours_limit,
-            neon_cu_hours_used=0, neon_cu_hours_limit=settings.neon_cu_hours_limit,
-            llm_calls_today=get_calls_today(session), llm_calls_limit=settings.llm_calls_limit,
+            render_hours_used=render_used, render_hours_limit=settings.render_hours_limit,
+            neon_cu_hours_used=neon_used, neon_cu_hours_limit=settings.neon_cu_hours_limit,
+            llm_calls_today=get_calls_today(session), llm_calls_limit=llm_limit,
         ),
     )
 
