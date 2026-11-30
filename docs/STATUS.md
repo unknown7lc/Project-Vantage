@@ -299,7 +299,7 @@ Repo: Project-Vantage (private).
 - /contract openapi.yaml, mock config (both; changes need both approvals)
 - /infra    render.yaml, Cloudflare Workers (worker = production scheduler vantage-scheduler; spike = spike code: hello, worker), CI helpers
 - /gateway  live execution gateway (Phase 9, separate deployable)
-- /docs     STATUS.md, ADRs, runbooks, spike-report.md, ARCHITECTURE_AND_TECH_STACK.md, WORK_BREAKDOWN.md (stale)
+- /docs     STATUS.md, BACKTEST_GUIDE.md, ADRs, RUNBOOK.md, spike-report.md, ARCHITECTURE_AND_TECH_STACK.md, WORK_BREAKDOWN.md (stale)
 - /scripts  one-off tools (run_backtest.py, export_trade_dataset.py, archive_historical.py, ingest_news.py, archive_news.py, backfill_candles_5m.py, spike_history_depth.py, spike_nifty50_check.py, spike_intraday_check.py, neon_claim_tick_check.py, local_tick_check.py, send_tick.py, show_tick_runs.py; scratch output in scripts/_scratch, gitignored)
 
 ## 10. SESSION LOG (last 10, newest first)
