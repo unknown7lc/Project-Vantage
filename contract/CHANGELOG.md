@@ -3,6 +3,13 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.13] - 2026-11-30
+### Added
+- Implemented WP-80 Backtest Engine backend (`bot/app/backtest/`), Postgres `backtest_runs` table (Alembic `0011`), CLI `scripts/run_backtest.py`, and endpoints `GET /api/v1/backtest/runs`, `POST /api/v1/backtest/runs` (`adminBearer`, 60-day synchronous window cap, `400`/`401`/`422`), and `GET /api/v1/backtest/runs/{id}`.
+- Added optional `initial_capital_paise` and `symbols` fields plus `strategy` enum (`all`, `trend_breakout`, `mean_reversion`, `earnings_drift`) on `POST /api/v1/backtest/runs`.
+- Expanded `BacktestTrade.exit_reason` enum with live paper `ExitReason` values (`TARGET_HIT`, `STOP_LOSS`, `MANUAL_SQUAREOFF`, `EOD_SQUAREOFF`, `TIME_STOP`, `MAX_HOLD`) alongside existing mock labels.
+- Wired `web/src/views/BacktestView.tsx`, `web/src/api/client.ts`, and `web/src/App.tsx` for dynamic live backtest display and authenticated execution.
+
 ## [v0.10.12] - 2026-11-25
 ### Added
 - `GET /api/v1/earnings/signals` - retrieve active post-announcement earnings surprise and Post-Announcement Earnings Drift (PEAD) signals (`symbol`, `eligible_only`, `window_days` filters).

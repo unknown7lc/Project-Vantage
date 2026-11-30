@@ -1,6 +1,6 @@
 """Pydantic response/request models. Field names and enums match contract/openapi.yaml."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -411,6 +411,105 @@ class EarningsDriftSignalResponse(BaseModel):
     guidance_summary: str | None = None
     one_offs: list[str] = Field(default_factory=list)
     rationale: str
+
+
+class BacktestRunRequest(BaseModel):
+    """Request payload to trigger a backtest simulation run (WP-80)."""
+
+    name: str = Field(min_length=1, max_length=200)
+    strategy: Literal["all", "trend_breakout", "mean_reversion", "earnings_drift"] = "all"
+    date_from: date
+    date_to: date
+    slippage_bps: float = Field(default=5.0, ge=0.0, le=100.0)
+    use_news_filter: bool = True
+    initial_capital_paise: int = Field(default=10_000_000, gt=0)
+    symbols: list[str] | None = None
+
+
+class BacktestEquityPointSchema(BaseModel):
+    timestamp: str
+    equity_paise: int
+    benchmark_paise: int
+    drawdown_pct: float
+
+
+class MonthlyReturnSchema(BaseModel):
+    year: int
+    month: int
+    return_pct: float
+
+
+class MonteCarloBandSchema(BaseModel):
+    step: int
+    p05_paise: int
+    p25_paise: int
+    p50_paise: int
+    p75_paise: int
+    p95_paise: int
+
+
+class BacktestTradeSchema(BaseModel):
+    id: str
+    symbol: str
+    side: Literal["BUY", "SELL"]
+    quantity: int
+    entry_date: str
+    exit_date: str
+    entry_price: str
+    exit_price: str
+    pnl_paise: int
+    pnl_pct: float
+    r_multiple: float
+    exit_reason: str
+
+
+class SensitivityPointSchema(BaseModel):
+    value: float
+    sharpe: float
+    cagr: float
+    max_dd: float
+
+
+class ParameterSensitivitySchema(BaseModel):
+    parameter: str
+    values: list[SensitivityPointSchema]
+
+
+class BacktestSummaryResponse(BaseModel):
+    """High-level summary metrics for one historical backtest run."""
+
+    id: str
+    name: str
+    strategy: str
+    date_from: str
+    date_to: str
+    initial_capital_paise: int
+    final_equity_paise: int
+    total_pnl_paise: int
+    cagr_pct: float
+    sharpe_ratio: float
+    sortino_ratio: float
+    max_drawdown_pct: float
+    profit_factor: float
+    win_rate_pct: float
+    total_trades: int
+    winning_trades: int
+    losing_trades: int
+    expectancy_r: float
+    slippage_bps: float
+    taxes_and_charges_paise: int
+    gates_passed: bool
+
+
+class BacktestDetailResponse(BacktestSummaryResponse):
+    """Full backtest evaluation including equity curves, Monte Carlo, trades & sensitivity."""
+
+    equity_curve: list[BacktestEquityPointSchema]
+    monthly_returns: list[MonthlyReturnSchema]
+    monte_carlo_bands: list[MonteCarloBandSchema]
+    trade_log: list[BacktestTradeSchema]
+    sensitivity: list[ParameterSensitivitySchema]
+
 
 
 

@@ -8,6 +8,7 @@ import { mockBacktestDetails } from '../mocks/fixtures';
 import type {
   BacktestSummary,
   BacktestDetail,
+  BacktestRunRequest,
   BacktestTrade,
 } from '../types/api';
 import './BacktestView.css';
@@ -17,6 +18,7 @@ interface BacktestViewProps {
   activeRunDetail?: BacktestDetail;
   onSelectRun?: (runId: string) => void;
   onSaveNewRun?: (summary: BacktestSummary, detail: BacktestDetail) => void;
+  onTriggerLiveRun?: (req: BacktestRunRequest) => Promise<void>;
   canMutate?: () => boolean;
 }
 
@@ -27,6 +29,7 @@ export function BacktestView({
   activeRunDetail,
   onSelectRun,
   onSaveNewRun,
+  onTriggerLiveRun,
   canMutate,
 }: BacktestViewProps) {
   const isMock = isMockApiMode();
@@ -37,12 +40,15 @@ export function BacktestView({
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [simProgress, setSimProgress] = useState<number>(0);
+  const [simError, setSimError] = useState<string | null>(null);
 
-  // Modal form states
-  const [formName, setFormName] = useState<string>('Donchian 25-bar Walk-Forward');
-  const [formStrategy, setFormStrategy] = useState<string>('trend_breakout');
-  const [formDateFrom, setFormDateFrom] = useState<string>('2024-01-01');
-  const [formDateTo, setFormDateTo] = useState<string>('2025-12-31');
+  // Modal form states (defaults match short recent window in live mode, 2Y in mock mode)
+  const [formName, setFormName] = useState<string>(
+    isMock ? 'Donchian 25-bar Walk-Forward' : 'Recent Paper History Replay'
+  );
+  const [formStrategy, setFormStrategy] = useState<string>(isMock ? 'trend_breakout' : 'all');
+  const [formDateFrom, setFormDateFrom] = useState<string>(isMock ? '2024-01-01' : '2026-11-16');
+  const [formDateTo, setFormDateTo] = useState<string>(isMock ? '2025-12-31' : '2026-11-30');
   const [formSlippage, setFormSlippage] = useState<number>(5);
   const [formNewsFilter, setFormNewsFilter] = useState<boolean>(true);
 
@@ -118,17 +124,26 @@ export function BacktestView({
       ? ''
       : `${equityPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${getDdX(i).toFixed(1)} ${getDdY(p.drawdown_pct).toFixed(1)}`).join(' ')} L ${getDdX(equityPoints.length - 1).toFixed(1)} ${padY} L ${getDdX(0).toFixed(1)} ${padY} Z`;
 
-  // Monte Carlo SVG Bands
+  // Monte Carlo SVG Bands (dynamic scale for any capital size)
   const mcBands = detail?.monte_carlo_bands || [];
   const mcWidth = 960;
   const mcHeight = 240;
+  const initialCap = detail?.initial_capital_paise || 10000000;
+  const mcValues = mcBands.flatMap((b) => [b.p05_paise, b.p95_paise]);
+  const mcMin = mcValues.length
+    ? Math.floor(Math.min(initialCap, ...mcValues) * 0.96)
+    : Math.floor(initialCap * 0.9);
+  const mcMax = mcValues.length
+    ? Math.ceil(Math.max(initialCap, ...mcValues) * 1.04)
+    : Math.ceil(initialCap * 1.4);
+
   const getMcX = (index: number) => {
     if (mcBands.length <= 1) return padX;
     return padX + (index / (mcBands.length - 1)) * (mcWidth - padX * 2);
   };
   const getMcY = (paise: number) => {
-    const range = 200000000 - 90000000;
-    return mcHeight - padY - ((paise - 90000000) / range) * (mcHeight - padY * 2);
+    const range = mcMax - mcMin || 1;
+    return mcHeight - padY - ((paise - mcMin) / range) * (mcHeight - padY * 2);
   };
 
   const mcOuterBand =
@@ -146,10 +161,53 @@ export function BacktestView({
       ? ''
       : mcBands.map((b, i) => `${i === 0 ? 'M' : 'L'} ${getMcX(i).toFixed(1)} ${getMcY(b.p50_paise).toFixed(1)}`).join(' ');
 
+  // Benchmark return & dynamic monthly years
+  const firstBench = equityPoints.length > 0 ? equityPoints[0].benchmark_paise : 0;
+  const lastBench = equityPoints.length > 0 ? equityPoints[equityPoints.length - 1].benchmark_paise : 0;
+  const benchmarkReturnPct = firstBench > 0 ? ((lastBench - firstBench) / firstBench) * 100 : 0;
+  const strategyReturnPct =
+    detail && detail.initial_capital_paise > 0
+      ? (detail.total_pnl_paise / detail.initial_capital_paise) * 100
+      : 0;
+  const alphaVsBenchPct = strategyReturnPct - benchmarkReturnPct;
+
+  const monthlyList = detail?.monthly_returns || [];
+  const monthYears = Array.from(new Set(monthlyList.map((m) => m.year))).sort((a, b) => a - b);
+  const winningMonths = monthlyList.filter((m) => m.return_pct > 0).length;
+  const totalMonths = monthlyList.length;
+  const lastMcBand = mcBands.length > 0 ? mcBands[mcBands.length - 1] : null;
+  const pctFromCap = (paise: number) =>
+    initialCap > 0 ? ((paise - initialCap) / initialCap) * 100 : 0;
+
   // Handle Simulation Run
-  const handleStartSimulation = (e: React.FormEvent) => {
+  const handleStartSimulation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (canMutate && !canMutate()) return;
+    setSimError(null);
+
+    if (!isMock && onTriggerLiveRun) {
+      setIsSimulating(true);
+      setSimProgress(35);
+      try {
+        await onTriggerLiveRun({
+          name: formName,
+          strategy: formStrategy === 'unfiltered_donchian' ? 'trend_breakout' : formStrategy,
+          date_from: formDateFrom,
+          date_to: formDateTo,
+          slippage_bps: formSlippage,
+          use_news_filter: formStrategy === 'unfiltered_donchian' ? false : formNewsFilter,
+        });
+        setIsSimulating(false);
+        setIsModalOpen(false);
+        setSimProgress(0);
+      } catch (err) {
+        setSimError(err instanceof Error ? err.message : 'Backtest simulation failed');
+        setIsSimulating(false);
+        setSimProgress(0);
+      }
+      return;
+    }
+
     setIsSimulating(true);
     setSimProgress(15);
 
@@ -290,15 +348,15 @@ export function BacktestView({
             padding: '2px 5px',
             borderRadius: 'var(--radius-xs)',
             backgroundColor:
-              t.exit_reason === 'PROFIT_TARGET'
+              t.exit_reason === 'PROFIT_TARGET' || t.exit_reason === 'TARGET_HIT'
                 ? 'var(--gain-subtle)'
-                : t.exit_reason === 'NEWS_SHOCK_BREAKER'
+                : t.exit_reason === 'NEWS_SHOCK_BREAKER' || t.exit_reason === 'STOP_LOSS'
                 ? 'var(--loss-subtle)'
                 : 'var(--bg-surface-elevated)',
             color:
-              t.exit_reason === 'PROFIT_TARGET'
+              t.exit_reason === 'PROFIT_TARGET' || t.exit_reason === 'TARGET_HIT'
                 ? 'var(--gain)'
-                : t.exit_reason === 'NEWS_SHOCK_BREAKER'
+                : t.exit_reason === 'NEWS_SHOCK_BREAKER' || t.exit_reason === 'STOP_LOSS'
                 ? 'var(--loss)'
                 : 'var(--text-secondary)',
             border: '1px solid var(--border-subtle)',
@@ -310,15 +368,162 @@ export function BacktestView({
     },
   ];
 
+  const modalEl = isModalOpen ? (
+    <div className="bt-modal-backdrop" onClick={() => !isSimulating && setIsModalOpen(false)}>
+      <div className="bt-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="bt-modal__header">
+          <span className="bt-modal__title">Configure Historical Simulation Run</span>
+          <button
+            type="button"
+            className="bt-modal__close"
+            onClick={() => !isSimulating && setIsModalOpen(false)}
+          >
+            &times;
+          </button>
+        </div>
+
+        <form onSubmit={handleStartSimulation}>
+          <div className="bt-modal__body">
+            {simError && (
+              <div style={{ marginBottom: 10, padding: '8px 10px', border: '1px solid var(--loss)', color: 'var(--loss)', fontSize: '11px', borderRadius: 'var(--radius-xs)' }}>
+                {simError}
+              </div>
+            )}
+            {isSimulating ? (
+              <div className="sim-progress-box">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
+                  <span>{isMock ? 'Simulating 500 Trading Days across NIFTY 50...' : 'Running production-parity simulation on backend...'}</span>
+                  <span className="tnum">{simProgress}%</span>
+                </div>
+                <div className="sim-progress-bar">
+                  <div className="sim-progress-fill" style={{ width: `${simProgress}%` }} />
+                </div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                  Evaluating strategy signals, VWAP/ATR indicators, and Gate RC-01 through RC-11 checks.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="bt-form-group">
+                  <label className="bt-form-label">Simulation Run Name</label>
+                  <input
+                    type="text"
+                    className="bt-form-input"
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="bt-form-group">
+                  <label className="bt-form-label">Strategy Configuration</label>
+                  <select
+                    className="bt-form-select"
+                    value={formStrategy}
+                    onChange={(e) => setFormStrategy(e.target.value)}
+                  >
+                    <option value="all">All Active Strategies (Breakout + Mean Rev + PEAD)</option>
+                    <option value="trend_breakout">Donchian 20-bar + VWAP Cross (Trend Breakout)</option>
+                    <option value="mean_reversion">RSI Extreme Mean Reversion</option>
+                    <option value="earnings_drift">Post-Earnings Drift (PEAD)</option>
+                    {isMock && <option value="unfiltered_donchian">Pure Donchian (No LLM News Filter)</option>}
+                  </select>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+                  <div className="bt-form-group">
+                    <label className="bt-form-label">Start Date</label>
+                    <input
+                      type="date"
+                      className="bt-form-input"
+                      value={formDateFrom}
+                      onChange={(e) => setFormDateFrom(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="bt-form-group">
+                    <label className="bt-form-label">End Date</label>
+                    <input
+                      type="date"
+                      className="bt-form-input"
+                      value={formDateTo}
+                      onChange={(e) => setFormDateTo(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+                  <div className="bt-form-group">
+                    <label className="bt-form-label">Modelled Slippage (Bps)</label>
+                    <input
+                      type="number"
+                      className="bt-form-input"
+                      value={formSlippage}
+                      onChange={(e) => setFormSlippage(Number(e.target.value))}
+                      min={0}
+                      max={20}
+                      required
+                    />
+                  </div>
+                  <div className="bt-form-group">
+                    <label className="bt-form-label">LLM News-Shock Filter</label>
+                    <select
+                      className="bt-form-select"
+                      value={formNewsFilter ? 'true' : 'false'}
+                      onChange={(e) => setFormNewsFilter(e.target.value === 'true')}
+                    >
+                      <option value="true">Enabled (Gate RC-10 Active)</option>
+                      <option value="false">Disabled (Raw Signals Only)</option>
+                    </select>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="bt-modal__footer">
+            <button
+              type="button"
+              className="v-header__kill-btn"
+              style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-subtle)' }}
+              onClick={() => setIsModalOpen(false)}
+              disabled={isSimulating}
+            >
+              CANCEL
+            </button>
+            <button
+              type="submit"
+              className="backtest-run-btn"
+              disabled={isSimulating}
+            >
+              {isSimulating ? 'SIMULATING...' : 'START BACKTEST'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  ) : null;
+
   if (!isMock && runs.length === 0 && !detail) {
     return (
       <div className="panel">
-        <div className="panel-header">
+        <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span className="panel-title">Phase 7 Backtest Lab &amp; Equity Curves</span>
+          {onTriggerLiveRun && (
+            <button
+              type="button"
+              className="backtest-run-btn"
+              onClick={() => setIsModalOpen(true)}
+            >
+              + RUN SIMULATION
+            </button>
+          )}
         </div>
         <div className="panel-body" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
-          Live backtest telemetry endpoints (<code>/api/v1/backtest/*</code>) are not yet available from the backend. Historical simulation controls are disabled in live paper-trading mode.
+          No backtest runs stored in Postgres yet. Click <strong>+ RUN SIMULATION</strong> (up to 60 days) or run <code>scripts/run_backtest.py --save-db</code> for multi-year walk-forward backtests.
         </div>
+        {modalEl}
       </div>
     );
   }
@@ -333,11 +538,11 @@ export function BacktestView({
             <Badge variant="strategy">NIFTY 50 Constituents</Badge>
           </div>
           <div className="backtest-subtitle">
-            Walk-forward simulation engine with strict 5 bps slippage, STT/exchange taxes, and Gate RC-05 drawdown enforcement.
+            Walk-forward simulation engine with strict {detail?.slippage_bps ?? formSlippage} bps slippage, STT/exchange taxes, and Gate RC-05 drawdown enforcement.
           </div>
         </div>
 
-        {isMock && (
+        {(isMock || Boolean(onTriggerLiveRun)) && (
           <div className="backtest-actions">
             <button
               type="button"
@@ -420,37 +625,43 @@ export function BacktestView({
           <div className="scorecard-card">
             <div className="scorecard-label">
               <span>CAGR &amp; Alpha</span>
-              <span className="scorecard-gate-tag pass">ALPHA +7.5%</span>
+              <span className={`scorecard-gate-tag ${alphaVsBenchPct >= 0 ? 'pass' : 'fail'}`}>
+                ALPHA {alphaVsBenchPct >= 0 ? `+${alphaVsBenchPct.toFixed(1)}%` : `${alphaVsBenchPct.toFixed(1)}%`}
+              </span>
             </div>
-            <div className="scorecard-value tnum gain">+{detail.cagr_pct.toFixed(2)}%</div>
+            <div className={`scorecard-value tnum ${detail.cagr_pct >= 0 ? 'gain' : 'loss'}`}>
+              {detail.cagr_pct >= 0 ? `+${detail.cagr_pct.toFixed(2)}%` : `${detail.cagr_pct.toFixed(2)}%`}
+            </div>
             <div className="scorecard-sub">
-              NIFTY Index Buy &amp; Hold: +14.2%
+              NIFTY Index Baseline: {benchmarkReturnPct >= 0 ? `+${benchmarkReturnPct.toFixed(1)}%` : `${benchmarkReturnPct.toFixed(1)}%`}
             </div>
           </div>
 
           <div className="scorecard-card">
             <div className="scorecard-label">
               <span>Win Rate &amp; Trades</span>
-              <span className="scorecard-gate-tag pass">54.2%</span>
+              <span className="scorecard-gate-tag pass">{detail.win_rate_pct.toFixed(1)}%</span>
             </div>
             <div className="scorecard-value tnum">
               {detail.winning_trades}W <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>/ {detail.losing_trades}L</span>
             </div>
             <div className="scorecard-sub">
-              Expectancy: +{detail.expectancy_r.toFixed(2)}R · Total: {detail.total_trades}
+              Expectancy: {detail.expectancy_r >= 0 ? `+${detail.expectancy_r.toFixed(2)}R` : `${detail.expectancy_r.toFixed(2)}R`} · Total: {detail.total_trades}
             </div>
           </div>
 
           <div className="scorecard-card">
             <div className="scorecard-label">
               <span>Total PnL Booked</span>
-              <span className="scorecard-gate-tag pass">NET GAIN</span>
+              <span className={`scorecard-gate-tag ${detail.total_pnl_paise >= 0 ? 'pass' : 'fail'}`}>
+                {detail.total_pnl_paise >= 0 ? 'NET GAIN' : 'NET LOSS'}
+              </span>
             </div>
-            <div className="scorecard-value tnum gain">
+            <div className={`scorecard-value tnum ${detail.total_pnl_paise >= 0 ? 'gain' : 'loss'}`}>
               {paiseToInr(detail.total_pnl_paise)}
             </div>
             <div className="scorecard-sub">
-              Friction: {paiseToInr(detail.taxes_and_charges_paise)} (5 bps)
+              Friction: {paiseToInr(detail.taxes_and_charges_paise)} ({detail.slippage_bps} bps)
             </div>
           </div>
         </div>
@@ -720,7 +931,9 @@ export function BacktestView({
           <div className="chart-header">
             <span className="chart-title">Monthly Returns Heatmap Matrix (% Net)</span>
             <span className="tnum" style={{ fontSize: '11px', color: 'var(--gain)', fontWeight: 600 }}>
-              20 OF 24 MONTHS PROFITABLE (83.3% WINNING MONTHS)
+              {totalMonths > 0
+                ? `${winningMonths} OF ${totalMonths} MONTHS PROFITABLE (${((winningMonths / totalMonths) * 100).toFixed(1)}% WINNING MONTHS)`
+                : 'NO MONTHLY RETURNS RECORDED'}
             </span>
           </div>
 
@@ -745,9 +958,9 @@ export function BacktestView({
                 </tr>
               </thead>
               <tbody>
-                {[2024, 2025].map((year) => {
+                {(monthYears.length ? monthYears : [new Date().getFullYear()]).map((year) => {
                   const months = Array.from({ length: 12 }, (_, i) => i + 1);
-                  const yearReturns = detail?.monthly_returns?.filter((m) => m.year === year) || [];
+                  const yearReturns = monthlyList.filter((m) => m.year === year);
                   const yearTotal = yearReturns.reduce((acc, m) => acc + m.return_pct, 0);
 
                   return (
@@ -778,8 +991,11 @@ export function BacktestView({
                         );
                       })}
                       <td style={{ fontWeight: 700 }}>
-                        <span className="heatmap-cell gain-high tnum" style={{ color: 'var(--accent)' }}>
-                          +{yearTotal.toFixed(2)}%
+                        <span
+                          className={`heatmap-cell ${yearTotal >= 0 ? 'gain-high' : 'loss-high'} tnum`}
+                          style={{ color: yearTotal >= 0 ? 'var(--accent)' : 'var(--loss)' }}
+                        >
+                          {yearTotal >= 0 ? `+${yearTotal.toFixed(2)}%` : `${yearTotal.toFixed(2)}%`}
                         </span>
                       </td>
                     </tr>
@@ -804,28 +1020,56 @@ export function BacktestView({
           <div className="monte-carlo-summary">
             <div className="monte-carlo-box">
               <span className="monte-carlo-box__pct">95TH PERCENTILE (BEST 5%)</span>
-              <span className="monte-carlo-box__val tnum" style={{ color: 'var(--gain)' }}>₹18,85,000</span>
-              <span className="monte-carlo-box__sub">+88.5% Total Return</span>
+              <span className="monte-carlo-box__val tnum" style={{ color: 'var(--gain)' }}>
+                {paiseToInr(lastMcBand ? lastMcBand.p95_paise : initialCap)}
+              </span>
+              <span className="monte-carlo-box__sub">
+                {pctFromCap(lastMcBand ? lastMcBand.p95_paise : initialCap) >= 0 ? '+' : ''}
+                {pctFromCap(lastMcBand ? lastMcBand.p95_paise : initialCap).toFixed(1)}% Total Return
+              </span>
             </div>
             <div className="monte-carlo-box">
               <span className="monte-carlo-box__pct">75TH PERCENTILE</span>
-              <span className="monte-carlo-box__val tnum">₹16,42,000</span>
-              <span className="monte-carlo-box__sub">+64.2% Total Return</span>
+              <span className="monte-carlo-box__val tnum">
+                {paiseToInr(lastMcBand ? lastMcBand.p75_paise : initialCap)}
+              </span>
+              <span className="monte-carlo-box__sub">
+                {pctFromCap(lastMcBand ? lastMcBand.p75_paise : initialCap) >= 0 ? '+' : ''}
+                {pctFromCap(lastMcBand ? lastMcBand.p75_paise : initialCap).toFixed(1)}% Total Return
+              </span>
             </div>
             <div className="monte-carlo-box" style={{ borderColor: 'var(--accent)' }}>
               <span className="monte-carlo-box__pct" style={{ color: 'var(--accent)' }}>50TH PERCENTILE (MEDIAN)</span>
-              <span className="monte-carlo-box__val tnum" style={{ color: 'var(--accent)' }}>₹14,78,000</span>
-              <span className="monte-carlo-box__sub">+47.8% Total Return</span>
+              <span className="monte-carlo-box__val tnum" style={{ color: 'var(--accent)' }}>
+                {paiseToInr(lastMcBand ? lastMcBand.p50_paise : initialCap)}
+              </span>
+              <span className="monte-carlo-box__sub">
+                {pctFromCap(lastMcBand ? lastMcBand.p50_paise : initialCap) >= 0 ? '+' : ''}
+                {pctFromCap(lastMcBand ? lastMcBand.p50_paise : initialCap).toFixed(1)}% Total Return
+              </span>
             </div>
             <div className="monte-carlo-box">
               <span className="monte-carlo-box__pct">25TH PERCENTILE</span>
-              <span className="monte-carlo-box__val tnum">₹13,15,000</span>
-              <span className="monte-carlo-box__sub">+31.5% Total Return</span>
+              <span className="monte-carlo-box__val tnum">
+                {paiseToInr(lastMcBand ? lastMcBand.p25_paise : initialCap)}
+              </span>
+              <span className="monte-carlo-box__sub">
+                {pctFromCap(lastMcBand ? lastMcBand.p25_paise : initialCap) >= 0 ? '+' : ''}
+                {pctFromCap(lastMcBand ? lastMcBand.p25_paise : initialCap).toFixed(1)}% Total Return
+              </span>
             </div>
             <div className="monte-carlo-box">
               <span className="monte-carlo-box__pct">5TH PERCENTILE (WORST 5%)</span>
-              <span className="monte-carlo-box__val tnum" style={{ color: 'var(--gain)' }}>₹11,42,000</span>
-              <span className="monte-carlo-box__sub">+14.2% (Zero Capital Loss)</span>
+              <span
+                className="monte-carlo-box__val tnum"
+                style={{ color: (lastMcBand?.p05_paise ?? initialCap) >= initialCap ? 'var(--gain)' : 'var(--loss)' }}
+              >
+                {paiseToInr(lastMcBand ? lastMcBand.p05_paise : initialCap)}
+              </span>
+              <span className="monte-carlo-box__sub">
+                {pctFromCap(lastMcBand ? lastMcBand.p05_paise : initialCap) >= 0 ? '+' : ''}
+                {pctFromCap(lastMcBand ? lastMcBand.p05_paise : initialCap).toFixed(1)}% Return
+              </span>
             </div>
           </div>
 
@@ -850,12 +1094,12 @@ export function BacktestView({
                 strokeWidth="2"
               />
 
-              {/* Initial Capital Line ₹10,00,000 */}
+              {/* Initial Capital Baseline */}
               <line
                 x1={padX}
-                y1={getMcY(100000000)}
+                y1={getMcY(initialCap)}
                 x2={mcWidth - padX}
-                y2={getMcY(100000000)}
+                y2={getMcY(initialCap)}
                 stroke="var(--neutral)"
                 strokeDasharray="4 4"
                 strokeWidth="1"
@@ -876,26 +1120,29 @@ export function BacktestView({
           </div>
 
           <div className="sensitivity-grid">
-            {detail?.sensitivity?.map((s) => (
-              <div key={s.parameter} className="sensitivity-card">
-                <div className="sensitivity-title">{s.parameter}</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {s.values.map((v) => {
-                    const isOptimal = v.value === 20 || v.value === 2.0 || v.value === 0.5;
-                    return (
-                      <div key={v.value} className={`sensitivity-row ${isOptimal ? 'is-optimal' : ''}`}>
-                        <span>
-                          <strong>{v.value}</strong> {isOptimal && <span style={{ color: 'var(--accent)', fontSize: '9px' }}>[OPTIMAL]</span>}
-                        </span>
-                        <span>Sharpe: <strong>{v.sharpe}</strong></span>
-                        <span style={{ color: 'var(--gain)' }}>+{v.cagr}%</span>
-                        <span style={{ color: 'var(--loss)' }}>{v.max_dd}%</span>
-                      </div>
-                    );
-                  })}
+            {detail?.sensitivity?.map((s) => {
+              const bestSharpe = s.values.length ? Math.max(...s.values.map((x) => x.sharpe)) : null;
+              return (
+                <div key={s.parameter} className="sensitivity-card">
+                  <div className="sensitivity-title">{s.parameter}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {s.values.map((v) => {
+                      const isOptimal = bestSharpe !== null && v.sharpe === bestSharpe;
+                      return (
+                        <div key={v.value} className={`sensitivity-row ${isOptimal ? 'is-optimal' : ''}`}>
+                          <span>
+                            <strong>{v.value}</strong> {isOptimal && <span style={{ color: 'var(--accent)', fontSize: '9px' }}>[OPTIMAL]</span>}
+                          </span>
+                          <span>Sharpe: <strong>{v.sharpe}</strong></span>
+                          <span style={{ color: 'var(--gain)' }}>{v.cagr >= 0 ? `+${v.cagr}%` : `${v.cagr}%`}</span>
+                          <span style={{ color: 'var(--loss)' }}>{v.max_dd}%</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -912,9 +1159,18 @@ export function BacktestView({
               onChange={(e) => setTradeSearch(e.target.value)}
             />
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Exit Catalyst:</span>
-              {['ALL', 'TRAIL_STOP', 'PROFIT_TARGET', 'SQUARE_OFF_1515', 'NEWS_SHOCK_BREAKER'].map((reason) => (
+              {[
+                'ALL',
+                ...Array.from(
+                  new Set(
+                    tradeLog.length
+                      ? tradeLog.map((t) => t.exit_reason)
+                      : ['TRAIL_STOP', 'PROFIT_TARGET', 'SQUARE_OFF_1515', 'NEWS_SHOCK_BREAKER']
+                  )
+                ),
+              ].map((reason) => (
                 <button
                   key={reason}
                   type="button"
@@ -938,136 +1194,7 @@ export function BacktestView({
         </div>
       )}
 
-      {/* Simulation Parameter Modal */}
-      {isMock && isModalOpen && (
-        <div className="bt-modal-backdrop" onClick={() => !isSimulating && setIsModalOpen(false)}>
-          <div className="bt-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="bt-modal__header">
-              <span className="bt-modal__title">Configure Historical Simulation Run</span>
-              <button
-                type="button"
-                className="bt-modal__close"
-                onClick={() => !isSimulating && setIsModalOpen(false)}
-              >
-                &times;
-              </button>
-            </div>
-
-            <form onSubmit={handleStartSimulation}>
-              <div className="bt-modal__body">
-                {isSimulating ? (
-                  <div className="sim-progress-box">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
-                      <span>Simulating 500 Trading Days across NIFTY 50...</span>
-                      <span className="tnum">{simProgress}%</span>
-                    </div>
-                    <div className="sim-progress-bar">
-                      <div className="sim-progress-fill" style={{ width: `${simProgress}%` }} />
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                      Evaluating Donchian 20-bar channels, VWAP triggers, and Gate RC-01 through RC-11 checks.
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="bt-form-group">
-                      <label className="bt-form-label">Simulation Run Name</label>
-                      <input
-                        type="text"
-                        className="bt-form-input"
-                        value={formName}
-                        onChange={(e) => setFormName(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="bt-form-group">
-                      <label className="bt-form-label">Strategy Configuration</label>
-                      <select
-                        className="bt-form-select"
-                        value={formStrategy}
-                        onChange={(e) => setFormStrategy(e.target.value)}
-                      >
-                        <option value="trend_breakout">Donchian 20-bar + VWAP Cross (Production Candidate)</option>
-                        <option value="mean_reversion">RSI Extreme Mean Reversion (Experimental)</option>
-                        <option value="unfiltered_donchian">Pure Donchian (No LLM News Filter)</option>
-                      </select>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
-                      <div className="bt-form-group">
-                        <label className="bt-form-label">Start Date</label>
-                        <input
-                          type="date"
-                          className="bt-form-input"
-                          value={formDateFrom}
-                          onChange={(e) => setFormDateFrom(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="bt-form-group">
-                        <label className="bt-form-label">End Date</label>
-                        <input
-                          type="date"
-                          className="bt-form-input"
-                          value={formDateTo}
-                          onChange={(e) => setFormDateTo(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
-                      <div className="bt-form-group">
-                        <label className="bt-form-label">Modelled Slippage (Bps)</label>
-                        <input
-                          type="number"
-                          className="bt-form-input"
-                          value={formSlippage}
-                          onChange={(e) => setFormSlippage(Number(e.target.value))}
-                          min={0}
-                          max={20}
-                          required
-                        />
-                      </div>
-                      <div className="bt-form-group">
-                        <label className="bt-form-label">LLM News-Shock Filter</label>
-                        <select
-                          className="bt-form-select"
-                          value={formNewsFilter ? 'true' : 'false'}
-                          onChange={(e) => setFormNewsFilter(e.target.value === 'true')}
-                        >
-                          <option value="true">Enabled (Gate RC-10 Active)</option>
-                          <option value="false">Disabled (Raw Signals Only)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="bt-modal__footer">
-                <button
-                  type="button"
-                  className="v-header__kill-btn"
-                  style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-subtle)' }}
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={isSimulating}
-                >
-                  CANCEL
-                </button>
-                <button
-                  type="submit"
-                  className="backtest-run-btn"
-                  disabled={isSimulating}
-                >
-                  {isSimulating ? 'SIMULATING...' : 'START BACKTEST'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {modalEl}
     </div>
   );
 }

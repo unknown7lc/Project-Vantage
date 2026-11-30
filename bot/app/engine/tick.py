@@ -30,6 +30,7 @@ from app.market_clock import CLOSING, IST, OPEN, in_tick_window, ist_midnight
 from app.paper.account import PaperAccount
 from app.paper.broker import PaperBroker
 from app.paper.common import ExitReason, Horizon, Side
+from app.paper.fees import FeeSchedule
 from app.paper.fills import Bar, FillModel
 from app.paper.slippage import SlippageModel
 from app.risk.models import extract_trade_closed_at, extract_trade_pnl
@@ -76,6 +77,7 @@ class EngineSettings:
     slippage_bps: Decimal = DEFAULT_SLIPPAGE_BPS
     decision_timeframe: str = "5m"
     enforce_approval: bool = False
+    fee_schedule: FeeSchedule | None = None
 
     @classmethod
     def from_config(
@@ -124,14 +126,25 @@ def _unwrap(state: dict[str, Any]) -> tuple[dict[str, Any], datetime | None]:
 
 
 def _load(
-    spec: ProfileSpec, store: AccountStore, fill_model: FillModel
+    spec: ProfileSpec,
+    store: AccountStore,
+    fill_model: FillModel,
+    fee_schedule: FeeSchedule | None = None,
 ) -> tuple[PaperAccount, datetime | None]:
     raw = store.load(spec.id)
     if raw is None:
-        account = PaperAccount(spec.id, spec.starting_capital_paise, fill_model=fill_model)
+        account = PaperAccount(
+            spec.id,
+            spec.starting_capital_paise,
+            fill_model=fill_model,
+            fee_schedule=fee_schedule,
+        )
         return account, None
     snapshot, cursor = _unwrap(raw)
-    return PaperAccount.from_snapshot(snapshot, fill_model=fill_model), cursor
+    return (
+        PaperAccount.from_snapshot(snapshot, fill_model=fill_model, fee_schedule=fee_schedule),
+        cursor,
+    )
 
 
 def _after(cursor: datetime | None, now: datetime) -> datetime:
@@ -399,7 +412,7 @@ def run_tick(
     loaded: dict[str, tuple[PaperAccount, datetime | None]] = {}
     for spec in profiles:
         try:
-            loaded[spec.id] = _load(spec, store, fill_model)
+            loaded[spec.id] = _load(spec, store, fill_model, fee_schedule=settings.fee_schedule)
         except Exception as exc:
             log.exception("tick: cannot load profile %s", spec.id)
             result.errors[spec.id] = f"load: {exc}"

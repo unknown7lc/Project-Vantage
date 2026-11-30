@@ -20,6 +20,7 @@ import type {
   EarningsEvent,
   BacktestSummary,
   BacktestDetail,
+  BacktestRunRequest,
   LiveGatewayStatus,
   Phase9Gate,
   DailyTokenStatus,
@@ -494,6 +495,33 @@ export const api = {
     assertMockOnly('Backtest detail simulation');
     saveToStorage(`backtest_detail_${id}`, data);
     return Promise.resolve(data);
+  },
+  triggerBacktestRun: async (req: BacktestRunRequest): Promise<BacktestSummary> => {
+    const token = getOperatorToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE}/api/v1/backtest/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(req),
+    });
+    if (res.status === 401) {
+      clearOperatorToken();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('vantage:unauthorized'));
+      }
+      throw new ApiHttpError(401, 'Unauthorized (/api/v1/backtest/runs)');
+    }
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res);
+      throw new ApiHttpError(res.status, detail || `HTTP ${res.status}`, detail);
+    }
+    return (await res.json()) as BacktestSummary;
   },
   getGatewayStatus: () =>
     requestOptional<LiveGatewayStatus | null>(
