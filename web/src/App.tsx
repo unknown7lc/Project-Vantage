@@ -366,16 +366,22 @@ export function VantageShell() {
     refetchInterval: pollingActive ? stopOn404(10000) : false,
   });
 
-  const [activeBacktestId, setActiveBacktestId] = useState<string>('bt_2y_production_v1');
+  const [activeBacktestId, setActiveBacktestId] = useState<string>('');
 
   const { data: backtestRuns } = useQuery({
     queryKey: ['backtestRuns'],
     queryFn: api.getBacktestRuns,
   });
 
+  const effectiveBacktestId =
+    backtestRuns && backtestRuns.some((r) => r.id === activeBacktestId)
+      ? activeBacktestId
+      : backtestRuns?.[0]?.id ?? '';
+
   const { data: backtestDetail } = useQuery({
-    queryKey: ['backtestDetail', activeBacktestId],
-    queryFn: () => api.getBacktestDetail(activeBacktestId),
+    queryKey: ['backtestDetail', effectiveBacktestId],
+    queryFn: () => api.getBacktestDetail(effectiveBacktestId),
+    enabled: Boolean(effectiveBacktestId),
   });
 
   const { data: gatewayStatus } = useQuery({
@@ -442,6 +448,15 @@ export function VantageShell() {
     api.saveBacktestRuns(updated);
     api.saveBacktestDetail(summary.id, detail);
     setActiveBacktestId(summary.id);
+  };
+
+  const handleTriggerBacktestRun = async (req: import('./types/api').BacktestRunRequest) => {
+    if (!requireOperator()) return;
+    const created = await api.triggerBacktestRun(req);
+    await qc.invalidateQueries({ queryKey: ['backtestRuns'] });
+    setActiveBacktestId(created.id);
+    await qc.invalidateQueries({ queryKey: ['backtestDetail', created.id] });
+    addToast(`Backtest "${created.name}" completed (${created.total_trades} trades).`, 'info');
   };
 
   const handleKillSwitch = () => {
@@ -814,6 +829,7 @@ export function VantageShell() {
             activeRunDetail={backtestDetail ?? undefined}
             onSelectRun={setActiveBacktestId}
             onSaveNewRun={handleSaveNewRun}
+            onTriggerLiveRun={handleTriggerBacktestRun}
             canMutate={requireOperator}
           />
         )}

@@ -17,6 +17,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -529,6 +530,40 @@ class EarningsReport(Base):
     extraction_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = TsCol(default=utcnow)
     updated_at: Mapped[datetime] = TsCol(default=utcnow)
+
+
+# ---------------------------------------------------------------------- backtest (WP-80)
+
+
+class BacktestRun(Base):
+    """Persisted backtest simulation run summary, curves, and feature diagnostics (WP-80)."""
+
+    __tablename__ = "backtest_runs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    strategy: Mapped[str] = mapped_column(String(64), index=True)
+    date_from: Mapped[date] = mapped_column(Date)
+    date_to: Mapped[date] = mapped_column(Date)
+    initial_capital_paise: Mapped[int] = mapped_column(BigInteger)
+    final_equity_paise: Mapped[int] = mapped_column(BigInteger)
+    total_pnl_paise: Mapped[int] = mapped_column(BigInteger)
+    cagr_pct: Mapped[float] = mapped_column(Float)
+    sharpe_ratio: Mapped[float] = mapped_column(Float)
+    sortino_ratio: Mapped[float] = mapped_column(Float)
+    max_drawdown_pct: Mapped[float] = mapped_column(Float)
+    profit_factor: Mapped[float] = mapped_column(Float)
+    win_rate_pct: Mapped[float] = mapped_column(Float)
+    total_trades: Mapped[int] = mapped_column(Integer)
+    winning_trades: Mapped[int] = mapped_column(Integer)
+    losing_trades: Mapped[int] = mapped_column(Integer)
+    expectancy_r: Mapped[float] = mapped_column(Float)
+    slippage_bps: Mapped[float] = mapped_column(Float)
+    taxes_and_charges_paise: Mapped[int] = mapped_column(BigInteger)
+    gates_passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    detail_json: Mapped[Any] = mapped_column(JsonType)
+    analysis_json: Mapped[Any | None] = mapped_column(JsonType, nullable=True)
+    created_at: Mapped[datetime] = TsCol(default=utcnow, index=True)
 
 
 

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.12
+  version: 0.10.13
 servers:
   - url: /api/v1
     description: Base API path
@@ -736,6 +736,8 @@ paths:
     post:
       summary: Trigger a new backtest simulation run with custom parameters
       operationId: triggerBacktestRun
+      security:
+        - adminBearer: []
       requestBody:
         required: true
         content:
@@ -753,6 +755,7 @@ paths:
                   example: "Donchian 25-bar Walk-Forward"
                 strategy:
                   type: string
+                  enum: [all, trend_breakout, mean_reversion, earnings_drift]
                   example: "trend_breakout"
                 date_from:
                   type: string
@@ -768,6 +771,13 @@ paths:
                 use_news_filter:
                   type: boolean
                   example: true
+                initial_capital_paise:
+                  type: integer
+                  example: 10000000
+                symbols:
+                  type: array
+                  items:
+                    type: string
       responses:
         '201':
           description: Triggered backtest summary
@@ -775,6 +785,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BacktestSummary'
+        '400':
+          description: Invalid date window or exceeds 60-day synchronous API cap
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized — admin bearer token required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: No historical bars available in archive or Postgres for window
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /backtest/runs/{id}:
     get:
@@ -2336,8 +2364,18 @@ components:
           example: 1.62
         exit_reason:
           type: string
-          enum: [TRAIL_STOP, PROFIT_TARGET, SQUARE_OFF_1515, NEWS_SHOCK_BREAKER]
-          example: "TRAIL_STOP"
+          enum:
+            - TARGET_HIT
+            - STOP_LOSS
+            - MANUAL_SQUAREOFF
+            - EOD_SQUAREOFF
+            - TIME_STOP
+            - MAX_HOLD
+            - TRAIL_STOP
+            - PROFIT_TARGET
+            - SQUARE_OFF_1515
+            - NEWS_SHOCK_BREAKER
+          example: "TARGET_HIT"
 
     ParameterSensitivity:
       type: object

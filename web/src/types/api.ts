@@ -296,7 +296,17 @@ export interface ApiError {
   request_id: string;
 }
 
-export type BacktestExitReason = 'TRAIL_STOP' | 'PROFIT_TARGET' | 'SQUARE_OFF_1515' | 'NEWS_SHOCK_BREAKER';
+export type BacktestExitReason =
+  | 'TARGET_HIT'
+  | 'STOP_LOSS'
+  | 'MANUAL_SQUAREOFF'
+  | 'EOD_SQUAREOFF'
+  | 'TIME_STOP'
+  | 'MAX_HOLD'
+  | 'TRAIL_STOP'
+  | 'PROFIT_TARGET'
+  | 'SQUARE_OFF_1515'
+  | 'NEWS_SHOCK_BREAKER';
 
 export interface BacktestTrade {
   id: string;
@@ -386,6 +396,8 @@ export interface BacktestRunRequest {
   date_to: string;
   slippage_bps?: number;
   use_news_filter?: boolean;
+  initial_capital_paise?: number;
+  symbols?: string[];
 }
 
 export type DailyTokenState = 'NOT_REQUESTED' | 'PENDING_APPROVAL' | 'ACTIVE' | 'EXPIRED' | 'REVOKED';

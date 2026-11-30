@@ -4,6 +4,7 @@ import base64
 import hmac
 from datetime import UTC, datetime, time
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -13,6 +14,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import config_service as cfg
+from app.backtest.engine import BacktestEngine
+from app.backtest.loader import load_bars_from_db, load_bars_from_parquet
+from app.backtest.models import BacktestConfig
+from app.backtest.store import (
+    get_backtest_run_detail,
+    list_backtest_runs,
+    save_backtest_run,
+)
 from app.charts_service import get_chart_candles_data
 from app.db import get_session
 from app.earnings.detector import EarningsDetector
@@ -58,6 +67,9 @@ from app.risk import MarketRiskState, PortfolioRiskContext, RiskEngine
 from app.risk.sectors import get_symbol_sector
 from app.schemas import (
     AuditLogEntry,
+    BacktestDetailResponse,
+    BacktestRunRequest,
+    BacktestSummaryResponse,
     ChartCandlesResponse,
     ClosedTradeResponse,
     ConfigEntry,
@@ -1197,6 +1209,124 @@ def get_earnings_signals(
             continue
         results.append(EarningsDriftSignalResponse(**snap.to_dict()))
     return results
+
+
+MAX_API_BACKTEST_DAYS = 60
+_DEFAULT_ARCHIVE_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "archive"
+
+
+@router.get(
+    "/backtest/runs",
+    response_model=list[BacktestSummaryResponse],
+    summary="List all historical backtest simulation runs and walk-forward evaluations",
+    operation_id="getBacktestRuns",
+    tags=["backtest"],
+)
+def get_backtest_runs(
+    limit: int = Query(default=50, ge=1, le=200),
+    session: Session = Depends(get_session),
+) -> list[BacktestSummaryResponse]:
+    rows = list_backtest_runs(session, limit=limit)
+    return [BacktestSummaryResponse(**row) for row in rows]
+
+
+@router.post(
+    "/backtest/runs",
+    response_model=BacktestSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+    summary="Trigger a new backtest simulation run with custom parameters",
+    operation_id="triggerBacktestRun",
+    tags=["backtest"],
+)
+def trigger_backtest_run(
+    payload: BacktestRunRequest,
+    session: Session = Depends(get_session),
+) -> BacktestSummaryResponse:
+    if payload.date_from > payload.date_to:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="date_from must be on or before date_to",
+        )
+    window_days = (payload.date_to - payload.date_from).days
+    if window_days > MAX_API_BACKTEST_DAYS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"API backtest window ({window_days} days) exceeds {MAX_API_BACKTEST_DAYS} days; "
+                "run multi-month/2-year simulations offline via scripts/run_backtest.py --save-db"
+            ),
+        )
+
+    symbols_tuple = (
+        tuple(s.strip().upper() for s in payload.symbols if s.strip())
+        if payload.symbols
+        else None
+    )
+
+    bar_source = None
+    warmup_bars = None
+    if _DEFAULT_ARCHIVE_DIR.exists():
+        bar_source, warmup_bars = load_bars_from_parquet(
+            _DEFAULT_ARCHIVE_DIR,
+            payload.date_from,
+            payload.date_to,
+            symbols=symbols_tuple,
+        )
+
+    if bar_source is None or len(bar_source) == 0:
+        bar_source, warmup_bars = load_bars_from_db(
+            session,
+            payload.date_from,
+            payload.date_to,
+            symbols=symbols_tuple,
+        )
+
+    if len(bar_source) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                f"No historical bars available for {payload.date_from} to {payload.date_to}. "
+                "Backfill candles_5m or Parquet archive first."
+            ),
+        )
+
+    bt_config = BacktestConfig(
+        name=payload.name,
+        strategy=payload.strategy,
+        date_from=payload.date_from,
+        date_to=payload.date_to,
+        initial_capital_paise=payload.initial_capital_paise,
+        slippage_bps=Decimal(str(payload.slippage_bps)),
+        use_news_filter=payload.use_news_filter,
+        symbols=symbols_tuple,
+    )
+    engine = BacktestEngine()
+    result = engine.run(bt_config, bar_source, warmup_bars=warmup_bars)
+    save_backtest_run(session, result)
+    session.commit()
+    return BacktestSummaryResponse(**result.summary.to_dict())
+
+
+@router.get(
+    "/backtest/runs/{run_id}",
+    response_model=BacktestDetailResponse,
+    summary="Retrieve comprehensive backtest results (equity curve, Monte Carlo, trade logs)",
+    operation_id="getBacktestDetail",
+    tags=["backtest"],
+)
+def get_backtest_detail(
+    run_id: str,
+    session: Session = Depends(get_session),
+) -> BacktestDetailResponse:
+    detail = get_backtest_run_detail(session, run_id)
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Backtest run {run_id!r} not found",
+        )
+    return BacktestDetailResponse(**detail)
+
 
 
 
