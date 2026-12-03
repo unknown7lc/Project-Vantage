@@ -57,7 +57,7 @@ def test_get_earnings_blackouts(client, session):
         assert item["status"] == "BLACKOUT_ACTIVE"
 
 
-def test_detect_earnings_announcements_api(client, session):
+def test_detect_earnings_announcements_api(client, session, admin):
     now = datetime(2026, 11, 21, 10, 0, 0, tzinfo=UTC)
 
     # Insert announcement news item
@@ -80,7 +80,7 @@ def test_detect_earnings_announcements_api(client, session):
     session.add(news_item)
     session.commit()
 
-    resp = client.post("/api/v1/earnings/detect?limit=10")
+    resp = client.post("/api/v1/earnings/detect?limit=10", headers=admin)
     assert resp.status_code == 200
     data = resp.json()
     assert data["detected_count"] >= 1

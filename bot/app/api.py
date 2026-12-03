@@ -907,6 +907,7 @@ def get_news(
 @router.post(
     "/news/fetch",
     response_model=NewsFetchResponse,
+    dependencies=[Depends(require_admin)],
     tags=["news"],
 )
 def trigger_news_fetch(
@@ -929,6 +930,7 @@ def trigger_news_fetch(
 @router.post(
     "/news/score",
     response_model=NewsScoreResponse,
+    dependencies=[Depends(require_admin)],
     tags=["news"],
 )
 def trigger_news_score(
@@ -1013,6 +1015,7 @@ def get_earnings_blackouts(
 @router.post(
     "/earnings/detect",
     response_model=EarningsDetectionResponse,
+    dependencies=[Depends(require_admin)],
     summary="Detect corporate earnings board meetings and results from news announcements",
     operation_id="detectEarningsAnnouncements",
     tags=["earnings"],
@@ -1105,6 +1108,7 @@ def get_earnings_reports_by_symbol(
 @router.post(
     "/earnings/extract",
     response_model=EarningsExtractResponse,
+    dependencies=[Depends(require_admin)],
     summary="Forensic extraction of quarterly financial reports from text, PDF, or XBRL",
     operation_id="extractEarningsReport",
     tags=["earnings"],

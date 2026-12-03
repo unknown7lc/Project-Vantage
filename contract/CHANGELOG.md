@@ -3,6 +3,12 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.14] - 2026-12-03
+### Changed
+- **WP-63 Security Hardening:** Required `adminBearer` authentication (`require_admin`) and added `401` responses on `POST /api/v1/news/fetch`, `POST /api/v1/news/score`, `POST /api/v1/earnings/detect`, and `POST /api/v1/earnings/extract`.
+- Bounded `EarningsExtractRequest` payload sizes (`text <= 500KB`, `pdf_base64 <= 4MB`, `xbrl_xml <= 1MB`) and added API security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`).
+- **WP-60 Web Metadata Closeout:** Synchronized `execution.order_type` (`select`), `llm.provider_priority` (`normal`), and `llm.gemini_model` (`normal`) in `web/src/mocks/fixtures.ts` to match `bot/app/config_seed.py`.
+
 ## [v0.10.13] - 2026-11-30
 ### Added
 - Implemented WP-80 Backtest Engine backend (`bot/app/backtest/`), Postgres `backtest_runs` table (Alembic `0011`), CLI `scripts/run_backtest.py`, and endpoints `GET /api/v1/backtest/runs`, `POST /api/v1/backtest/runs` (`adminBearer`, 60-day synchronous window cap, `400`/`401`/`422`), and `GET /api/v1/backtest/runs/{id}`.

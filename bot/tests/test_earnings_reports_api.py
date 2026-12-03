@@ -47,7 +47,7 @@ def test_get_earnings_reports_by_symbol_path(client, session):
     assert reports[0]["ebitda_margin_pct"] == 52.83
 
 
-def test_extract_earnings_report_from_text(client, session):
+def test_extract_earnings_report_from_text(client, session, admin):
     payload = {
         "ticker": "TCS",
         "quarter": "Q2 FY27",
@@ -60,7 +60,7 @@ def test_extract_earnings_report_from_text(client, session):
         "use_llm": False,
         "save": True,
     }
-    resp = client.post("/api/v1/earnings/extract", json=payload)
+    resp = client.post("/api/v1/earnings/extract", headers=admin, json=payload)
     assert resp.status_code == 200
     data = resp.json()
     assert data["report"]["symbol"] == "TCS"
@@ -70,7 +70,7 @@ def test_extract_earnings_report_from_text(client, session):
     assert data["fallback_used"] is True or data["extraction_model"] == "heuristic-regex"
 
 
-def test_extract_earnings_report_from_base64_pdf(client, session):
+def test_extract_earnings_report_from_base64_pdf(client, session, admin):
     import zlib
     stream = b"BT\n(HCL Technologies Q2 revenue Rs 28,862 crore, PAT Rs 4,235 crore) Tj\nET\n"
     compressed = zlib.compress(stream)
@@ -90,7 +90,7 @@ def test_extract_earnings_report_from_base64_pdf(client, session):
         "use_llm": False,
         "save": False,
     }
-    resp = client.post("/api/v1/earnings/extract", json=payload)
+    resp = client.post("/api/v1/earnings/extract", headers=admin, json=payload)
     assert resp.status_code == 200
     data = resp.json()
     assert data["report"]["symbol"] == "HCLTECH"
@@ -98,8 +98,8 @@ def test_extract_earnings_report_from_base64_pdf(client, session):
     assert data["report"]["pat_cr"] == 4235.00
 
 
-def test_extract_earnings_report_missing_content(client, session):
+def test_extract_earnings_report_missing_content(client, session, admin):
     payload = {"ticker": "TCS"}
-    resp = client.post("/api/v1/earnings/extract", json=payload)
+    resp = client.post("/api/v1/earnings/extract", headers=admin, json=payload)
     assert resp.status_code == 400
     assert "Must provide at least one" in resp.json()["detail"]

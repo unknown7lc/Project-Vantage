@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.13
+  version: 0.10.14
 servers:
   - url: /api/v1
     description: Base API path
@@ -500,10 +500,35 @@ paths:
                 items:
                   $ref: '#/components/schemas/NewsItem'
 
+  /news/fetch:
+    post:
+      summary: Manually trigger news ingestion pipeline across configured feeds
+      operationId: fetchNews
+      security:
+        - adminBearer: []
+      tags:
+        - news
+      responses:
+        '200':
+          description: News ingestion pipeline statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: Unauthorized — admin bearer token required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /news/score:
     post:
       summary: Manually trigger batched LLM scoring across pending unscored news items
       operationId: scoreNews
+      security:
+        - adminBearer: []
       tags:
         - news
       parameters:
@@ -532,6 +557,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NewsScoreResponse'
+        '401':
+          description: Unauthorized — admin bearer token required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /journal/decisions:
     get:
@@ -579,6 +610,8 @@ paths:
     post:
       summary: Detect corporate earnings board meetings and results from news announcements
       operationId: detectEarningsAnnouncements
+      security:
+        - adminBearer: []
       parameters:
         - name: limit
           in: query
@@ -595,6 +628,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EarningsDetectionResponse'
+        '401':
+          description: Unauthorized — admin bearer token required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /earnings/reports:
     get:
@@ -660,6 +699,8 @@ paths:
     post:
       summary: Forensic extraction of quarterly financial reports from text, PDF, or XBRL
       operationId: extractEarningsReport
+      security:
+        - adminBearer: []
       requestBody:
         required: true
         content:
@@ -673,6 +714,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EarningsExtractResponse'
+        '401':
+          description: Unauthorized — admin bearer token required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /earnings/signals:
     get:

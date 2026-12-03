@@ -374,11 +374,11 @@ class EarningsReportListResponse(BaseModel):
 class EarningsExtractRequest(BaseModel):
     """Request payload for extracting quarterly financials from filing/announcement."""
 
-    ticker: str
-    text: str | None = None
-    pdf_base64: str | None = None
-    xbrl_xml: str | None = None
-    quarter: str | None = None
+    ticker: str = Field(min_length=1, max_length=32)
+    text: str | None = Field(default=None, max_length=500_000)
+    pdf_base64: str | None = Field(default=None, max_length=4_000_000)
+    xbrl_xml: str | None = Field(default=None, max_length=1_000_000)
+    quarter: str | None = Field(default=None, max_length=32)
     save: bool = True
     use_llm: bool = True
 
