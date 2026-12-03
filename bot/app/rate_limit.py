@@ -7,12 +7,12 @@ from fastapi import Request
 
 
 def get_client_ip(request: Request) -> str:
-    """Extract client IP from X-Forwarded-For or socket peer."""
+    """Extract trusted client IP from the rightmost X-Forwarded-For hop or socket peer."""
     xff = request.headers.get("x-forwarded-for")
     if xff:
-        first = xff.split(",")[0].strip()
-        if first:
-            return first
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
     if request.client and request.client.host:
         return request.client.host
     return "unknown"

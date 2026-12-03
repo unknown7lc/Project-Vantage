@@ -14,6 +14,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 DEFAULT_DEV_SECRET = "project-vantage-dev-risk-approval-secret-2026"  # noqa: S105
+_warned_default_secret_in_prod = False
 
 
 class RiskApprovalError(ValueError):
@@ -34,17 +35,27 @@ class RiskApprovalSignatureError(RiskApprovalError):
 
 def get_approval_secret() -> str:
     """Retrieve secret used for signing RiskApproval objects."""
+    global _warned_default_secret_in_prod
     secret = os.environ.get("APPROVAL_HMAC_SECRET")
     if secret:
         return secret
+    bot_env = os.environ.get("BOT_ENV", "")
     try:
         from app.settings import get_settings
 
         sett = get_settings()
+        if not bot_env:
+            bot_env = sett.bot_env
         if sett.approval_hmac_secret:
             return sett.approval_hmac_secret
     except Exception as exc:  # noqa: BLE001
         log.debug("Could not read approval_hmac_secret from settings: %s", exc)
+    if bot_env == "prod" and not _warned_default_secret_in_prod:
+        _warned_default_secret_in_prod = True
+        log.warning(
+            "APPROVAL_HMAC_SECRET is unset in prod; falling back to DEFAULT_DEV_SECRET. "
+            "Configure APPROVAL_HMAC_SECRET in Railway."
+        )
     return DEFAULT_DEV_SECRET
 
 

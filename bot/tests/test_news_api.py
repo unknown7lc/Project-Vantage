@@ -180,7 +180,7 @@ def test_get_news_limit_and_since(client, session):
     assert len(resp_since.json()) == 2
 
 
-def test_post_news_fetch(client, monkeypatch):
+def test_post_news_fetch(client, monkeypatch, admin):
     from app.news.models import NewsPipelineStats
 
     def fake_run(self, session, sources=None, pre_fetched_items=None, fetched_at=None):
@@ -196,7 +196,7 @@ def test_post_news_fetch(client, monkeypatch):
 
     monkeypatch.setattr(NewsIngestionPipeline, "run", fake_run)
 
-    resp = client.post("/api/v1/news/fetch")
+    resp = client.post("/api/v1/news/fetch", headers=admin)
     assert resp.status_code == 200
     body = resp.json()
     assert body["fetched_count"] == 5

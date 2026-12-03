@@ -364,7 +364,7 @@ def test_pipeline_with_auto_scoring(session, mock_gateway):
 # ---------------------------------------------------------------------------
 # 4. API Endpoints Integration Test
 # ---------------------------------------------------------------------------
-def test_api_news_score_and_get_news(client, session):
+def test_api_news_score_and_get_news(client, session, admin):
     now = datetime.now(UTC)
     news_item = NewsItem(
         id="news_api_test_01",
@@ -381,7 +381,7 @@ def test_api_news_score_and_get_news(client, session):
     session.commit()
 
     # 1. Trigger POST /api/v1/news/score
-    score_resp = client.post("/api/v1/news/score?limit=10&batch_size=15")
+    score_resp = client.post("/api/v1/news/score?limit=10&batch_size=15", headers=admin)
     assert score_resp.status_code == 200
     data = score_resp.json()
     assert data["items_scored"] == 1
