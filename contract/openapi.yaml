@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Project Vantage API
   description: API contract for Vantage trading bot and web control plane.
-  version: 0.10.14
+  version: 0.10.15
 servers:
   - url: /api/v1
     description: Base API path
@@ -1002,6 +1002,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReconciliationSummary'
+
+  /burnin/report:
+    get:
+      summary: Read-only burn-in monitoring & weekly review report (WP-70)
+      operationId: getBurnInReport
+      tags:
+        - system
+      parameters:
+        - name: profile_id
+          in: query
+          schema:
+            type: string
+            default: default
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Burn-in operational, quota, and execution quality report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BurnInReportResponse'
+        '422':
+          description: Invalid date range (since > until)
 
 components:
   schemas:
@@ -2875,6 +2914,143 @@ components:
           type: string
           nullable: true
           example: "tighter"
+
+    BurnInCheck:
+      type: object
+      required: [name, status, detail]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [PASS, WARN, FAIL]
+        detail:
+          type: string
+
+    BurnInError:
+      type: object
+      required: [started_at, error]
+      properties:
+        started_at:
+          type: string
+          format: date-time
+        error:
+          type: string
+
+    BurnInOperational:
+      type: object
+      required:
+        - total_ticks
+        - ok_ticks
+        - skipped_ticks
+        - failed_ticks
+        - running_ticks
+        - uptime_pct
+        - trading_days_observed
+        - cold_starts
+        - rss_budget_mb
+        - system_mode
+        - system_halted
+      properties:
+        total_ticks: { type: integer }
+        ok_ticks: { type: integer }
+        skipped_ticks: { type: integer }
+        failed_ticks: { type: integer }
+        running_ticks: { type: integer }
+        uptime_pct: { type: number }
+        trading_days_observed: { type: integer }
+        cold_starts: { type: integer }
+        latency_ms_median: { type: number, nullable: true }
+        latency_ms_p95: { type: number, nullable: true }
+        latency_ms_max: { type: integer, nullable: true }
+        rss_mb_max: { type: integer, nullable: true }
+        rss_mb_avg: { type: number, nullable: true }
+        rss_budget_mb: { type: integer }
+        system_mode: { type: string }
+        system_halted: { type: boolean }
+        recent_errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/BurnInError'
+
+    BurnInQuotas:
+      type: object
+      required:
+        - render_hours_used
+        - neon_cu_hours_used
+        - llm_calls_total
+        - llm_calls_failed
+        - llm_calls_quota_exceeded
+        - llm_calls_cache_hits
+        - llm_max_daily_calls
+        - llm_daily_cap
+        - audit_events_total
+        - kill_switch_events
+        - config_changes
+        - quota_alerts
+      properties:
+        render_hours_used: { type: number }
+        neon_cu_hours_used: { type: number }
+        llm_calls_total: { type: integer }
+        llm_calls_failed: { type: integer }
+        llm_calls_quota_exceeded: { type: integer }
+        llm_calls_cache_hits: { type: integer }
+        llm_max_daily_calls: { type: integer }
+        llm_daily_cap: { type: integer }
+        audit_events_total: { type: integer }
+        kill_switch_events: { type: integer }
+        config_changes: { type: integer }
+        quota_alerts: { type: integer }
+
+    BurnInTrading:
+      type: object
+      required:
+        - fee_drag_pct
+        - order_fill_rate_pct
+        - blocked_decisions_count
+        - summary
+      properties:
+        fee_drag_pct: { type: number }
+        avg_entry_slippage_bps: { type: number, nullable: true }
+        avg_exit_slippage_bps: { type: number, nullable: true }
+        order_fill_rate_pct: { type: number }
+        blocked_decisions_count: { type: integer }
+        summary:
+          type: object
+          additionalProperties: true
+
+    BurnInReportResponse:
+      type: object
+      required:
+        - generated_at
+        - profile_id
+        - since
+        - until
+        - days
+        - overall_status
+        - checks
+        - operational
+        - quotas
+        - trading
+      properties:
+        generated_at: { type: string, format: date-time }
+        profile_id: { type: string }
+        since: { type: string, format: date }
+        until: { type: string, format: date }
+        days: { type: integer }
+        overall_status:
+          type: string
+          enum: [PASS, WARN, FAIL]
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/BurnInCheck'
+        operational:
+          $ref: '#/components/schemas/BurnInOperational'
+        quotas:
+          $ref: '#/components/schemas/BurnInQuotas'
+        trading:
+          $ref: '#/components/schemas/BurnInTrading'
 
   securitySchemes:
     adminBearer:

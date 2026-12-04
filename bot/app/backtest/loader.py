@@ -17,16 +17,26 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.bars import aggregate_5m
-from app.earnings.signal import EarningsSignalSnapshot
+from app.earnings.models import (
+    EarningsEvent as DomainEarningsEvent,
+)
+from app.earnings.models import (
+    EarningsReport as DomainEarningsReport,
+)
+from app.earnings.signal import EarningsSignalSnapshot, evaluate_earnings_surprise
 from app.market_clock import CLOSE, IST, OPEN
-from app.models import Candle5m
+from app.models import Candle5m, EarningsEvent, EarningsReport, NewsItem, NewsScore
 from app.paper.fills import Bar
 from app.risk.models import NewsScoreItem
+
+if TYPE_CHECKING:
+    from app.backtest.data_prep import CorporateAction
 
 ONE_MINUTE = timedelta(minutes=1)
 FIVE_MINUTES = timedelta(minutes=5)
@@ -244,14 +254,17 @@ class PointInTimeContext:
                     fiscal_quarter=snap.fiscal_quarter,
                     report_date=report_date,
                     headline_surprise=snap.headline_surprise,
-                    yoy_pat_growth_pct=snap.yoy_pat_growth_pct,
-                    yoy_revenue_growth_pct=snap.yoy_revenue_growth_pct,
-                    eps_surprise_pct=snap.eps_surprise_pct,
                     surprise_score=snap.surprise_score,
+                    yoy_revenue_growth_pct=snap.yoy_revenue_growth_pct,
+                    yoy_pat_growth_pct=snap.yoy_pat_growth_pct,
+                    ebitda_margin_pct=snap.ebitda_margin_pct,
+                    eps_surprise_pct=snap.eps_surprise_pct,
                     direction=snap.direction,
                     drift_eligible=snap.drift_eligible,
                     age_days=age,
-                    reasons=snap.reasons,
+                    guidance_summary=snap.guidance_summary,
+                    one_offs=snap.one_offs,
+                    rationale=snap.rationale,
                 )
                 prev = out.get(sym)
                 if prev is None or updated.report_date >= prev.report_date:
@@ -266,6 +279,9 @@ def load_bars_from_parquet(
     *,
     symbols: Sequence[str] | None = None,
     warmup_calendar_days: int = 10,
+    adjust_corporate_actions: bool = False,
+    corporate_actions: Sequence[CorporateAction] | None = None,
+    auto_infer_demerger: bool = False,
 ) -> tuple[IndexedBarSource, dict[str, list[Bar]]]:
     """Load 1m simulation bars + 5m warm-up bars strictly before `date_from` from WP-24 archive.
 
@@ -273,6 +289,7 @@ def load_bars_from_parquet(
     the 5m bars deterministically into 1m bars so `run_tick` executes identically.
     """
     from app.archive.storage import load_bars_parquet
+    from app.backtest.data_prep import adjust_bars_for_corporate_actions
 
     root = Path(archive_dir)
     if symbols is not None:
@@ -300,9 +317,16 @@ def load_bars_from_parquet(
     for sym in target_symbols:
         raw_1m = load_bars_parquet(sym, "1m", root, from_ts=warmup_from_dt, to_ts=sim_to_dt)
         if raw_1m:
+            bars_1m = [hb.to_bar() for hb in raw_1m]
+            if adjust_corporate_actions:
+                bars_1m = adjust_bars_for_corporate_actions(
+                    sym,
+                    bars_1m,
+                    actions=corporate_actions,
+                    auto_infer_demerger=auto_infer_demerger,
+                )
             pre_1m: list[Bar] = []
-            for hb in raw_1m:
-                b = hb.to_bar()
+            for b in bars_1m:
                 if b.ts < sim_from_dt:
                     pre_1m.append(b)
                 else:
@@ -314,9 +338,16 @@ def load_bars_from_parquet(
         # Fallback: load 5m archive if 1m not present
         raw_5m = load_bars_parquet(sym, "5m", root, from_ts=warmup_from_dt, to_ts=sim_to_dt)
         if raw_5m:
+            bars_5m = [hb.to_bar() for hb in raw_5m]
+            if adjust_corporate_actions:
+                bars_5m = adjust_bars_for_corporate_actions(
+                    sym,
+                    bars_5m,
+                    actions=corporate_actions,
+                    auto_infer_demerger=auto_infer_demerger,
+                )
             pre_5m: list[Bar] = []
-            for hb in raw_5m:
-                b = hb.to_bar()
+            for b in bars_5m:
                 if b.ts < sim_from_dt:
                     pre_5m.append(b)
                 else:
@@ -326,6 +357,138 @@ def load_bars_from_parquet(
                 warmup_5m[sym] = pre_5m
 
     return IndexedBarSource(sim_pairs), warmup_5m
+
+
+def load_point_in_time_context_from_db(
+    session: Session,
+    date_from: date,
+    date_to: date,
+    *,
+    symbols: Sequence[str] | None = None,
+    news_lookback_days: int = 2,
+    earnings_lookback_days: int = 15,
+    earnings_lookahead_days: int = 10,
+) -> PointInTimeContext:
+    """Load zero-lookahead News & Earnings context from Postgres for `[date_from, date_to]`."""
+    sym_set = {s.upper() for s in symbols} if symbols is not None else None
+
+    news_start = datetime.combine(
+        date_from - timedelta(days=max(0, news_lookback_days)),
+        time(0, 0),
+        tzinfo=IST,
+    ).astimezone(UTC)
+    news_end = datetime.combine(date_to, time(23, 59, 59), tzinfo=IST).astimezone(UTC)
+
+    news_rows = session.execute(
+        select(NewsScore, NewsItem)
+        .join(NewsItem, NewsScore.news_id == NewsItem.id)
+        .where(NewsItem.published_at >= news_start, NewsItem.published_at <= news_end)
+        .order_by(NewsItem.published_at.asc())
+    ).all()
+
+    news_scores: list[NewsScoreItem] = []
+    for score_row, item_row in news_rows:
+        ticker = score_row.ticker.upper()
+        if sym_set is not None and ticker not in sym_set:
+            continue
+        pub_dt = (
+            item_row.published_at.replace(tzinfo=UTC)
+            if item_row.published_at.tzinfo is None
+            else item_row.published_at.astimezone(UTC)
+        )
+        news_scores.append(
+            NewsScoreItem(
+                ticker=ticker,
+                timestamp=pub_dt,
+                sentiment_score=float(score_row.sentiment_score),
+                sentiment_label=score_row.sentiment_label,
+                materiality=score_row.materiality,
+                event_type=score_row.event_type,
+                headline=item_row.title or "",
+                rationale=score_row.rationale or "",
+                source_reliability=float(score_row.source_reliability),
+                news_id=item_row.id,
+            )
+        )
+
+    ev_start = date_from - timedelta(days=max(0, earnings_lookback_days))
+    ev_end = date_to + timedelta(days=max(0, earnings_lookahead_days))
+    ev_q = select(EarningsEvent).where(
+        EarningsEvent.announcement_date >= ev_start,
+        EarningsEvent.announcement_date <= ev_end,
+    )
+    if sym_set is not None:
+        ev_q = ev_q.where(EarningsEvent.symbol.in_(sorted(sym_set)))
+    ev_rows = session.scalars(ev_q.order_by(EarningsEvent.announcement_date.asc())).all()
+
+    announcements: dict[str, list[date]] = defaultdict(list)
+    events_by_key: dict[tuple[str, str], DomainEarningsEvent] = {}
+    for ev in ev_rows:
+        sym = ev.symbol.upper()
+        announcements[sym].append(ev.announcement_date)
+        events_by_key[(sym, ev.fiscal_quarter)] = DomainEarningsEvent(
+            id=ev.id,
+            symbol=sym,
+            company_name=ev.company_name,
+            announcement_date=ev.announcement_date,
+            fiscal_quarter=ev.fiscal_quarter,
+            status=ev.status,
+            blackout_active=ev.blackout_active,
+            blackout_start=ev.blackout_start,
+            blackout_end=ev.blackout_end,
+            consensus_eps=ev.consensus_eps,
+            actual_eps=ev.actual_eps,
+            surprise_pct=ev.surprise_pct,
+            post_earnings_move_pct=ev.post_earnings_move_pct,
+            llm_summary=ev.llm_summary,
+            source=ev.source,
+            raw_announcement_id=ev.raw_announcement_id,
+        )
+
+    rep_q = select(EarningsReport).where(
+        EarningsReport.report_date >= ev_start,
+        EarningsReport.report_date <= date_to,
+    )
+    if sym_set is not None:
+        rep_q = rep_q.where(EarningsReport.symbol.in_(sorted(sym_set)))
+    rep_rows = session.scalars(rep_q.order_by(EarningsReport.report_date.asc())).all()
+
+    earnings_signals: list[tuple[date, EarningsSignalSnapshot]] = []
+    for rep in rep_rows:
+        sym = rep.symbol.upper()
+        domain_rep = DomainEarningsReport(
+            id=rep.id,
+            symbol=sym,
+            fiscal_quarter=rep.fiscal_quarter,
+            report_date=rep.report_date,
+            revenue_cr=rep.revenue_cr,
+            ebitda_cr=rep.ebitda_cr,
+            pat_cr=rep.pat_cr,
+            ebitda_margin_pct=rep.ebitda_margin_pct,
+            yoy_revenue_growth_pct=rep.yoy_revenue_growth_pct,
+            yoy_pat_growth_pct=rep.yoy_pat_growth_pct,
+            qoq_revenue_growth_pct=rep.qoq_revenue_growth_pct,
+            qoq_pat_growth_pct=rep.qoq_pat_growth_pct,
+            eps=rep.eps,
+            headline_surprise=rep.headline_surprise,
+            guidance_summary=rep.guidance_summary,
+            one_offs=list(rep.one_offs or ()),
+            raw_text_snippet=rep.raw_text_snippet,
+            source_url=rep.source_url,
+            source_type=rep.source_type,
+            extraction_model=rep.extraction_model,
+            event_id=rep.event_id,
+        )
+        matched_ev = events_by_key.get((sym, rep.fiscal_quarter))
+        snap = evaluate_earnings_surprise(domain_rep, matched_ev, as_of=rep.report_date)
+        if snap is not None:
+            earnings_signals.append((rep.report_date, snap))
+
+    return PointInTimeContext(
+        news_scores=news_scores,
+        earnings_announcements=dict(announcements),
+        earnings_signals=earnings_signals,
+    )
 
 
 def load_bars_from_db(

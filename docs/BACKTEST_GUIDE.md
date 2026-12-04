@@ -136,9 +136,33 @@ bot\.venv\Scripts\python.exe -m scripts.run_backtest --name "2Y NIFTY50 Candidat
 - `--out-dir`: Export directory (default: `data/backtest_exports/latest`).
 - `--analyze`: Print `feature_analysis.json` diagnostics to stdout.
 - `--save-db`: Persist run summary and `BacktestDetail` to Postgres `backtest_runs`.
+- `--adjust-corporate-actions`: Apply WP-81 corporate-action adjustments to Parquet bars before `ex_date` (e.g. `TMPV` pre-`2025-10-14` demerger).
+- `--auto-infer-demerger`: Automatically infer the demerger multiplier from the `ex_date` overnight gap when adjusting bars.
+- `--enforce-survivorship`: Restrict daily new entries to point-in-time NIFTY 50 constituents (`nifty50_members_on(d)`).
+- `--load-db-context`: Load zero-lookahead News & Earnings context (`NewsScore`, `EarningsEvent`, `EarningsReport`) from Postgres.
 
 ---
 
-## 6. WP-84 Backtest-vs-Paper Parity Check
+## 6. WP-81 Archive Readiness Audit & WP-70 Weekly Burn-In Review
+
+Before running a multi-year backtest, audit your Parquet archive for missing symbols, missing NSE trading days (using the 2022–2026 `HISTORICAL_NSE_HOLIDAYS` calendar), and unadjusted overnight price cliffs:
+
+```bash
+PYTHONPATH=bot:. bot/.venv/bin/python -m scripts.prep_backtest_data \
+  --from 2024-11-01 --to 2026-11-01 \
+  --archive-dir data/archive \
+  --show-members-on 2024-06-03 \
+  --no-fail
+```
+
+To generate a weekly burn-in health & execution review report (WP-70) from Neon Postgres:
+
+```bash
+PYTHONPATH=bot:. bot/.venv/bin/python -m scripts.burnin_review --days 7 --out-md docs/reports/burnin_latest.md
+```
+
+---
+
+## 7. WP-84 Backtest-vs-Paper Parity Check
 
 Export overlapping live paper trading sessions using [scripts/export_trade_dataset.py](../scripts/export_trade_dataset.py), then compare against `trades_features` from `scripts/run_backtest.py` via `app.backtest.compare_backtest_vs_paper(backtest_trades, paper_trades)` to verify trade-count, win-rate, slippage, fee-drag, and MFE/MAE alignment before Phase 9.

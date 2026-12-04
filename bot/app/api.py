@@ -2,7 +2,7 @@
 
 import base64
 import hmac
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -22,6 +22,7 @@ from app.backtest.store import (
     list_backtest_runs,
     save_backtest_run,
 )
+from app.burnin_report import build_burnin_report
 from app.charts_service import get_chart_candles_data
 from app.db import get_session
 from app.earnings.detector import EarningsDetector
@@ -70,6 +71,7 @@ from app.schemas import (
     BacktestDetailResponse,
     BacktestRunRequest,
     BacktestSummaryResponse,
+    BurnInReportResponse,
     ChartCandlesResponse,
     ClosedTradeResponse,
     ConfigEntry,
@@ -1330,6 +1332,37 @@ def get_backtest_detail(
             detail=f"Backtest run {run_id!r} not found",
         )
     return BacktestDetailResponse(**detail)
+
+
+@router.get(
+    "/burnin/report",
+    response_model=BurnInReportResponse,
+    summary="Read-only burn-in monitoring & weekly review report (WP-70)",
+    operation_id="getBurnInReport",
+    tags=["system"],
+)
+def get_burnin_report(
+    profile_id: str = "default",
+    days: int = Query(default=7, ge=1, le=90),
+    since: date | None = None,
+    until: date | None = None,
+    session: Session = Depends(get_session),
+) -> BurnInReportResponse:
+    """Return read-only operational reliability, quota, and execution quality metrics."""
+    if since is not None and until is not None and since > until:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"since ({since}) must be on or before until ({until})",
+        )
+    report = build_burnin_report(
+        session,
+        profile_id=profile_id,
+        since=since,
+        until=until,
+        days=days,
+    )
+    return BurnInReportResponse(**report)
+
 
 
 

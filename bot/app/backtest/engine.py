@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import copy
 import time as py_time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from app.backtest.analysis import analyze_trade_features
+from app.backtest.data_prep import nifty50_members_on
 from app.backtest.dataset import build_backtest_dataset_rows
 from app.backtest.loader import (
     IndexedBarSource,
@@ -60,8 +61,9 @@ ONE_MINUTE = timedelta(minutes=1)
 class BacktestAccountStore:
     """High-speed in-memory AccountStore recording full trade, order & decision history."""
 
-    def __init__(self, profile_id: str) -> None:
+    def __init__(self, profile_id: str, *, verify_deepcopy: bool = False) -> None:
         self.profile_id = profile_id
+        self.verify_deepcopy = verify_deepcopy
         self.states: dict[str, dict[str, Any]] = {}
         self.closed_trades: list[ClosedTrade] = []
         self.decisions: list[DecisionRecord] = []
@@ -73,7 +75,9 @@ class BacktestAccountStore:
 
     def load(self, profile_id: str) -> dict[str, Any] | None:
         state = self.states.get(profile_id)
-        return copy.deepcopy(state) if state is not None else None
+        if state is None:
+            return None
+        return copy.deepcopy(state) if self.verify_deepcopy else state
 
     def save(self, profile_id: str, state: dict[str, Any], result: ProfileTickResult) -> None:
         self.states[profile_id] = state
@@ -255,6 +259,8 @@ class BacktestEngine:
         benchmark_equity_by_date: Mapping[date, int] | None = None,
         sensitivity: Sequence[ParameterSensitivity] | None = None,
         analyze_features: bool = True,
+        membership_fn: Callable[[date], frozenset[str]] | None = None,
+        enforce_survivorship: bool = False,
     ) -> BacktestResult:
         """Run complete bar-by-bar backtest over `[config.date_from, config.date_to]`."""
         trading_dates = [
@@ -264,6 +270,11 @@ class BacktestEngine:
             frozenset(s.upper() for s in config.symbols)
             if config.symbols is not None
             else frozenset(bar_source.symbols)
+        )
+        active_membership_fn = (
+            membership_fn
+            if membership_fn is not None
+            else (nifty50_members_on if enforce_survivorship else None)
         )
 
         runtime_cfg = build_runtime_config(config)
@@ -291,6 +302,8 @@ class BacktestEngine:
         latest_fees = 0
 
         for d in trading_dates:
+            if active_membership_fn is not None:
+                strategy.set_allowed_symbols(universe & active_membership_fn(d))
             fee_sched = config.fee_schedule or dated_fee_schedule(d)
             engine_settings = EngineSettings(
                 squareoff_time=config.squareoff_time,
