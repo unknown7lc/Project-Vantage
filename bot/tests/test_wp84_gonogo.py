@@ -7,6 +7,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+from app.backtest.analysis import compare_backtest_vs_paper
 from app.backtest.gonogo import (
     GoNoGoThresholds,
     evaluate_gonogo,
@@ -229,3 +230,58 @@ def test_gonogo_cli_exit_codes_and_artifacts(tmp_path: Path) -> None:
     # Without parity/burnin -> exit 2 (CONDITIONAL_NO_GO)
     code_cond = gonogo_cli.main(["--suite-json", str(suite_path)])
     assert code_cond == 2
+
+
+def test_gonogo_handles_blank_csv_cells_without_value_error(tmp_path: Path) -> None:
+    suite_path = tmp_path / "wp82_suite.json"
+    suite_path.write_text(
+        json.dumps(
+            {
+                "headline_summary": _passing_summary(),
+                "walk_forward": _passing_wf(),
+                "slippage_sensitivity": _passing_slippage(),
+                "feature_analysis": {
+                    "walk_forward_meta_model": {
+                        "status": "ready",
+                        "oos_accuracy": 0.60,
+                        "oos_filtered_precision": 0.65,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    burnin_path = tmp_path / "burnin.json"
+    burnin_path.write_text(json.dumps(_passing_burnin()), encoding="utf-8")
+
+    # Simulate real CSV rows with blank optional numeric cells ("")
+    rows_with_blanks = _overlapping_trades(5)
+    rows_with_blanks[0]["entry_slippage_bps"] = ""
+    rows_with_blanks[0]["mfe_paise"] = ""
+    rows_with_blanks[0]["mae_paise"] = ""
+
+    comp = compare_backtest_vs_paper(rows_with_blanks, rows_with_blanks)
+    assert comp["status"] == "compared"
+
+    for fname in ("trades_features.csv", "paper_trades.csv"):
+        csv_path = tmp_path / fname
+        with csv_path.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=list(rows_with_blanks[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows_with_blanks)
+
+    out_json = tmp_path / "gonogo_blank.json"
+    code = gonogo_cli.main(
+        [
+            "--suite-json",
+            str(suite_path),
+            "--paper-trades-csv",
+            str(tmp_path / "paper_trades.csv"),
+            "--burnin-json",
+            str(burnin_path),
+            "--out-json",
+            str(out_json),
+        ]
+    )
+    assert code == 0
+    assert json.loads(out_json.read_text(encoding="utf-8"))["verdict"] == "GO"
