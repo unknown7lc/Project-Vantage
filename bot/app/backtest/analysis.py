@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -100,6 +100,8 @@ def run_parameter_sensitivity(
     *,
     warmup_bars: Mapping[str, Sequence[Bar]] | None = None,
     context: PointInTimeContext | None = None,
+    membership_fn: Callable[[date], frozenset[str]] | None = None,
+    enforce_survivorship: bool = False,
 ) -> ParameterSensitivity:
     """Evaluate `base_config` across every candidate value of `parameter`."""
     from app.backtest.engine import BacktestEngine
@@ -115,6 +117,8 @@ def run_parameter_sensitivity(
             warmup_bars=warmup_bars,
             context=context,
             analyze_features=False,
+            membership_fn=membership_fn,
+            enforce_survivorship=enforce_survivorship,
         )
         points.append(
             SensitivityPoint(
@@ -138,6 +142,8 @@ def run_purged_walk_forward(
     param_values: Sequence[float | int] | None = None,
     warmup_bars: Mapping[str, Sequence[Bar]] | None = None,
     context: PointInTimeContext | None = None,
+    membership_fn: Callable[[date], frozenset[str]] | None = None,
+    enforce_survivorship: bool = False,
 ) -> WalkForwardReport:
     """Chronological walk-forward evaluation with strict embargo gap (never random k-fold)."""
     from app.backtest.engine import BacktestEngine
@@ -202,6 +208,8 @@ def run_purged_walk_forward(
                     warmup_bars=train_warmup,
                     context=context,
                     analyze_features=False,
+                    membership_fn=membership_fn,
+                    enforce_survivorship=enforce_survivorship,
                 )
                 if tr_res.summary.sharpe_ratio > best_train_sharpe:
                     best_train_sharpe = tr_res.summary.sharpe_ratio
@@ -222,6 +230,8 @@ def run_purged_walk_forward(
                 warmup_bars=train_warmup,
                 context=context,
                 analyze_features=False,
+                membership_fn=membership_fn,
+                enforce_survivorship=enforce_survivorship,
             )
             best_train_sharpe = tr_res.summary.sharpe_ratio
             best_train_trades = tr_res.summary.total_trades
@@ -244,6 +254,8 @@ def run_purged_walk_forward(
             warmup_bars=test_warmup,
             context=context,
             analyze_features=False,
+            membership_fn=membership_fn,
+            enforce_survivorship=enforce_survivorship,
         )
 
         folds.append(

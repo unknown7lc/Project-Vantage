@@ -35,7 +35,11 @@ from app.backtest.analysis import (  # noqa: E402
 )
 from app.backtest.dataset import export_backtest_bundle  # noqa: E402
 from app.backtest.engine import BacktestEngine  # noqa: E402
-from app.backtest.loader import load_bars_from_db, load_bars_from_parquet  # noqa: E402
+from app.backtest.loader import (  # noqa: E402
+    load_bars_from_db,
+    load_bars_from_parquet,
+    load_point_in_time_context_from_db,
+)
 from app.backtest.models import BacktestConfig, ParameterSensitivity  # noqa: E402
 from app.backtest.store import save_backtest_run  # noqa: E402
 from app.db import get_sessionmaker  # noqa: E402
@@ -135,6 +139,26 @@ def main() -> None:
     parser.add_argument("--database-url", type=str, default=None)
     parser.add_argument("--no-news-filter", action="store_true")
     parser.add_argument("--no-earnings-filter", action="store_true")
+    parser.add_argument(
+        "--adjust-corporate-actions",
+        action="store_true",
+        help="Apply WP-81 corporate-action price/volume adjustments (e.g. TMPV pre-2025-10-14)",
+    )
+    parser.add_argument(
+        "--auto-infer-demerger",
+        action="store_true",
+        help="Infer demerger price multiplier from ex-date overnight gap when adjusting bars",
+    )
+    parser.add_argument(
+        "--enforce-survivorship",
+        action="store_true",
+        help="Restrict new entries each day to point-in-time NIFTY 50 constituents",
+    )
+    parser.add_argument(
+        "--load-db-context",
+        action="store_true",
+        help="Load zero-lookahead News & Earnings context from Postgres",
+    )
     parser.add_argument("--config-override", action="append", default=[])
     parser.add_argument("--sensitivity-param", type=str, default=None)
     parser.add_argument("--sensitivity-values", type=str, default=None)
@@ -156,7 +180,7 @@ def main() -> None:
     overrides = _parse_overrides(args.config_override)
 
     session_factory = None
-    if args.source == "db" or args.save_db:
+    if args.source == "db" or args.save_db or args.load_db_context:
         if args.database_url:
             eng = create_engine(args.database_url, pool_pre_ping=True)
             session_factory = sessionmaker(bind=eng, expire_on_commit=False)
@@ -171,8 +195,21 @@ def main() -> None:
             )
     else:
         bar_source, warmup_bars = load_bars_from_parquet(
-            args.archive_dir, d_from, d_to, symbols=sym_tuple
+            args.archive_dir,
+            d_from,
+            d_to,
+            symbols=sym_tuple,
+            adjust_corporate_actions=args.adjust_corporate_actions,
+            auto_infer_demerger=args.auto_infer_demerger,
         )
+
+    context = None
+    if args.load_db_context:
+        assert session_factory is not None
+        with session_factory() as session:
+            context = load_point_in_time_context_from_db(
+                session, d_from, d_to, symbols=sym_tuple
+            )
 
     if len(bar_source) == 0:
         log.error("No bars loaded for %s -> %s from source=%s", d_from, d_to, args.source)
@@ -202,6 +239,8 @@ def main() -> None:
                 args.sensitivity_param,
                 num_vals,
                 warmup_bars=warmup_bars,
+                context=context,
+                enforce_survivorship=args.enforce_survivorship,
             )
         )
 
@@ -220,6 +259,8 @@ def main() -> None:
             param_name=args.sensitivity_param,
             param_values=wf_vals,
             warmup_bars=warmup_bars,
+            context=context,
+            enforce_survivorship=args.enforce_survivorship,
         )
         wf_dict = wf_report.to_dict()
 
@@ -228,8 +269,10 @@ def main() -> None:
         cfg,
         bar_source,
         warmup_bars=warmup_bars,
+        context=context,
         sensitivity=sens_list,
         analyze_features=True,
+        enforce_survivorship=args.enforce_survivorship,
     )
     bundle = export_backtest_bundle(result, args.out_dir, fmt=args.format)
     if wf_dict is not None:

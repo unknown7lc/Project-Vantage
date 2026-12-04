@@ -5,7 +5,7 @@ Plugs into app.engine.ports.Strategy protocol.
 """
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -23,6 +23,8 @@ from app.strategy.earnings_drift import EarningsDriftStrategy
 from app.strategy.journal import DecisionRecord
 from app.strategy.mean_reversion import MeanReversionStrategy
 from app.strategy.sizing import size_and_audit
+
+MAX_BARS_5M_HISTORY = 200
 
 
 class VantageStrategyV1:
@@ -51,9 +53,14 @@ class VantageStrategyV1:
         self._news_scores: list[NewsScoreItem] = []
         self._earnings_calendar: dict[str, date] = {}
         self._earnings_signals: dict[str, EarningsSignalSnapshot] = {}
+        self._allowed_symbols: frozenset[str] | None = None
 
         if warmup_bars:
             self.seed_warmup(warmup_bars)
+
+    def set_allowed_symbols(self, symbols: Collection[str] | None) -> None:
+        """Restrict entry evaluations to `symbols` (None = allow all warmed-up symbols)."""
+        self._allowed_symbols = None if symbols is None else frozenset(s.upper() for s in symbols)
 
     def update_news(self, news_scores: Sequence[NewsScoreItem]) -> None:
         """Update scored financial news feed for Gate RC-10 news shock and Signal Fusion v2."""
@@ -81,6 +88,8 @@ class VantageStrategyV1:
                 if ind is not None:
                     self._latest_indicators[symbol] = ind
                 self._bars_5m[symbol].append(bar)
+            if len(self._bars_5m[symbol]) > MAX_BARS_5M_HISTORY:
+                self._bars_5m[symbol] = self._bars_5m[symbol][-MAX_BARS_5M_HISTORY:]
 
     def update_bars(self, bars_1m: Sequence[tuple[str, Bar]]) -> None:
         """Aggregate 1-minute bars into 5-minute bars and update streaming indicators."""
@@ -94,6 +103,8 @@ class VantageStrategyV1:
             if existing and bar_5m.ts <= existing[-1].ts:
                 continue
             existing.append(bar_5m)
+            if len(existing) > MAX_BARS_5M_HISTORY:
+                self._bars_5m[symbol] = existing[-MAX_BARS_5M_HISTORY:]
             ind = self._calculators[symbol].update(bar_5m)
             if ind is not None:
                 self._latest_indicators[symbol] = ind
@@ -121,6 +132,8 @@ class VantageStrategyV1:
                 ind = self._calculators[symbol].update(bar_5m)
                 if ind is not None:
                     self._latest_indicators[symbol] = ind
+            if len(existing) > MAX_BARS_5M_HISTORY:
+                self._bars_5m[symbol] = existing[-MAX_BARS_5M_HISTORY:]
 
     def drain_decisions(self) -> list[DecisionRecord]:
         """Return and clear accumulated decision journal records."""
@@ -171,6 +184,8 @@ class VantageStrategyV1:
 
         # Evaluate all universe symbols that have valid indicators
         for symbol, ind in sorted(self._latest_indicators.items()):
+            if self._allowed_symbols is not None and symbol.upper() not in self._allowed_symbols:
+                continue
             symbol_bars_5m = self._bars_5m[symbol]
             for strat in self.strategies:
                 candidates: list[SignalCandidate] = strat.evaluate(

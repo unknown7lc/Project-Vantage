@@ -3,6 +3,10 @@
 All notable changes to the Project Vantage OpenAPI contract will be documented in this file.
 Contract changes follow semantic versioning and require approval from both Bot and Web owners.
 
+## [v0.10.15] - 2026-12-04
+### Added
+- **WP-70 Burn-In Monitoring & Weekly Review:** Added read-only `GET /api/v1/burnin/report` (`profile_id`, `days`, `since`, `until` query parameters; `422` when `since > until`) returning `BurnInReportResponse` (`operational`, `quotas`, `trading`, and M1 readiness `checks`).
+
 ## [v0.10.14] - 2026-12-03
 ### Changed
 - **WP-63 Security Hardening:** Required `adminBearer` authentication (`require_admin`) and added `401` responses on `POST /api/v1/news/fetch`, `POST /api/v1/news/score`, `POST /api/v1/earnings/detect`, and `POST /api/v1/earnings/extract`.

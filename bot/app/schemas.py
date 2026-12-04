@@ -511,5 +511,86 @@ class BacktestDetailResponse(BacktestSummaryResponse):
     sensitivity: list[ParameterSensitivitySchema]
 
 
+class BurnInCheckSchema(BaseModel):
+    """Single M1 readiness check inside a burn-in report (WP-70)."""
+
+    name: str
+    status: Literal["PASS", "WARN", "FAIL"]
+    detail: str
+
+
+class BurnInErrorSchema(BaseModel):
+    """Recent failed tick entry."""
+
+    started_at: str
+    error: str
+
+
+class BurnInOperationalSchema(BaseModel):
+    """Operational reliability metrics for the burn-in window."""
+
+    total_ticks: int
+    ok_ticks: int
+    skipped_ticks: int
+    failed_ticks: int
+    running_ticks: int
+    uptime_pct: float
+    trading_days_observed: int
+    cold_starts: int
+    latency_ms_median: float | None = None
+    latency_ms_p95: float | None = None
+    latency_ms_max: int | None = None
+    rss_mb_max: int | None = None
+    rss_mb_avg: float | None = None
+    rss_budget_mb: int
+    system_mode: str
+    system_halted: bool
+    recent_errors: list[BurnInErrorSchema] = Field(default_factory=list)
+
+
+class BurnInQuotasSchema(BaseModel):
+    """Free-tier compute, LLM cap, and audit guardrail metrics."""
+
+    render_hours_used: float
+    neon_cu_hours_used: float
+    llm_calls_total: int
+    llm_calls_failed: int
+    llm_calls_quota_exceeded: int
+    llm_calls_cache_hits: int
+    llm_max_daily_calls: int
+    llm_daily_cap: int
+    audit_events_total: int
+    kill_switch_events: int
+    config_changes: int
+    quota_alerts: int
+
+
+class BurnInTradingSchema(BaseModel):
+    """Execution quality and closed-trade summary metrics."""
+
+    fee_drag_pct: float
+    avg_entry_slippage_bps: float | None = None
+    avg_exit_slippage_bps: float | None = None
+    order_fill_rate_pct: float
+    blocked_decisions_count: int
+    summary: dict[str, Any]
+
+
+class BurnInReportResponse(BaseModel):
+    """Read-only burn-in monitoring and weekly review report (WP-70)."""
+
+    generated_at: str
+    profile_id: str
+    since: str
+    until: str
+    days: int
+    overall_status: Literal["PASS", "WARN", "FAIL"]
+    checks: list[BurnInCheckSchema]
+    operational: BurnInOperationalSchema
+    quotas: BurnInQuotasSchema
+    trading: BurnInTradingSchema
+
+
+
 
 
