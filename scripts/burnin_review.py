@@ -70,13 +70,16 @@ def main(argv: list[str] | None = None) -> None:
         session_factory = get_sessionmaker()
 
     with session_factory() as session:
-        report = build_burnin_report(
-            session,
-            profile_id=args.profile,
-            since=d_since,
-            until=d_until,
-            days=args.days,
-        )
+        try:
+            report = build_burnin_report(
+                session,
+                profile_id=args.profile,
+                since=d_since,
+                until=d_until,
+                days=args.days,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
         markdown = format_burnin_markdown(report)
 
         if args.out_md is not None:

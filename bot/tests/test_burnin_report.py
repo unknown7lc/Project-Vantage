@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.burnin_report import (
+    _nearest_rank_p95,
     build_burnin_report,
     format_burnin_markdown,
     format_burnin_telegram,
@@ -295,6 +296,39 @@ def test_burnin_report_endpoint_and_validation(client: TestClient) -> None:
 
     bad = client.get("/api/v1/burnin/report?since=2026-11-30&until=2026-11-24")
     assert bad.status_code == 422
+
+    # Unbounded future `since` without `until` must return 422, not 500
+    bad_future = client.get("/api/v1/burnin/report?since=2099-01-01")
+    assert bad_future.status_code == 422
+
+    # Date span > 90 days must return 422
+    bad_wide = client.get("/api/v1/burnin/report?since=2026-01-01&until=2026-12-31")
+    assert bad_wide.status_code == 422
+
+
+def test_burnin_p95_sql_window_and_html_escaping(session: Session) -> None:
+    assert _nearest_rank_p95([100 * i for i in range(1, 11)]) == 1000.0
+
+    _ensure_profile(session, "p<1>&test")
+    in_win = datetime(2026, 11, 28, 4, 0, tzinfo=UTC)
+    out_win = datetime(2026, 10, 1, 4, 0, tzinfo=UTC)
+    session.add(TickRun(started_at=in_win, finished_at=in_win, status="OK", latency_ms=250))
+    session.add(TickRun(started_at=out_win, finished_at=out_win, status="FAILED", latency_ms=999))
+    session.commit()
+
+    report = build_burnin_report(
+        session,
+        profile_id="p<1>&test",
+        since=date(2026, 11, 24),
+        until=date(2026, 11, 30),
+        now_utc=datetime(2026, 11, 30, 12, 0, tzinfo=UTC),
+    )
+    assert report["operational"]["total_ticks"] == 1
+    assert report["operational"]["failed_ticks"] == 0
+
+    tg = format_burnin_telegram(report)
+    assert "<" not in tg and ">" not in tg
+    assert "&lt;" in tg and "&amp;" in tg
 
 
 def test_burnin_review_cli_writes_outputs(tmp_path: Path, capsys) -> None:

@@ -12,12 +12,14 @@ from sqlalchemy.orm import Session
 
 from app.archive.models import HistoricalBar
 from app.archive.storage import save_bars_parquet
+from app.backtest.analysis import run_parameter_sensitivity, run_purged_walk_forward
 from app.backtest.data_prep import (
     HISTORICAL_NSE_HOLIDAYS,
     CorporateAction,
     adjust_bars_for_corporate_actions,
     audit_archive_readiness,
     expected_trading_days,
+    historical_nifty50_union,
     infer_demerger_factor,
     is_historical_nse_holiday,
     is_historical_trading_day,
@@ -402,3 +404,150 @@ def test_prep_backtest_data_cli(tmp_path: Path, capsys) -> None:
         "pre_2026_03_01_0.00297pct",
         "post_2026_03_01_0.00307pct",
     ]
+
+
+def test_auto_infer_demerger_skips_already_adjusted_bars() -> None:
+    pre_day = datetime(2025, 10, 13, 15, 25, tzinfo=IST)
+    ex_day = datetime(2025, 10, 14, 9, 15, tzinfo=IST)
+    already_adjusted = [
+        _bar(pre_day, "598.00", "602.00", "596.00", "600.00"),
+        _bar(ex_day, "602.00", "606.00", "599.00", "604.00"),
+    ]
+    out = adjust_bars_for_corporate_actions(
+        "TMPV",
+        already_adjusted,
+        auto_infer_demerger=True,
+    )
+    assert out[0].close == Decimal("600.00")
+    assert out[1].open == Decimal("602.00")
+
+
+def test_historical_union_empty_audit_and_engine_missing_bars_benchmark(tmp_path: Path) -> None:
+    union = historical_nifty50_union(date(2024, 1, 1), date(2026, 11, 20))
+    assert "BSE" in union and "ETERNAL" in union and "JIOFIN" in union
+    assert "UPL" in union and "BPCL" in union and "BRITANNIA" in union and "WIPRO" in union
+
+    empty_audit = audit_archive_readiness(tmp_path, date(2026, 1, 1), date(2026, 1, 5), symbols=())
+    assert empty_audit.ready is False
+
+    # Engine with a missing symbol on d1 + holiday bar on 2024-01-26:
+    # 1) Holiday date 2024-01-26 is skipped
+    # 2) Missing symbol BSE on d1 does NOT trigger settled_bars hold-backs
+    # 3) Equal-weight benchmark excludes non-member BSE on 2025-01-03
+    d_holiday = date(2024, 1, 26)
+    d1 = date(2025, 1, 3)
+    pairs: list[tuple[str, Bar]] = [
+        (
+            "RELIANCE",
+            _bar(
+                datetime(d_holiday.year, 1, 26, 9, 15, tzinfo=IST),
+                "100.00",
+                "101.00",
+                "99.00",
+                "100.00",
+            ),
+        ),
+        (
+            "RELIANCE",
+            _bar(
+                datetime(d1.year, 1, 3, 9, 15, tzinfo=IST),
+                "100.00",
+                "101.00",
+                "99.00",
+                "100.00",
+            ),
+        ),
+        (
+            "TCS",
+            _bar(
+                datetime(d1.year, 1, 3, 9, 15, tzinfo=IST),
+                "200.00",
+                "202.00",
+                "199.00",
+                "201.00",
+            ),
+        ),
+        # BSE only has a 09:15 bar and no 09:16 bar, plus is NOT a NIFTY 50 member on 2025-01-03
+        (
+            "BSE",
+            _bar(
+                datetime(d1.year, 1, 3, 9, 15, tzinfo=IST),
+                "500.00",
+                "505.00",
+                "495.00",
+                "502.00",
+            ),
+        ),
+        (
+            "RELIANCE",
+            _bar(
+                datetime(d1.year, 1, 3, 9, 16, tzinfo=IST),
+                "100.00",
+                "102.00",
+                "100.00",
+                "101.00",
+            ),
+        ),
+    ]
+    cfg = BacktestConfig(
+        name="Audit Edge Cases",
+        strategy="trend_breakout",
+        date_from=date(2024, 1, 25),
+        date_to=d1,
+        use_news_filter=False,
+        use_earnings_filter=False,
+    )
+    engine = BacktestEngine()
+    res = engine.run(
+        cfg,
+        IndexedBarSource(pairs),
+        enforce_survivorship=True,
+        analyze_features=False,
+    )
+    # Holiday 2024-01-26 skipped, only 2025-01-03 simulated, and all 4 bars processed
+    assert res.sessions_simulated == 1
+    assert res.bars_processed == 4
+
+    # Sensitivity & walk-forward accept enforce_survivorship and context
+    sens = run_parameter_sensitivity(
+        cfg,
+        IndexedBarSource(pairs),
+        "strategy.trend_breakout.volume_multiplier",
+        [1.5],
+        enforce_survivorship=True,
+    )
+    assert len(sens.values) == 1
+
+    # Multi-day source for walk-forward propagation
+    wf_pairs: list[tuple[str, Bar]] = []
+    for day_offset in range(6):
+        d_cur = date(2025, 1, 6) + timedelta(days=day_offset)
+        if not is_historical_trading_day(d_cur):
+            continue
+        wf_pairs.append(
+            (
+                "RELIANCE",
+                _bar(
+                    datetime(d_cur.year, d_cur.month, d_cur.day, 9, 15, tzinfo=IST),
+                    "100.00",
+                    "101.00",
+                    "99.00",
+                    "100.00",
+                ),
+            )
+        )
+    wf_cfg = BacktestConfig(
+        name="WF Prop",
+        date_from=date(2025, 1, 6),
+        date_to=date(2025, 1, 11),
+        use_news_filter=False,
+        use_earnings_filter=False,
+    )
+    wf = run_purged_walk_forward(
+        wf_cfg,
+        IndexedBarSource(wf_pairs),
+        n_folds=2,
+        embargo_days=1,
+        enforce_survivorship=True,
+    )
+    assert wf.n_folds >= 1

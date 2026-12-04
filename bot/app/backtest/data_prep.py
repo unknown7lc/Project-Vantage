@@ -143,7 +143,7 @@ DEFAULT_CORPORATE_ACTIONS: tuple[CorporateAction, ...] = (
     CorporateAction(
         symbol="TMPV",
         ex_date=date(2025, 10, 14),
-        price_factor=Decimal("0.60"),
+        price_factor=Decimal("0.5980"),
         volume_factor=Decimal("1"),
         kind="DEMERGER",
         note="Tata Motors CV/PV demerger; pre-2025-10-14 bars require demerger adjustment.",
@@ -183,6 +183,20 @@ def infer_demerger_factor(bars: Sequence[Bar], ex_date: date) -> Decimal | None:
     return None
 
 
+def _has_ex_date_boundary(bars: Sequence[Bar], ex_date: date) -> bool:
+    """Return True if `bars` spans both before and on/after `ex_date`."""
+    has_pre = False
+    has_post = False
+    for bar in bars:
+        if bar.ts.astimezone(IST).date() < ex_date:
+            has_pre = True
+        else:
+            has_post = True
+        if has_pre and has_post:
+            return True
+    return False
+
+
 def adjust_bars_for_corporate_actions(
     symbol: str,
     bars: Sequence[Bar],
@@ -208,8 +222,11 @@ def adjust_bars_for_corporate_actions(
     for action in active_actions:
         factor = action.price_factor
         if auto_infer_demerger and action.kind == "DEMERGER":
-            inferred = infer_demerger_factor(current, action.ex_date)
-            if inferred is not None:
+            if _has_ex_date_boundary(current, action.ex_date):
+                inferred = infer_demerger_factor(current, action.ex_date)
+                if inferred is None:
+                    # Boundary is present with no downward cliff: bars are already adjusted.
+                    continue
                 factor = inferred
 
         adjusted: list[Bar] = []
@@ -303,6 +320,23 @@ def nifty50_members_on(
     return frozenset(members)
 
 
+def historical_nifty50_union(
+    date_from: date,
+    date_to: date,
+    *,
+    current_members: Iterable[str] | None = None,
+    history: Sequence[UniverseChange] = NIFTY50_REBALANCE_HISTORY,
+) -> frozenset[str]:
+    """Return the union of NIFTY 50 constituents active in `[date_from, date_to]`."""
+    probe_dates = [date_from, date_to] + [
+        c.effective_date for c in history if date_from <= c.effective_date <= date_to
+    ]
+    union: set[str] = set()
+    for d in probe_dates:
+        union.update(nifty50_members_on(d, current_members=current_members, history=history))
+    return frozenset(union)
+
+
 @dataclass(frozen=True, slots=True)
 class PriceCliff:
     """Large consecutive-session overnight move signaling an unadjusted split/demerger."""
@@ -367,6 +401,7 @@ def audit_archive_readiness(
     symbols: Sequence[str] | None = None,
     interval: str = "1m",
     cliff_threshold_pct: float = 25.0,
+    include_historical_members: bool = False,
 ) -> ArchiveReadinessReport:
     """Audit a WP-24 Parquet archive for missing symbols, missing sessions, and price cliffs."""
     from datetime import datetime, time
@@ -374,9 +409,12 @@ def audit_archive_readiness(
     from app.archive.storage import load_bars_parquet
 
     root = Path(archive_dir)
-    target_symbols = (
-        sorted({s.upper() for s in symbols}) if symbols is not None else sorted(NIFTY50.keys())
-    )
+    if symbols is not None:
+        target_symbols = sorted({s.upper() for s in symbols})
+    elif include_historical_members:
+        target_symbols = sorted(historical_nifty50_union(date_from, date_to))
+    else:
+        target_symbols = sorted(NIFTY50.keys())
     expected_days = expected_trading_days(date_from, date_to)
     expected_set = set(expected_days)
 
@@ -400,6 +438,8 @@ def audit_archive_readiness(
             by_day.setdefault(d, []).append(b)
 
         days_present = sorted(by_day.keys())
+        for d_key in days_present:
+            by_day[d_key].sort(key=lambda bar_item: bar_item.ts)
         missing_days_count = len(expected_set - set(days_present))
         coverage[sym] = {
             "bars": len(raw),
@@ -435,7 +475,8 @@ def audit_archive_readiness(
         regimes.append("post_2026_03_01_0.00307pct")
 
     ready = (
-        len(missing_symbols) == 0
+        len(coverage) > 0
+        and len(missing_symbols) == 0
         and len(cliffs) == 0
         and all(v["bars"] > 0 and v["missing_days_count"] == 0 for v in coverage.values())
     )

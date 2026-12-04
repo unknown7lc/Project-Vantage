@@ -42,6 +42,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--symbols", type=str, default=None, help="Comma-separated symbol list")
     parser.add_argument("--cliff-threshold-pct", type=float, default=25.0)
     parser.add_argument(
+        "--include-historical-members",
+        action="store_true",
+        help="Include removed NIFTY 50 symbols active in [from, to] when --symbols omitted",
+    )
+    parser.add_argument(
         "--show-members-on",
         type=str,
         default=None,
@@ -70,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         symbols=sym_tuple,
         interval=args.interval,
         cliff_threshold_pct=args.cliff_threshold_pct,
+        include_historical_members=args.include_historical_members,
     )
     print(format_archive_audit_report(report))
 

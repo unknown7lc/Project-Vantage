@@ -17,7 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from app.backtest.analysis import analyze_trade_features
-from app.backtest.data_prep import nifty50_members_on
+from app.backtest.data_prep import is_historical_trading_day, nifty50_members_on
 from app.backtest.dataset import build_backtest_dataset_rows
 from app.backtest.loader import (
     IndexedBarSource,
@@ -264,7 +264,9 @@ class BacktestEngine:
     ) -> BacktestResult:
         """Run complete bar-by-bar backtest over `[config.date_from, config.date_to]`."""
         trading_dates = [
-            d for d in bar_source.trading_dates if config.date_from <= d <= config.date_to
+            d
+            for d in bar_source.trading_dates
+            if config.date_from <= d <= config.date_to and is_historical_trading_day(d)
         ]
         universe = (
             frozenset(s.upper() for s in config.symbols)
@@ -291,7 +293,17 @@ class BacktestEngine:
 
         if benchmark_equity_by_date is None:
             daily_closes = bar_source.daily_close_map(config.date_from, config.date_to)
-            bench_map = build_equal_weight_benchmark(daily_closes, config.initial_capital_paise)
+            filtered_closes: dict[date, dict[str, Any]] = {}
+            for d_close, day_map in daily_closes.items():
+                allowed_on_day = (
+                    universe & active_membership_fn(d_close)
+                    if active_membership_fn is not None
+                    else universe
+                )
+                filtered_closes[d_close] = {
+                    sym: px for sym, px in day_map.items() if sym in allowed_on_day
+                }
+            bench_map = build_equal_weight_benchmark(filtered_closes, config.initial_capital_paise)
         else:
             bench_map = dict(benchmark_equity_by_date)
 
@@ -342,7 +354,7 @@ class BacktestEngine:
                     bars=bar_source,
                     store=store,
                     strategy=strategy,
-                    universe=universe,
+                    universe=None,
                 )
                 for p_res in tick_res.profiles:
                     bars_processed += p_res.bars_processed

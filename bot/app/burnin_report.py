@@ -8,9 +8,11 @@ over a configurable IST date window.
 
 from __future__ import annotations
 
+import html
+import math
 from collections import defaultdict
 from collections.abc import Mapping
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
 from typing import Any
 
@@ -48,7 +50,7 @@ def _nearest_rank_p95(values: list[int]) -> float | None:
     if not values:
         return None
     ordered = sorted(values)
-    idx = min(len(ordered) - 1, int(0.95 * (len(ordered) - 1)))
+    idx = max(0, min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1))
     return float(ordered[idx])
 
 
@@ -81,9 +83,19 @@ def build_burnin_report(
     if eff_since > eff_until:
         raise ValueError(f"since ({eff_since}) cannot be after until ({eff_until})")
     window_days = (eff_until - eff_since).days + 1
+    query_start_utc = datetime.combine(eff_since, time(0, 0), tzinfo=IST).astimezone(
+        UTC
+    ) - timedelta(hours=6)
+    query_end_utc = datetime.combine(
+        eff_until + timedelta(days=1), time(0, 0), tzinfo=IST
+    ).astimezone(UTC) + timedelta(hours=6)
 
     # 1. Operational telemetry (TickRun + SystemState)
-    tick_rows = session.scalars(select(TickRun).order_by(TickRun.started_at.asc())).all()
+    tick_rows = session.scalars(
+        select(TickRun)
+        .where(TickRun.started_at >= query_start_utc, TickRun.started_at < query_end_utc)
+        .order_by(TickRun.started_at.asc())
+    ).all()
     window_ticks = [
         t
         for t in tick_rows
@@ -162,7 +174,11 @@ def build_burnin_report(
     settings = get_settings()
     llm_daily_cap = get_effective_llm_limit(session, settings)
 
-    llm_rows = session.scalars(select(LLMCall).order_by(LLMCall.created_at.asc())).all()
+    llm_rows = session.scalars(
+        select(LLMCall)
+        .where(LLMCall.created_at >= query_start_utc, LLMCall.created_at < query_end_utc)
+        .order_by(LLMCall.created_at.asc())
+    ).all()
     window_llm = [
         c for c in llm_rows if c.created_at and _in_ist_window(c.created_at, eff_since, eff_until)
     ]
@@ -178,7 +194,11 @@ def build_burnin_report(
             daily_llm_counts[d_ist] += 1
     llm_max_daily_calls = max(daily_llm_counts.values(), default=0)
 
-    audit_rows = session.scalars(select(AuditLog).order_by(AuditLog.ts.asc())).all()
+    audit_rows = session.scalars(
+        select(AuditLog)
+        .where(AuditLog.ts >= query_start_utc, AuditLog.ts < query_end_utc)
+        .order_by(AuditLog.ts.asc())
+    ).all()
     window_audits = [
         a for a in audit_rows if a.ts and _in_ist_window(a.ts, eff_since, eff_until)
     ]
@@ -523,15 +543,24 @@ def format_burnin_markdown(report: Mapping[str, Any]) -> str:
 
 
 def format_burnin_telegram(report: Mapping[str, Any]) -> str:
-    """Render a compact plain-text burn-in digest (<= 1500 chars) for Telegram."""
+    """Render a compact HTML-safe burn-in digest (<= 1500 chars) for Telegram."""
     op = report["operational"]
     q = report["quotas"]
     tr = report["trading"]
     s = tr["summary"]
 
+    profile = html.escape(str(report["profile_id"]))
+    overall = html.escape(str(report["overall_status"]))
+    since_s = html.escape(str(report["since"]))
+    until_s = html.escape(str(report["until"]))
+    checks_str = ", ".join(
+        f"{html.escape(str(c['name']))}={html.escape(str(c['status']))}"
+        for c in report["checks"]
+    )
+
     lines = [
-        f"Vantage Burn-In Review ({report['since']} -> {report['until']})",
-        f"Status: {report['overall_status']} | Profile: {report['profile_id']}",
+        f"Vantage Burn-In Review ({since_s} \u2192 {until_s})",
+        f"Status: {overall} | Profile: {profile}",
         (
             f"Ticks: {op['ok_ticks']}/{op['total_ticks']} OK "
             f"(uptime {op['uptime_pct']:.2f}%, failed={op['failed_ticks']})"
@@ -543,14 +572,14 @@ def format_burnin_telegram(report: Mapping[str, Any]) -> str:
         ),
         (
             f"Trades: {s['total_trades']} ({s['wins']}W/{s['losses']}L, "
-            f"WR {s['win_rate_pct']:.1f}%) | Net {_fmt_inr(s['total_net_pnl_paise'])}"
+            f"WR {s['win_rate_pct']:.1f}%) | Net {html.escape(_fmt_inr(s['total_net_pnl_paise']))}"
         ),
         (
             f"Fill rate: {tr['order_fill_rate_pct']:.1f}% | "
             f"Fee drag: {tr['fee_drag_pct']:.1f}% | "
             f"Blocked: {tr['blocked_decisions_count']}"
         ),
-        "Checks: " + ", ".join(f"{c['name']}={c['status']}" for c in report["checks"]),
+        f"Checks: {checks_str}",
     ]
     text = "\n".join(lines)
     if len(text) > 1500:

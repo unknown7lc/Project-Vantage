@@ -239,6 +239,8 @@ def main() -> None:
                 args.sensitivity_param,
                 num_vals,
                 warmup_bars=warmup_bars,
+                context=context,
+                enforce_survivorship=args.enforce_survivorship,
             )
         )
 
@@ -257,6 +259,8 @@ def main() -> None:
             param_name=args.sensitivity_param,
             param_values=wf_vals,
             warmup_bars=warmup_bars,
+            context=context,
+            enforce_survivorship=args.enforce_survivorship,
         )
         wf_dict = wf_report.to_dict()
 

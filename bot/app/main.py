@@ -20,7 +20,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="Project Vantage API",
-        version="0.10.14",
+        version="0.10.15",
         docs_url="/api/docs" if settings.bot_env != "prod" else None,
         openapi_url="/api/openapi.json" if settings.bot_env != "prod" else None,
     )

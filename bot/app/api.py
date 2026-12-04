@@ -2,7 +2,7 @@
 
 import base64
 import hmac
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -1349,16 +1349,23 @@ def get_burnin_report(
     session: Session = Depends(get_session),
 ) -> BurnInReportResponse:
     """Return read-only operational reliability, quota, and execution quality metrics."""
-    if since is not None and until is not None and since > until:
+    eff_until = until or now_ist().date()
+    eff_since = since or (eff_until - timedelta(days=max(1, days) - 1))
+    if eff_since > eff_until:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"since ({since}) must be on or before until ({until})",
+            detail=f"since ({eff_since}) must be on or before until ({eff_until})",
+        )
+    if (eff_until - eff_since).days + 1 > 90:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Date range cannot exceed 90 days",
         )
     report = build_burnin_report(
         session,
         profile_id=profile_id,
-        since=since,
-        until=until,
+        since=eff_since,
+        until=eff_until,
         days=days,
     )
     return BurnInReportResponse(**report)
