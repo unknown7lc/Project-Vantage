@@ -163,6 +163,25 @@ PYTHONPATH=bot:. bot/.venv/bin/python -m scripts.burnin_review --days 7 --out-md
 
 ---
 
-## 7. WP-84 Backtest-vs-Paper Parity Check
+## 7. WP-82 Suite Runner & WP-84 Go/No-Go Parity Review
 
-Export overlapping live paper trading sessions using [scripts/export_trade_dataset.py](../scripts/export_trade_dataset.py), then compare against `trades_features` from `scripts/run_backtest.py` via `app.backtest.compare_backtest_vs_paper(backtest_trades, paper_trades)` to verify trade-count, win-rate, slippage, fee-drag, and MFE/MAE alignment before Phase 9.
+Run the full WP-82 validation matrix (all strategies, square-off vs carry-to-swing, ablations, slippage/parameter sweeps, and purged walk-forward):
+
+```bash
+PYTHONPATH=bot:. bot/.venv/bin/python -m scripts.run_wp82_suite \
+  --from 2024-11-01 --to 2026-11-01 \
+  --archive-dir data/archive \
+  --adjust-corporate-actions --auto-infer-demerger \
+  --out-dir data/backtest_exports/wp82_suite \
+  --save-db
+```
+
+Export overlapping live paper trading sessions using [scripts/export_trade_dataset.py](../scripts/export_trade_dataset.py), then generate the formal WP-84 Go/No-Go sign-off report (`G-01`–`G-10`, see [wp84_gonogo_template.md](reports/wp84_gonogo_template.md)):
+
+```bash
+PYTHONPATH=bot:. bot/.venv/bin/python -m scripts.gonogo_review \
+  --suite-json data/backtest_exports/wp82_suite/wp82_suite.json \
+  --burnin-json data/burnin_exports/burnin_14d.json \
+  --paper-trades-csv data/burnin_exports/paper_dataset/trades_features.csv \
+  --out-md docs/reports/wp84_gonogo_latest.md
+```

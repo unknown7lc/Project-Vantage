@@ -26,6 +26,13 @@ from app.backtest.data_prep import (
 )
 from app.backtest.dataset import build_backtest_dataset_rows, export_backtest_bundle
 from app.backtest.engine import BacktestAccountStore, BacktestEngine, build_runtime_config
+from app.backtest.gonogo import (
+    GateEvaluation,
+    GoNoGoEvaluation,
+    GoNoGoThresholds,
+    evaluate_gonogo,
+    format_gonogo_markdown,
+)
 from app.backtest.loader import (
     IndexedBarSource,
     PointInTimeContext,
@@ -55,6 +62,12 @@ from app.backtest.store import (
     list_backtest_runs,
     save_backtest_run,
 )
+from app.backtest.suite import (
+    WP82SuiteConfig,
+    WP82SuiteReport,
+    format_wp82_markdown,
+    run_wp82_suite,
+)
 
 __all__ = [
     "ArchiveReadinessReport",
@@ -68,6 +81,9 @@ __all__ = [
     "CorporateAction",
     "DEFAULT_CAPITAL_PAISE",
     "DEFAULT_CORPORATE_ACTIONS",
+    "GateEvaluation",
+    "GoNoGoEvaluation",
+    "GoNoGoThresholds",
     "HISTORICAL_NSE_HOLIDAYS",
     "IndexedBarSource",
     "MonteCarloBand",
@@ -80,6 +96,8 @@ __all__ = [
     "UniverseChange",
     "WalkForwardFold",
     "WalkForwardReport",
+    "WP82SuiteConfig",
+    "WP82SuiteReport",
     "adjust_bars_for_corporate_actions",
     "analyze_trade_features",
     "audit_archive_readiness",
@@ -88,10 +106,13 @@ __all__ = [
     "build_runtime_config",
     "compare_backtest_vs_paper",
     "dated_fee_schedule",
+    "evaluate_gonogo",
     "expand_5m_bar_to_1m",
     "expected_trading_days",
     "export_backtest_bundle",
     "format_archive_audit_report",
+    "format_gonogo_markdown",
+    "format_wp82_markdown",
     "get_backtest_run_detail",
     "historical_nifty50_union",
     "infer_demerger_factor",
@@ -104,5 +125,6 @@ __all__ = [
     "nifty50_members_on",
     "run_parameter_sensitivity",
     "run_purged_walk_forward",
+    "run_wp82_suite",
     "save_backtest_run",
 ]
