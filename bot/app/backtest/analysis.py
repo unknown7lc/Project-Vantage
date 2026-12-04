@@ -616,7 +616,7 @@ def compare_backtest_vs_paper(
         slips = [
             float(t["entry_slippage_bps"])
             for t in rows
-            if t.get("entry_slippage_bps") is not None
+            if t.get("entry_slippage_bps") not in (None, "")
         ]
         return {
             "trades": n,
@@ -625,8 +625,12 @@ def compare_backtest_vs_paper(
             "net_pnl_paise": sum(int(t["realized_pnl_paise"]) for t in rows),
             "fees_paise": sum(int(t["fees_paise"]) for t in rows),
             "avg_entry_slippage_bps": round(sum(slips) / len(slips), 2) if slips else None,
-            "avg_mfe_paise": round(sum(int(t.get("mfe_paise") or 0) for t in rows) / n),
-            "avg_mae_paise": round(sum(int(t.get("mae_paise") or 0) for t in rows) / n),
+            "avg_mfe_paise": round(
+                sum(int(t["mfe_paise"]) for t in rows if t.get("mfe_paise") not in (None, "")) / n
+            ),
+            "avg_mae_paise": round(
+                sum(int(t["mae_paise"]) for t in rows if t.get("mae_paise") not in (None, "")) / n
+            ),
         }
 
     bt_s = _stats(bt_sub)

@@ -36,7 +36,10 @@ from app.trade_dataset import build_trades_dataset  # noqa: E402
 
 def _read_trades_csv(path: Path) -> list[dict[str, Any]]:
     with path.open("r", encoding="utf-8", newline="") as fh:
-        return [dict(row) for row in csv.DictReader(fh)]
+        return [
+            {k: (v if v != "" else None) for k, v in row.items()}
+            for row in csv.DictReader(fh)
+        ]
 
 
 def main(argv: list[str] | None = None) -> int:
