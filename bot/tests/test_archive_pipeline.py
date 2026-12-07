@@ -32,13 +32,13 @@ def test_pipeline_plan_backfill():
     )
     assert plan["symbols_count"] == 2
     assert plan["intervals"] == ["1m", "1d"]
-    # 1m has 30d chunk size -> 3 chunks per symbol * 2 symbols = 6 requests
-    assert plan["requests_by_interval"]["1m"]["chunks_per_symbol"] == 3
-    assert plan["requests_by_interval"]["1m"]["total_requests"] == 6
+    # 1m has 28d chunk size -> 4 chunks per symbol * 2 symbols = 8 requests
+    assert plan["requests_by_interval"]["1m"]["chunks_per_symbol"] == 4
+    assert plan["requests_by_interval"]["1m"]["total_requests"] == 8
     # 1d has 365d chunk size -> 1 chunk per symbol * 2 symbols = 2 requests
     assert plan["requests_by_interval"]["1d"]["chunks_per_symbol"] == 1
     assert plan["requests_by_interval"]["1d"]["total_requests"] == 2
-    assert plan["total_estimated_requests"] == 8
+    assert plan["total_estimated_requests"] == 10
 
 
 def test_pipeline_plan_backfill_today_has_no_completed_days():
