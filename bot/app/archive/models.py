@@ -112,11 +112,12 @@ class ArchiveInterval:
     """Interval mappings and limits for Upstox historical endpoints."""
 
     # Canonical interval -> (upstox unit, upstox interval string, max chunk calendar days)
+    # Use 28 days for intraday minute intervals so chunks never exceed 1 month across Feb.
     _CONFIG: dict[str, tuple[str, str, int]] = {
-        "1m": ("minutes", "1", 30),
-        "5m": ("minutes", "5", 30),
-        "15m": ("minutes", "15", 30),
-        "30m": ("minutes", "30", 30),
+        "1m": ("minutes", "1", 28),
+        "5m": ("minutes", "5", 28),
+        "15m": ("minutes", "15", 28),
+        "30m": ("minutes", "30", 28),
         "1d": ("days", "1", 365),
         "1w": ("weeks", "1", 730),
         "1M": ("months", "1", 1825),

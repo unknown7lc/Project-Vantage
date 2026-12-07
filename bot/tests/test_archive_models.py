@@ -159,12 +159,12 @@ def test_archive_interval_upstox_unit_and_max_chunk_days():
     unit, intv = ArchiveInterval.upstox_unit_interval("1m")
     assert unit == "minutes"
     assert intv == "1"
-    assert ArchiveInterval.max_chunk_days("1m") == 30  # 30-day cap per check 12
+    assert ArchiveInterval.max_chunk_days("1m") == 28  # 28-day cap avoids Feb 1-month UDAPI1148
 
     unit, intv = ArchiveInterval.upstox_unit_interval("5m")
     assert unit == "minutes"
     assert intv == "5"
-    assert ArchiveInterval.max_chunk_days("5m") == 30
+    assert ArchiveInterval.max_chunk_days("5m") == 28
 
     unit, intv = ArchiveInterval.upstox_unit_interval("1d")
     assert unit == "days"

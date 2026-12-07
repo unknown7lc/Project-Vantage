@@ -198,3 +198,57 @@ def test_wp82_suite_cli_db_source_writes_outputs(tmp_path: Path) -> None:
     assert (out_dir / "wp82_suite.json").exists()
     assert (out_dir / "wp82_backtest_report.md").exists()
     assert (out_dir / "summary.json").exists()
+
+
+def test_wp82_suite_parallel_workers_matches_serial() -> None:
+    bar_source, warmup_bars, days = _build_synthetic_history(date(2025, 1, 6), 4)
+    base_cfg = BacktestConfig(
+        name="Parallel Parity",
+        strategy="all",
+        date_from=days[0],
+        date_to=days[-1],
+        symbols=("RELIANCE",),
+        use_news_filter=False,
+        use_earnings_filter=False,
+        monte_carlo_iterations=10,
+    )
+    serial = run_wp82_suite(
+        WP82SuiteConfig(
+            base_config=base_cfg,
+            strategies=("all", "trend_breakout"),
+            slippage_bps_values=(0.0, 5.0),
+            parameter_sweeps={"strategy.trend_breakout.volume_multiplier": (1.4, 1.8)},
+            walk_forward_folds=0,
+            max_workers=1,
+        ),
+        bar_source,
+        warmup_bars=warmup_bars,
+    ).to_dict()
+    parallel = run_wp82_suite(
+        WP82SuiteConfig(
+            base_config=base_cfg,
+            strategies=("all", "trend_breakout"),
+            slippage_bps_values=(0.0, 5.0),
+            parameter_sweeps={"strategy.trend_breakout.volume_multiplier": (1.4, 1.8)},
+            walk_forward_folds=0,
+            max_workers=2,
+        ),
+        bar_source,
+        warmup_bars=warmup_bars,
+    ).to_dict()
+    def _strip_ids(obj: object) -> object:
+        if isinstance(obj, dict):
+            return {k: _strip_ids(v) for k, v in obj.items() if k != "id"}
+        if isinstance(obj, list):
+            return [_strip_ids(v) for v in obj]
+        return obj
+
+    for key in (
+        "headline_summary",
+        "strategy_runs",
+        "carry_comparison",
+        "ablations",
+        "slippage_sensitivity",
+        "parameter_sensitivities",
+    ):
+        assert _strip_ids(parallel[key]) == _strip_ids(serial[key])

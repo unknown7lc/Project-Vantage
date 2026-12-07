@@ -8,15 +8,25 @@ sweeps, and news/earnings/survivorship ablations.
 
 from __future__ import annotations
 
+import multiprocessing
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any
 
-from app.backtest.analysis import run_parameter_sensitivity, run_purged_walk_forward
+from app.backtest.analysis import (
+    _with_param_override,
+    run_purged_walk_forward,
+)
 from app.backtest.engine import BacktestEngine
 from app.backtest.loader import IndexedBarSource, PointInTimeContext
-from app.backtest.models import BacktestConfig, BacktestResult, ParameterSensitivity
+from app.backtest.models import (
+    BacktestConfig,
+    BacktestResult,
+    ParameterSensitivity,
+    SensitivityPoint,
+)
 from app.paper.fills import Bar
 
 DEFAULT_STRATEGIES: tuple[str, ...] = (
@@ -54,6 +64,7 @@ class WP82SuiteConfig:
     walk_forward_folds: int = 4
     embargo_days: int = 5
     enforce_survivorship: bool = True
+    max_workers: int = 1
 
 
 @dataclass(slots=True)
@@ -108,6 +119,36 @@ def _serialize_sensitivity(sens: ParameterSensitivity) -> dict[str, Any]:
     }
 
 
+_FORK_CTX: dict[str, Any] = {}
+
+
+def _run_suite_job(
+    job: tuple[str, str, BacktestConfig, bool, bool, float | None],
+) -> tuple[str, str, Any, float | None]:
+    kind, key, cfg, enforce_surv, is_primary, param_val = job
+    engine = BacktestEngine()
+    res = engine.run(
+        cfg,
+        _FORK_CTX["bar_source"],
+        warmup_bars=_FORK_CTX["warmup_bars"],
+        context=_FORK_CTX["context"],
+        analyze_features=is_primary,
+        membership_fn=_FORK_CTX["membership_fn"],
+        enforce_survivorship=enforce_surv,
+    )
+    if is_primary:
+        return kind, key, res, param_val
+    if kind in ("slippage", "param"):
+        pt = SensitivityPoint(
+            value=float(param_val or 0.0),
+            sharpe=res.summary.sharpe_ratio,
+            cagr=res.summary.cagr_pct,
+            max_dd=res.summary.max_drawdown_pct,
+        )
+        return kind, key, pt, param_val
+    return kind, key, res.summary.to_dict(), param_val
+
+
 def run_wp82_suite(
     suite_config: WP82SuiteConfig,
     bar_source: IndexedBarSource,
@@ -118,13 +159,20 @@ def run_wp82_suite(
 ) -> WP82SuiteReport:
     """Execute the full WP-82 backtest matrix, sensitivity sweeps, ablations & walk-forward."""
     base = suite_config.base_config
-    engine = BacktestEngine()
+    if not suite_config.strategies:
+        raise ValueError("WP82SuiteConfig.strategies cannot be empty")
 
-    strategy_runs: dict[str, dict[str, Any]] = {}
-    primary_result: BacktestResult | None = None
+    jobs: list[tuple[str, str, BacktestConfig, bool, bool, float | None]] = []
+    primary_idx: int | None = None
+    for idx, strat in enumerate(suite_config.strategies):
+        if strat == "all":
+            primary_idx = idx
+            break
+    if primary_idx is None:
+        primary_idx = 0
 
-    for strat in suite_config.strategies:
-        is_primary = strat == "all" or primary_result is None
+    for idx, strat in enumerate(suite_config.strategies):
+        is_primary = idx == primary_idx
         cfg = replace(
             base,
             run_id=base.run_id if strat == "all" else None,
@@ -132,28 +180,10 @@ def run_wp82_suite(
             name=f"{base.name} [{strat}]",
             monte_carlo_iterations=base.monte_carlo_iterations if is_primary else 0,
         )
-        res = engine.run(
-            cfg,
-            bar_source,
-            warmup_bars=warmup_bars,
-            context=context,
-            analyze_features=is_primary,
-            membership_fn=membership_fn,
-            enforce_survivorship=suite_config.enforce_survivorship,
-        )
-        strategy_runs[strat] = res.summary.to_dict()
-        if strat == "all" or primary_result is None:
-            primary_result = res
-
-    if primary_result is None:
-        raise ValueError("WP82SuiteConfig.strategies cannot be empty")
-
-    headline_summary = primary_result.summary.to_dict()
+        jobs.append(("strategy", strat, cfg, suite_config.enforce_survivorship, is_primary, None))
 
     # D-020: Intraday mandatory square-off vs carry-to-swing comparison
-    carry_comparison: dict[str, dict[str, Any]] = {}
     if suite_config.include_carry_comparison:
-        carry_comparison["intraday_squareoff"] = headline_summary
         carry_overrides = dict(base.config_overrides)
         carry_overrides["intraday.carry_to_swing_enabled"] = True
         carry_overrides["swing.enabled"] = True
@@ -165,19 +195,11 @@ def run_wp82_suite(
             config_overrides=carry_overrides,
             monte_carlo_iterations=0,
         )
-        carry_res = engine.run(
-            carry_cfg,
-            bar_source,
-            warmup_bars=warmup_bars,
-            context=context,
-            analyze_features=False,
-            membership_fn=membership_fn,
-            enforce_survivorship=suite_config.enforce_survivorship,
+        jobs.append(
+            ("carry", "carry_to_swing", carry_cfg, suite_config.enforce_survivorship, False, None)
         )
-        carry_comparison["carry_to_swing"] = carry_res.summary.to_dict()
 
     # Filter & survivorship ablations
-    ablations: dict[str, dict[str, Any]] = {}
     if suite_config.include_ablations:
         if base.use_news_filter:
             no_news_cfg = replace(
@@ -188,16 +210,16 @@ def run_wp82_suite(
                 use_news_filter=False,
                 monte_carlo_iterations=0,
             )
-            ablations["no_news_filter"] = engine.run(
-                no_news_cfg,
-                bar_source,
-                warmup_bars=warmup_bars,
-                context=context,
-                analyze_features=False,
-                membership_fn=membership_fn,
-                enforce_survivorship=suite_config.enforce_survivorship,
-            ).summary.to_dict()
-
+            jobs.append(
+                (
+                    "ablation",
+                    "no_news_filter",
+                    no_news_cfg,
+                    suite_config.enforce_survivorship,
+                    False,
+                    None,
+                )
+            )
         if base.use_earnings_filter:
             no_earn_cfg = replace(
                 base,
@@ -207,16 +229,16 @@ def run_wp82_suite(
                 use_earnings_filter=False,
                 monte_carlo_iterations=0,
             )
-            ablations["no_earnings_filter"] = engine.run(
-                no_earn_cfg,
-                bar_source,
-                warmup_bars=warmup_bars,
-                context=context,
-                analyze_features=False,
-                membership_fn=membership_fn,
-                enforce_survivorship=suite_config.enforce_survivorship,
-            ).summary.to_dict()
-
+            jobs.append(
+                (
+                    "ablation",
+                    "no_earnings_filter",
+                    no_earn_cfg,
+                    suite_config.enforce_survivorship,
+                    False,
+                    None,
+                )
+            )
         if suite_config.enforce_survivorship:
             no_surv_cfg = replace(
                 base,
@@ -225,47 +247,109 @@ def run_wp82_suite(
                 name=f"{base.name} [no_survivorship]",
                 monte_carlo_iterations=0,
             )
-            ablations["no_survivorship"] = engine.run(
-                no_surv_cfg,
-                bar_source,
-                warmup_bars=warmup_bars,
-                context=context,
-                analyze_features=False,
-                membership_fn=None,
-                enforce_survivorship=False,
-            ).summary.to_dict()
+            jobs.append(("ablation", "no_survivorship", no_surv_cfg, False, False, None))
 
     # D-023: Slippage friction sensitivity
-    slippage_sens_dict: dict[str, Any] = {"parameter": "execution.slippage_model_bps", "values": []}
-    if suite_config.slippage_bps_values:
-        slip_sens = run_parameter_sensitivity(
-            replace(base, strategy="all"),
-            bar_source,
-            "execution.slippage_model_bps",
-            suite_config.slippage_bps_values,
-            warmup_bars=warmup_bars,
-            context=context,
-            membership_fn=membership_fn,
-            enforce_survivorship=suite_config.enforce_survivorship,
+    for val in suite_config.slippage_bps_values:
+        slip_base = _with_param_override(
+            replace(base, strategy="all"), "execution.slippage_model_bps", val
         )
-        slippage_sens_dict = _serialize_sensitivity(slip_sens)
+        s_cfg = replace(
+            slip_base,
+            monte_carlo_iterations=0,
+            name=f"{base.name} [execution.slippage_model_bps={val}]",
+        )
+        jobs.append(
+            (
+                "slippage",
+                "execution.slippage_model_bps",
+                s_cfg,
+                suite_config.enforce_survivorship,
+                False,
+                float(val),
+            )
+        )
 
     # Parameter sensitivities
-    param_sensitivities: list[dict[str, Any]] = []
     for param_name, vals in suite_config.parameter_sweeps.items():
-        if not vals:
-            continue
-        ps = run_parameter_sensitivity(
-            replace(base, strategy="all"),
-            bar_source,
-            param_name,
-            vals,
-            warmup_bars=warmup_bars,
-            context=context,
-            membership_fn=membership_fn,
-            enforce_survivorship=suite_config.enforce_survivorship,
+        for val in vals:
+            p_cfg = replace(
+                _with_param_override(replace(base, strategy="all"), param_name, val),
+                monte_carlo_iterations=0,
+                name=f"{base.name} [{param_name}={val}]",
+            )
+            jobs.append(
+                (
+                    "param",
+                    param_name,
+                    p_cfg,
+                    suite_config.enforce_survivorship,
+                    False,
+                    float(val),
+                )
+            )
+
+    _FORK_CTX["bar_source"] = bar_source
+    _FORK_CTX["warmup_bars"] = warmup_bars
+    _FORK_CTX["context"] = context
+    _FORK_CTX["membership_fn"] = membership_fn
+
+    try:
+        use_fork = (
+            suite_config.max_workers > 1
+            and len(jobs) > 1
+            and "fork" in multiprocessing.get_all_start_methods()
         )
-        param_sensitivities.append(_serialize_sensitivity(ps))
+        if use_fork:
+            mp_ctx = multiprocessing.get_context("fork")
+            with ProcessPoolExecutor(
+                max_workers=min(suite_config.max_workers, len(jobs)),
+                mp_context=mp_ctx,
+            ) as pool:
+                outcomes = list(pool.map(_run_suite_job, jobs))
+        else:
+            outcomes = [_run_suite_job(j) for j in jobs]
+    finally:
+        _FORK_CTX.clear()
+
+    strategy_runs: dict[str, dict[str, Any]] = {}
+    primary_result: BacktestResult | None = None
+    carry_comparison: dict[str, dict[str, Any]] = {}
+    ablations: dict[str, dict[str, Any]] = {}
+    slip_pts: list[SensitivityPoint] = []
+    param_pts: dict[str, list[SensitivityPoint]] = {}
+
+    for kind, key, payload, _ in outcomes:
+        if kind == "strategy":
+            if isinstance(payload, BacktestResult):
+                primary_result = payload
+                strategy_runs[key] = payload.summary.to_dict()
+            else:
+                strategy_runs[key] = payload
+        elif kind == "carry":
+            carry_comparison[key] = payload
+        elif kind == "ablation":
+            ablations[key] = payload
+        elif kind == "slippage":
+            slip_pts.append(payload)
+        elif kind == "param":
+            param_pts.setdefault(key, []).append(payload)
+
+    assert primary_result is not None
+    headline_summary = primary_result.summary.to_dict()
+    if suite_config.include_carry_comparison:
+        carry_comparison = {
+            "intraday_squareoff": headline_summary,
+            **carry_comparison,
+        }
+
+    slippage_sens_dict = _serialize_sensitivity(
+        ParameterSensitivity(parameter="execution.slippage_model_bps", values=slip_pts)
+    )
+    param_sensitivities = [
+        _serialize_sensitivity(ParameterSensitivity(parameter=p_name, values=pts))
+        for p_name, pts in param_pts.items()
+    ]
 
     # Purged chronological walk-forward validation
     walk_forward_dict: dict[str, Any] | None = None
