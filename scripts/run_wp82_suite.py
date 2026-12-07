@@ -86,6 +86,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Disable point-in-time NIFTY 50 survivorship filtering",
     )
+    parser.add_argument("--no-news-filter", action="store_true")
+    parser.add_argument("--no-earnings-filter", action="store_true")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Number of parallel worker processes for independent suite runs (default: 1)",
+    )
     parser.add_argument("--load-db-context", action="store_true")
     parser.add_argument("--format", choices=("csv", "parquet", "both"), default="both")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
@@ -145,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         date_to=d_to,
         initial_capital_paise=args.capital * 100,
         slippage_bps=Decimal(str(args.slippage_bps)),
+        use_news_filter=not args.no_news_filter,
+        use_earnings_filter=not args.no_earnings_filter,
         symbols=sym_tuple,
     )
     suite_cfg = WP82SuiteConfig(
@@ -156,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         walk_forward_folds=args.walk_forward_folds,
         embargo_days=args.embargo_days,
         enforce_survivorship=not args.no_survivorship,
+        max_workers=max(1, args.workers),
     )
 
     report = run_wp82_suite(
